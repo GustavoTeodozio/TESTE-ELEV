@@ -22,7 +22,7 @@ export const ExtratoTable = ({ rows = 5, title = "Movimentações recentes" }: {
             </div>
         }
     >
-        <DataTable value={extrato} pt={rolavel("Movimentações")} paginator rows={rows} dataKey="id" size="small" paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink">
+        <DataTable responsiveLayout="stack" breakpoint="760px" value={extrato} pt={rolavel("Movimentações")} paginator rows={rows} dataKey="id" size="small" paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink">
             <Column field="id" header="Id" />
             <Column field="descricao" header="Descrição" body={(m: Movimento) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{m.descricao}</span>} />
             <Column field="tipo" header="Tipo" body={(m: Movimento) => <Tag value={m.tipo} severity={m.tipo === "Aporte" ? "info" : "success"} />} />
@@ -40,7 +40,7 @@ const statusSeverity: Record<StatusOperacao, "warning" | "info" | "success"> = {
 
 export const OperacoesTable = () => (
     <Card title="Operações da carteira coletiva" actions={<Tag value="3 veículos" severity="secondary" />}>
-        <DataTable value={operacoes} pt={rolavel("Operações")} dataKey="id" size="small">
+        <DataTable responsiveLayout="stack" breakpoint="760px" value={operacoes} pt={rolavel("Operações")} dataKey="id" size="small">
             <Column field="id" header="Id" />
             <Column field="nome" header="Operação" body={(o: (typeof operacoes)[number]) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{o.nome}</span>} />
             <Column field="status" header="Status" body={(o: (typeof operacoes)[number]) => <Tag value={o.status} severity={statusSeverity[o.status]} />} />
@@ -54,7 +54,7 @@ export const OperacoesTable = () => (
 
 export const ResultadosTable = () => (
     <Card title="Resultados mensais">
-        <DataTable pt={rolavel("Resultados mensais")} value={meses.map((m, i) => ({ mes: `${m}/2026`, valor: resultados[i] ?? 0 }))} dataKey="mes" size="small">
+        <DataTable responsiveLayout="stack" breakpoint="760px" pt={rolavel("Resultados mensais")} value={meses.map((m, i) => ({ mes: `${m}/2026`, valor: resultados[i] ?? 0 }))} dataKey="mes" size="small">
             <Column field="mes" header="Mês" />
             <Column field="valor" header="Resultado retido" align="right" body={(r: { valor: number }) => valorTag(r.valor)} />
         </DataTable>

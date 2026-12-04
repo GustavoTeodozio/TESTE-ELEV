@@ -4,6 +4,7 @@ export const PAGINAS = [
     { id: "overview", menu: "Visão geral" },
     { id: "investimentos", menu: "Meus investimentos" },
     { id: "rentabilidade", menu: "Rentabilidade" },
+    { id: "assistente", menu: "Assistente" },
     { id: "equipe", menu: "Minha equipe" },
     { id: "simulador", menu: "Simulador" },
     { id: "extratos", menu: "Extratos" },

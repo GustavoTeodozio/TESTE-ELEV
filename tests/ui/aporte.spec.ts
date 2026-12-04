@@ -52,10 +52,10 @@ test.describe("Cadastro de novo aporte", () => {
         await page.getByRole("option", { name: /Consultor A/ }).click();
         await page.getByRole("button", { name: "Cadastrar aporte" }).click();
         await expect(page.getByRole("dialog", { name: "Novo aporte" })).toBeHidden();
-        await expect(page.getByRole("cell", { name: "Maria Teste", exact: true })).toBeVisible();
+        await expect(page.getByRole("cell", { name: /^(Investidor )?Maria Teste$/ })).toBeVisible();
         await page.reload();
         await irPara(page, "Meus investimentos");
-        await expect(page.getByRole("cell", { name: "Maria Teste", exact: true })).toBeVisible();
+        await expect(page.getByRole("cell", { name: /^(Investidor )?Maria Teste$/ })).toBeVisible();
     });
 
     test("diálogo cabe na tela sem rolagem lateral", async ({ page }, info) => {

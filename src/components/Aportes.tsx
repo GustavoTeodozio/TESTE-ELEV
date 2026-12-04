@@ -65,7 +65,7 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
                     <Tag value={`Custo financeiro previsto: ${brl(totais.custo)}`} severity="warning" />
                 </div>
             )}
-            <DataTable value={aportes} pt={rolavel("Aportes cadastrados")} dataKey="id" size="small" emptyMessage="Nenhum aporte cadastrado. Use “Novo aporte” para registrar o primeiro.">
+            <DataTable responsiveLayout="stack" breakpoint="760px" value={aportes} pt={rolavel("Aportes cadastrados")} dataKey="id" size="small" emptyMessage="Nenhum aporte cadastrado. Use “Novo aporte” para registrar o primeiro.">
                 <Column field="investidor" header="Investidor" body={(a: Aporte) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{a.investidor}</span>} />
                 <Column header="Captador" body={(a: Aporte) => nomeConsultor(a.captadorId)} />
                 <Column header="Data" body={(a: Aporte) => dataBR(a.data)} />

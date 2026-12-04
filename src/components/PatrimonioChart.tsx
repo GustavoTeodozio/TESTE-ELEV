@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import { Chart } from "primereact/chart";
 import { Tag } from "primereact/tag";
 import type { ScriptableContext } from "chart.js";
@@ -19,7 +19,10 @@ const passoRedondo = (amplitude: number) => {
 };
 
 /** Gráfico de área: evolução do patrimônio, ligando só os registros mensais reais. */
-export const PatrimonioChart = ({ periodo }: { periodo: Periodo }) => {
+export const PatrimonioChart = ({ periodo, onMes, actions }: { periodo: Periodo; onMes?: (mes: number) => void; actions?: ReactNode }) => {
+    // ref: o callback muda a cada render, mas as opções do gráfico não precisam ser recriadas
+    const onMesRef = useRef(onMes);
+    onMesRef.current = onMes;
     const { data, options, atual, variacao } = useMemo(() => {
         const labels = meses.slice(-periodo);
         const valores = patrimonio.slice(-periodo);
@@ -71,6 +74,15 @@ export const PatrimonioChart = ({ periodo }: { periodo: Periodo }) => {
                 animation: false as const,
                 layout: { padding: { top: 8, right: 8 } },
                 interaction: { mode: "index" as const, intersect: false },
+                // clique num mês: pergunta ao assistente por que ele subiu ou caiu
+                onClick: (_e: unknown, elementos: { index: number }[]) => {
+                    const i = elementos[0]?.index;
+                    if (i !== undefined && onMesRef.current) onMesRef.current(meses.indexOf(labels[i] ?? ""));
+                },
+                onHover: (e: { native?: Event | null }, elementos: unknown[]) => {
+                    const alvo = e.native?.target as HTMLElement | undefined;
+                    if (alvo) alvo.style.cursor = onMesRef.current && elementos.length ? "pointer" : "default";
+                },
                 plugins: {
                     legend: { display: false },
                     tooltip: {
@@ -95,7 +107,7 @@ export const PatrimonioChart = ({ periodo }: { periodo: Periodo }) => {
     const labels = data.labels;
 
     return (
-        <Card title="Evolução patrimonial">
+        <Card title="Evolução patrimonial" actions={actions}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "-6px 0 14px" }}>
                 <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.01em" }}>{brl(atual)}</span>
                 <Tag severity="success" value={`${variacao >= 0 ? "+" : ""}${variacao.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`} />
@@ -108,7 +120,7 @@ export const PatrimonioChart = ({ periodo }: { periodo: Periodo }) => {
                 // rótulo direto no canvas: a prop ariaLabel do PrimeReact vaza para a <div> e gera aviso do React
                 pt={{ canvas: { "aria-label": `Patrimônio de ${labels[0]} a ${labels[labels.length - 1]}: ${data.datasets[0].data.map((v, i) => `${labels[i]} ${brl(v)}`).join(", ")}` } as object }}
             />
-            <p style={{ margin: "12px 0 0", color: "var(--elev-muted)", fontSize: "0.85rem" }}>Registros mensais fictícios, ligados em linha reta.</p>
+            <p style={{ margin: "12px 0 0", color: "var(--elev-muted)", fontSize: "0.85rem" }}>{onMes ? "Registros mensais fictícios. Clique num mês para o assistente explicar o resultado." : "Registros mensais fictícios, ligados em linha reta."}</p>
         </Card>
     );
 };

@@ -7,7 +7,7 @@ import type { PageId } from "./IconRail";
 const abas: { id: PageId; icon: string; curto: string; nome: string }[] = [
     { id: "overview", icon: "pi pi-home", curto: "Visão geral", nome: "Visão geral" },
     { id: "investimentos", icon: "pi pi-wallet", curto: "Investimentos", nome: "Meus investimentos" },
-    { id: "extratos", icon: "pi pi-list", curto: "Extratos", nome: "Extratos" },
+    { id: "assistente", icon: "pi pi-sparkles", curto: "Assistente", nome: "Assistente" },
     { id: "equipe", icon: "pi pi-users", curto: "Equipe", nome: "Minha equipe" },
 ];
 
@@ -15,6 +15,7 @@ const abas: { id: PageId; icon: string; curto: string; nome: string }[] = [
 const extras: { id: PageId; icon: string; nome: string }[] = [
     { id: "rentabilidade", icon: "pi pi-chart-line", nome: "Rentabilidade" },
     { id: "simulador", icon: "pi pi-calculator", nome: "Simulador" },
+    { id: "extratos", icon: "pi pi-list", nome: "Extratos" },
 ];
 
 export const BottomNav = ({ page, onChange }: { page: PageId; onChange: (p: PageId) => void }) => {

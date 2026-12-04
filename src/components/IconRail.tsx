@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 import { Avatar } from "primereact/avatar";
 import { Button } from "primereact/button";
 
-export type PageId = "overview" | "investimentos" | "rentabilidade" | "equipe" | "simulador" | "extratos";
+export type PageId = "overview" | "investimentos" | "rentabilidade" | "assistente" | "equipe" | "simulador" | "extratos";
 
 const itens: { id: PageId; icon: string; label: string }[] = [
     { id: "overview", icon: "pi pi-home", label: "Visão geral" },
     { id: "investimentos", icon: "pi pi-wallet", label: "Meus investimentos" },
     { id: "rentabilidade", icon: "pi pi-chart-line", label: "Rentabilidade" },
+    { id: "assistente", icon: "pi pi-sparkles", label: "Assistente" },
     { id: "equipe", icon: "pi pi-users", label: "Minha equipe" },
     { id: "simulador", icon: "pi pi-calculator", label: "Simulador" },
     { id: "extratos", icon: "pi pi-list", label: "Extratos" },
