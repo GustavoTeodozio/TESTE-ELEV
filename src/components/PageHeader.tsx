@@ -12,7 +12,7 @@ export const PageHeader = ({ eyebrow, title, description }: { eyebrow: string; t
                 <span className="elev-muted" style={{ fontSize: 14 }}>
                     {eyebrow}
                 </span>
-                <Tag severity="success" value="Demonstração" icon="pi pi-circle-fill" style={{ fontSize: 11 }} />
+                <Tag value="Demonstração" className="elev-pill" />
             </div>
             <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>{title}</h1>
             <p className="elev-muted" style={{ margin: 0 }}>

@@ -1,34 +1,36 @@
 import { useMemo, useState } from "react";
 import { Button } from "primereact/button";
 import { Chart } from "primereact/chart";
-import { Checkbox } from "primereact/checkbox";
 import { InputNumber } from "primereact/inputnumber";
-import { Slider } from "primereact/slider";
-import { brl } from "../data";
+import { brl, PLANO } from "../data";
 import { Card } from "./ui";
 
 const PRESETS = [500, 1000, 5000, 10000, 50000];
+/** Teto do rendimento mensal (contrato: até 3% a.m.). */
+const TAXA_MAX = PLANO.remuneracaoInvestidorMes * 100;
+/** Prazo fixo do contrato. */
+const MESES = PLANO.prazoMeses;
 
 export const Simulador = () => {
     const [aporte, setAporte] = useState<number>(5000);
-    const [meses, setMeses] = useState(6);
-    const [taxa, setTaxa] = useState<number>(2.5);
-    const [reinvestir, setReinvestir] = useState(true);
+    const [taxa, setTaxa] = useState<number>(TAXA_MAX);
+    const meses = MESES;
 
+    // juros simples, sem capitalização: o rendimento incide sempre sobre o aporte original
     const { serie, total } = useMemo(() => {
-        const r = taxa / 100;
-        const serie = Array.from({ length: meses + 1 }, (_, i) => (reinvestir ? aporte * (1 + r) ** i : aporte * (1 + r * i)));
+        const r = Math.min(Math.max(taxa, 0), TAXA_MAX) / 100;
+        const serie = Array.from({ length: meses + 1 }, (_, i) => aporte * (1 + r * i));
         return { serie, total: serie[meses] ?? aporte };
-    }, [aporte, meses, taxa, reinvestir]);
+    }, [aporte, meses, taxa]);
 
     const chartData = {
         labels: serie.map((_, i) => `${i}m`),
-        datasets: [{ data: serie, borderColor: "#3DDC97", backgroundColor: "rgba(61,220,151,0.12)", fill: true, tension: 0.35, pointRadius: 3 }],
+        datasets: [{ data: serie, borderColor: "#65E5A0", backgroundColor: "rgba(70,213,135,0.12)", pointBackgroundColor: "#92FFC1", fill: true, tension: 0.35, pointRadius: 3 }],
     };
     const chartOptions = {
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
-        scales: { x: { grid: { display: false }, ticks: { color: "#93A4BF" } }, y: { display: false } },
+        scales: { x: { grid: { display: false }, ticks: { color: "#A4BDB0" } }, y: { display: false } },
     };
 
     return (
@@ -47,31 +49,39 @@ export const Simulador = () => {
                                     size="small"
                                     rounded
                                     outlined={aporte !== v}
-                                    className={aporte === v ? undefined : "elev-btn-ghost"}
+                                    className={aporte === v ? "elev-btn-light" : "elev-btn-ghost"}
                                     label={brl(v).replace(",00", "")}
                                     onClick={() => setAporte(v)}
                                 />
                             ))}
                         </div>
                     </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span id="prazo-label" style={{ fontWeight: 500 }}>
-                                Prazo
-                            </span>
-                            <strong>{meses} meses</strong>
-                        </div>
-                        <Slider value={meses} onChange={(e) => setMeses(e.value as number)} min={1} max={24} aria-labelledby="prazo-label" />
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                        <span style={{ fontWeight: 500 }}>Prazo do contrato</span>
+                        <span className="p-tag elev-pill">
+                            <i className="pi pi-lock" aria-hidden="true" style={{ fontSize: 10, marginRight: 6 }} />
+                            {meses} meses (fixo)
+                        </span>
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         <label htmlFor="taxa" style={{ fontWeight: 500 }}>
-                            Cenário mensal hipotético (%)
+                            Rendimento mensal (até {TAXA_MAX.toLocaleString("pt-BR")}%)
                         </label>
-                        <InputNumber inputId="taxa" value={taxa} onValueChange={(e) => setTaxa(e.value ?? 0)} minFractionDigits={1} maxFractionDigits={2} suffix=" %" locale="pt-BR" />
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <Checkbox inputId="reinvestir" checked={reinvestir} onChange={(e) => setReinvestir(!!e.checked)} />
-                        <label htmlFor="reinvestir">Reinvestir resultados (juros compostos)</label>
+                        <InputNumber
+                            inputId="taxa"
+                            value={taxa}
+                            onValueChange={(e) => setTaxa(Math.min(e.value ?? 0, TAXA_MAX))}
+                            min={0}
+                            max={TAXA_MAX}
+                            minFractionDigits={1}
+                            maxFractionDigits={2}
+                            suffix=" %"
+                            locale="pt-BR"
+                            aria-describedby="taxa-ajuda"
+                        />
+                        <small id="taxa-ajuda" className="elev-muted">
+                            Juros simples, sem capitalização. Principal restituído no vencimento.
+                        </small>
                     </div>
                 </div>
                 <div className="elev-card" style={{ background: "var(--elev-card-2)", display: "flex", flexDirection: "column", gap: 16 }}>
@@ -89,7 +99,7 @@ export const Simulador = () => {
                             </div>
                         </div>
                         <div>
-                            <div className="elev-kpi-label">Acumulado</div>
+                            <div className="elev-kpi-label">Rendimento em {meses} meses</div>
                             <div className="elev-kpi-value" style={{ fontSize: 22 }}>
                                 {brl(total - aporte)}
                             </div>
@@ -105,7 +115,7 @@ export const Simulador = () => {
                 </div>
             </div>
             <p className="elev-muted" style={{ fontSize: 13, margin: "16px 0 0" }}>
-                Simulação matemática antes de tributos, com taxa constante. Resultados reais podem ser inferiores ou negativos.
+                Simulação antes de tributos, com rendimento de até 3% ao mês sobre o valor aportado e contrato de 6 meses. Resultados reais podem ser inferiores.
             </p>
         </Card>
     );

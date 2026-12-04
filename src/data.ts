@@ -6,9 +6,9 @@ export const resultados = [0, 400, 350, -200, 450, 500];
 
 /** Alocação da carteira coletiva (percentual sobre o patrimônio). */
 export const alocacao = [
-    { label: "Veículos em operação", pct: 65, color: "#3DDC97" },
-    { label: "Reserva", pct: 15, color: "#4C8DFF" },
-    { label: "Liquidez", pct: 20, color: "#A9BBD6" },
+    { label: "Veículos em operação", pct: 65, color: "#55D58D" },
+    { label: "Reserva", pct: 15, color: "#D3B16B" },
+    { label: "Liquidez", pct: 20, color: "#4B8878" },
 ];
 
 export type StatusOperacao = "Em regularização" | "Em comercialização" | "Vendido";
@@ -92,4 +92,4 @@ export type Aporte = {
 export const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 export const AVISO_LEGAL =
-    "ELEV INVEST • Protótipo com dados fictícios. Meta hipotética de 2,5% ao mês, sem garantia de retorno ou capital. Aportes, retiradas e remuneração da rede não estão habilitados. Sujeito à validação jurídica e operacional.";
+    "ELEV INVEST • Protótipo com dados fictícios. Rendimento de até 3% ao mês, em juros simples, com contrato fixo de 6 meses e restituição do principal no vencimento. Aportes, retiradas e remuneração da rede não estão habilitados. Sujeito à validação jurídica e operacional.";

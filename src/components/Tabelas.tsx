@@ -24,7 +24,7 @@ export const ExtratoTable = ({ rows = 5, title = "Movimentações recentes" }: {
     >
         <DataTable value={extrato} pt={rolavel("Movimentações")} paginator rows={rows} dataKey="id" size="small" paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink">
             <Column field="id" header="Id" />
-            <Column field="descricao" header="Descrição" body={(m: Movimento) => <span style={{ color: "#F2F5FA", fontWeight: 500 }}>{m.descricao}</span>} />
+            <Column field="descricao" header="Descrição" body={(m: Movimento) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{m.descricao}</span>} />
             <Column field="tipo" header="Tipo" body={(m: Movimento) => <Tag value={m.tipo} severity={m.tipo === "Aporte" ? "info" : "success"} />} />
             <Column field="data" header="Data" />
             <Column field="valor" header="Valor" align="right" body={(m: Movimento) => valorTag(m.valor, m.tipo === "Aporte")} />
@@ -42,7 +42,7 @@ export const OperacoesTable = () => (
     <Card title="Operações da carteira coletiva" actions={<Tag value="3 veículos" severity="secondary" />}>
         <DataTable value={operacoes} pt={rolavel("Operações")} dataKey="id" size="small">
             <Column field="id" header="Id" />
-            <Column field="nome" header="Operação" body={(o: (typeof operacoes)[number]) => <span style={{ color: "#F2F5FA", fontWeight: 500 }}>{o.nome}</span>} />
+            <Column field="nome" header="Operação" body={(o: (typeof operacoes)[number]) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{o.nome}</span>} />
             <Column field="status" header="Status" body={(o: (typeof operacoes)[number]) => <Tag value={o.status} severity={statusSeverity[o.status]} />} />
             <Column field="custo" header="Custo coletivo" align="right" body={(o: (typeof operacoes)[number]) => brl(o.custo).replace(",00", "")} />
         </DataTable>

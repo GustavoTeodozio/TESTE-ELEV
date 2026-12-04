@@ -56,7 +56,7 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
     return (
         <Card
             title="Aportes cadastrados"
-            actions={<Button label="Novo aporte" icon="pi pi-plus" size="small" onClick={() => setAberto(true)} />}
+            actions={<Button label="Novo aporte" icon="pi pi-plus" size="small" className="elev-btn-light" onClick={() => setAberto(true)} />}
         >
             {aportes.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
@@ -66,7 +66,7 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
                 </div>
             )}
             <DataTable value={aportes} pt={rolavel("Aportes cadastrados")} dataKey="id" size="small" emptyMessage="Nenhum aporte cadastrado. Use “Novo aporte” para registrar o primeiro.">
-                <Column field="investidor" header="Investidor" body={(a: Aporte) => <span style={{ color: "#F2F5FA", fontWeight: 500 }}>{a.investidor}</span>} />
+                <Column field="investidor" header="Investidor" body={(a: Aporte) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{a.investidor}</span>} />
                 <Column header="Captador" body={(a: Aporte) => nomeConsultor(a.captadorId)} />
                 <Column header="Data" body={(a: Aporte) => dataBR(a.data)} />
                 <Column header="Vencimento" body={(a: Aporte) => dataBR(a.vencimento)} />
@@ -147,7 +147,7 @@ const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onH
     const erro = (campo: string, msg: string) =>
         tentou &&
         msg && (
-            <small id={`${campo}-erro`} role="alert" style={{ color: "#F28B82" }}>
+            <small id={`${campo}-erro`} role="alert" style={{ color: "var(--elev-red)" }}>
                 {msg}
             </small>
         );
@@ -166,7 +166,7 @@ const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onH
             footer={
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                     <Button label="Cancelar" text onClick={() => (limpar(), onHide())} />
-                    <Button label="Cadastrar aporte" icon="pi pi-check" onClick={salvar} />
+                    <Button label="Cadastrar aporte" className="elev-btn-light" icon="pi pi-check" onClick={salvar} />
                 </div>
             }
         >

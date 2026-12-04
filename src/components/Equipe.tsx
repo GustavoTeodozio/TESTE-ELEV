@@ -24,8 +24,8 @@ export const RedeUnilevel = () => {
                 Clique em um parceiro para expandir a rede fictícia. Nenhuma remuneração por recrutamento ou aporte.
             </p>
             <div style={{ display: "flex", justifyContent: "center", margin: "12px 0 20px" }}>
-                <div className="elev-card" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderColor: "rgba(61,220,151,.45)" }}>
-                    <Avatar label="UD" shape="circle" style={{ background: "#3DDC97", color: "#04121F" }} />
+                <div className="elev-card" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderColor: "var(--elev-gold-strong)" }}>
+                    <Avatar label="UD" shape="circle" style={{ background: "var(--elev-gold-grad)", color: "var(--elev-on-gold)" }} />
                     <div>
                         <div style={{ fontWeight: 600 }}>Você</div>
                         <div className="elev-muted" style={{ fontSize: 13 }}>

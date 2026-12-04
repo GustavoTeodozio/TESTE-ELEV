@@ -6,7 +6,7 @@ import { brl, meses, patrimonio } from "../data";
 import type { Periodo } from "./Toolbar";
 import { Card } from "./ui";
 
-const VERDE = "#3DDC97";
+const VERDE = "#65E5A0";
 
 /** "R$ 21,5 mil": padrão brasileiro, sem "21.5k". */
 const milBR = (v: number) => `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
@@ -47,20 +47,20 @@ export const PatrimonioChart = ({ periodo }: { periodo: Periodo }) => {
                         backgroundColor: (ctx: ScriptableContext<"line">) => {
                             const { chart } = ctx;
                             const area = chart.chartArea;
-                            if (!area) return "rgba(61, 220, 151, 0.2)";
+                            if (!area) return "rgba(70, 213, 135, 0.18)";
                             const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-                            g.addColorStop(0.05, "rgba(61, 220, 151, 0.25)");
-                            g.addColorStop(0.95, "rgba(61, 220, 151, 0)");
+                            g.addColorStop(0.05, "rgba(70, 213, 135, 0.28)");
+                            g.addColorStop(0.95, "rgba(70, 213, 135, 0)");
                             return g;
                         },
                         // pontos visíveis: marcam onde há registro de fato
                         pointRadius: 3.5,
-                        pointBackgroundColor: VERDE,
-                        pointBorderColor: "#08111F",
+                        pointBackgroundColor: "#92FFC1",
+                        pointBorderColor: "#0C241C",
                         pointBorderWidth: 1.5,
                         pointHitRadius: 20,
                         pointHoverRadius: 6,
-                        pointHoverBackgroundColor: "#08111F",
+                        pointHoverBackgroundColor: "#0C241C",
                         pointHoverBorderColor: VERDE,
                         pointHoverBorderWidth: 2,
                     },
@@ -79,13 +79,13 @@ export const PatrimonioChart = ({ periodo }: { periodo: Periodo }) => {
                     },
                 },
                 scales: {
-                    x: { grid: { display: false }, border: { display: false }, ticks: { color: "#93A4BF" }, offset: true },
+                    x: { grid: { display: false }, border: { display: false }, ticks: { color: "#A4BDB0" }, offset: true },
                     y: {
                         min: eixoMin,
                         max: eixoMax,
-                        grid: { color: "rgba(27, 42, 68, 0.7)" },
+                        grid: { color: "rgba(53, 80, 68, 0.8)" },
                         border: { display: false, dash: [3, 4] },
-                        ticks: { color: "#93A4BF", stepSize: passo, maxTicksLimit: 6, callback: (v: string | number) => milBR(Number(v)) },
+                        ticks: { color: "#A4BDB0", stepSize: passo, maxTicksLimit: 6, callback: (v: string | number) => milBR(Number(v)) },
                     },
                 },
             },

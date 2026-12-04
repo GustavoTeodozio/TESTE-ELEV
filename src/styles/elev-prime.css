@@ -1,29 +1,43 @@
 /*
  * ELEV Invest — ajustes sobre o tema lara-dark-green do PrimeReact
- * Marinho bem escuro no fundo, cards com borda fina e verde como cor de destaque.
+ * Paleta "floresta e ouro": fundo verde quase preto, cards em degradê verde,
+ * verde-menta para resultados e dourado para ações e itens ativos.
  */
 :root {
-    --elev-bg: #050b1a;
-    --elev-rail: #0a1426;
-    --elev-card: #08111f;
-    --elev-card-2: #0d1a2e;
-    --elev-border: #1b2a44;
-    --elev-text: #f2f5fa;
-    --elev-muted: #93a4bf;
-    --elev-green: #3ddc97;
-    --elev-blue: #4c8dff;
+    --elev-bg: #04130e;
+    --elev-rail: #071b15;
+    --elev-card: #0c241c;
+    --elev-card-2: #123d29;
+    --elev-border: #315344;
+    --elev-border-soft: #294438;
+    --elev-input: #081c15;
+    --elev-input-border: #426655;
+    --elev-text: #eaf5ee;
+    --elev-text-2: #d3e3d9;
+    --elev-muted: #a4bdb0;
+    --elev-green: #67e9a0;
+    --elev-green-rgb: 103, 233, 160;
+    --elev-red: #ff9b98;
+    --elev-gold: #e9c77c;
+    --elev-gold-strong: #d7b76a;
+    --elev-gold-text: #f5d48c;
+    --elev-gold-bg: #304b2d;
+    --elev-gold-grad: linear-gradient(110deg, #ae8540, #f4d58b);
+    --elev-on-gold: #142118;
+    /* "blue" do layout antigo vira o dourado da paleta */
+    --elev-blue: var(--elev-gold);
 
     --surface-ground: var(--elev-bg);
     --surface-section: var(--elev-bg);
     --surface-card: var(--elev-card);
-    --surface-overlay: var(--elev-card-2);
+    --surface-overlay: #102b21;
     --surface-border: var(--elev-border);
     --surface-hover: rgba(255, 255, 255, 0.04);
     --text-color: var(--elev-text);
     --text-color-secondary: var(--elev-muted);
     --primary-color: var(--elev-green);
-    --primary-color-text: #04121f;
-    --highlight-bg: rgba(61, 220, 151, 0.14);
+    --primary-color-text: var(--elev-on-gold);
+    --highlight-bg: rgba(var(--elev-green-rgb), 0.14);
     --border-radius: 10px;
 }
 
@@ -33,6 +47,28 @@ body {
     background: var(--elev-bg);
     color: var(--elev-text);
     font-family: var(--font-family);
+}
+/* brilho verde e linhas diagonais suaves ao fundo, como no portal original */
+body::before {
+    content: "";
+    position: fixed;
+    inset: -50%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 30% 30%, #146b4355, transparent 40%),
+        repeating-linear-gradient(115deg, transparent 0 55px, #32f28a0a 56px 57px);
+    animation: elev-drift 18s ease-in-out infinite alternate;
+}
+@keyframes elev-drift {
+    to {
+        transform: translate(8%, 5%) rotate(8deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    body::before {
+        animation: none;
+    }
 }
 
 /* ---------- layout ---------- */
@@ -116,7 +152,8 @@ body {
     top: 20px;
     height: calc(100dvh - 40px);
     box-sizing: border-box;
-    background: var(--elev-rail);
+    background: rgba(7, 27, 21, 0.94);
+    border: 1px solid var(--elev-border);
     border-radius: 18px;
     padding: 20px 14px;
     display: flex;
@@ -156,16 +193,16 @@ body {
 }
 /* ativo em tom financeiro: fundo verde translúcido + texto verde (não compete com o patrimônio) */
 .elev-rail .p-button.elev-rail-btn.is-active {
-    background: rgba(61, 220, 151, 0.12);
-    color: var(--elev-green);
-    border-color: transparent;
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold-text);
+    border: 1px solid var(--elev-gold-strong);
     box-shadow: none;
 }
 .elev-rail .p-button.elev-rail-btn.is-active .p-button-label {
     font-weight: 600;
 }
 .elev-rail .p-button.elev-rail-btn:focus-visible {
-    box-shadow: 0 0 0 2px var(--elev-rail), 0 0 0 4px var(--elev-green);
+    box-shadow: 0 0 0 2px var(--elev-rail), 0 0 0 4px var(--elev-gold-strong);
 }
 .elev-rail .elev-rail-spacer {
     flex: 1;
@@ -184,7 +221,7 @@ body {
         padding: 8px;
         border-radius: 14px;
         border: 1px solid var(--elev-border);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
         overflow-x: auto;
         overscroll-behavior-x: contain;
         scroll-padding-inline: 12px;
@@ -272,9 +309,10 @@ body {
 
 /* ---------- cards ---------- */
 .elev-card {
-    background: var(--elev-card);
+    background: linear-gradient(135deg, #102c23ee, #081e17ee);
     border: 1px solid var(--elev-border);
-    border-radius: 14px;
+    border-radius: 15px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
     padding: 20px;
     min-width: 0;
 }
@@ -347,12 +385,12 @@ body {
     color: var(--elev-text);
 }
 .elev-icon-tile.green {
-    background: rgba(61, 220, 151, 0.14);
+    background: rgba(var(--elev-green-rgb), 0.14);
     color: var(--elev-green);
 }
 .elev-icon-tile.blue {
-    background: rgba(76, 141, 255, 0.16);
-    color: var(--elev-blue);
+    background: rgba(233, 199, 124, 0.14);
+    color: var(--elev-gold);
 }
 .elev-muted {
     color: var(--elev-muted);
@@ -382,8 +420,9 @@ body {
     font-size: 14px;
 }
 .p-selectbutton .p-button.p-highlight {
-    background: var(--elev-card-2);
-    color: var(--elev-text);
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold-text);
+    box-shadow: inset 0 0 0 1px var(--elev-gold-strong);
     font-weight: 600;
 }
 .p-selectbutton .p-button:not(.p-highlight):hover {
@@ -393,20 +432,30 @@ body {
 
 .p-inputtext,
 .p-calendar .p-inputtext {
-    background: var(--elev-card);
-    border: 1px solid var(--elev-border);
+    background: var(--elev-input);
+    border: 1px solid var(--elev-input-border);
     color: var(--elev-text);
     border-radius: 8px;
 }
 .p-inputtext:enabled:hover {
-    border-color: #2a4470;
+    border-color: var(--elev-gold-strong);
 }
 
+/* ação principal em dourado */
 .p-button.elev-btn-light {
-    background: var(--elev-text);
-    border-color: var(--elev-text);
-    color: #050b1a;
-    font-weight: 600;
+    background: var(--elev-gold-grad);
+    border: 0;
+    color: var(--elev-on-gold);
+    font-weight: 700;
+}
+.p-button.elev-btn-light:enabled:hover {
+    background: linear-gradient(110deg, #bf954c, #f8de9c);
+    color: var(--elev-on-gold);
+}
+.p-button.p-button-outlined.elev-btn-ghost:enabled:hover {
+    border-color: var(--elev-gold-strong);
+    color: var(--elev-gold-text);
+    background: var(--elev-gold-bg);
 }
 .p-button.p-button-outlined.elev-btn-ghost {
     border-color: var(--elev-border);
@@ -420,47 +469,47 @@ body {
     border-radius: 6px;
 }
 .p-tag.p-tag-success {
-    background: rgba(61, 220, 151, 0.14);
+    background: rgba(var(--elev-green-rgb), 0.14);
     color: var(--elev-green);
 }
 .p-tag.p-tag-info {
-    background: rgba(76, 141, 255, 0.16);
-    color: #8db6ff;
+    background: rgba(233, 199, 124, 0.14);
+    color: var(--elev-gold);
 }
 .p-tag.p-tag-warning {
     background: rgba(250, 176, 5, 0.14);
     color: #fcd34d;
 }
 .p-tag.p-tag-danger {
-    background: rgba(248, 113, 113, 0.14);
-    color: #fca5a5;
+    background: rgba(255, 155, 152, 0.14);
+    color: var(--elev-red);
 }
 .p-tag.p-tag-secondary {
     background: var(--elev-card-2);
-    color: #ced8e8;
+    color: var(--elev-text-2);
 }
 
 .p-datatable .p-datatable-thead > tr > th {
     background: transparent;
-    color: var(--elev-text);
-    border-color: var(--elev-border);
-    font-size: 14px;
+    color: var(--elev-muted);
+    border-color: var(--elev-border-soft);
+    font-size: 13px;
     font-weight: 600;
 }
 .p-datatable .p-datatable-tbody > tr {
     background: transparent;
-    color: #ced8e8;
+    color: var(--elev-text-2);
 }
 .p-datatable .p-datatable-tbody > tr > td {
-    border-color: var(--elev-border);
+    border-color: var(--elev-border-soft);
 }
 .p-paginator {
     background: transparent;
     border: 0;
 }
 .p-paginator .p-paginator-pages .p-paginator-page.p-highlight {
-    background: var(--elev-text);
-    color: #050b1a;
+    background: var(--elev-gold-grad);
+    color: var(--elev-on-gold);
     border-radius: 999px;
 }
 
@@ -471,7 +520,7 @@ body {
 }
 .p-avatar {
     background: var(--elev-card-2);
-    color: #ced8e8;
+    color: var(--elev-text-2);
 }
 
 /* tamanhos de texto mais compactos, como na referência */
@@ -535,7 +584,7 @@ html {
         bottom: 0;
         z-index: 50;
         padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-        background: rgba(10, 20, 38, 0.92);
+        background: rgba(7, 27, 21, 0.92);
         -webkit-backdrop-filter: blur(14px);
         backdrop-filter: blur(14px);
         border-top: 1px solid var(--elev-border);
@@ -574,14 +623,15 @@ html {
     white-space: nowrap;
 }
 .elev-tab.is-active {
-    color: var(--elev-green);
+    color: var(--elev-gold-text);
     font-weight: 600;
 }
 .elev-tab.is-active .pi {
-    background: rgba(61, 220, 151, 0.14);
+    background: var(--elev-gold-bg);
+    box-shadow: inset 0 0 0 1px var(--elev-gold-strong);
 }
 .elev-tab:focus-visible {
-    outline: 2px solid var(--elev-green);
+    outline: 2px solid var(--elev-gold-strong);
     outline-offset: -2px;
 }
 
@@ -589,8 +639,8 @@ html {
 .p-sidebar.elev-sheet {
     height: auto;
     max-height: 80dvh;
-    background: var(--elev-card);
-    border-top: 1px solid var(--elev-border);
+    background: #102b21;
+    border-top: 1px solid var(--elev-gold-strong);
     border-radius: 20px 20px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
 }
@@ -638,14 +688,14 @@ html {
     color: var(--elev-muted);
 }
 .elev-sheet-item.is-active {
-    background: rgba(61, 220, 151, 0.12);
-    color: var(--elev-green);
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold-text);
 }
 .elev-sheet-item.is-active .pi {
-    color: var(--elev-green);
+    color: var(--elev-gold-text);
 }
 .elev-sheet-item:focus-visible {
-    outline: 2px solid var(--elev-green);
+    outline: 2px solid var(--elev-gold-strong);
     outline-offset: -2px;
 }
 .elev-sheet-user {
@@ -655,4 +705,17 @@ html {
     margin-top: 12px;
     padding: 14px 12px 0;
     border-top: 1px solid var(--elev-border);
+}
+
+/* pílula dourada "Demonstração" */
+.p-tag.elev-pill {
+    background: transparent;
+    color: var(--elev-gold);
+    border: 1px solid #7b6944;
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
