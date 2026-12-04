@@ -1,0 +1,114 @@
+import { useMemo } from "react";
+import { Chart } from "primereact/chart";
+import { Tag } from "primereact/tag";
+import type { ScriptableContext } from "chart.js";
+import { brl, meses, patrimonio } from "../data";
+import type { Periodo } from "./Toolbar";
+import { Card } from "./ui";
+
+const VERDE = "#3DDC97";
+
+/** "R$ 21,5 mil": padrão brasileiro, sem "21.5k". */
+const milBR = (v: number) => `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
+
+/** Passo "redondo" (1, 2, 2,5 ou 5 × 10ⁿ) que divide o intervalo em no máximo 5 faixas. */
+const passoRedondo = (amplitude: number) => {
+    const bruto = amplitude / 4;
+    const base = 10 ** Math.floor(Math.log10(bruto));
+    return ([1, 2, 2.5, 5, 10].find((m) => m * base >= bruto) ?? 10) * base;
+};
+
+/** Gráfico de área: evolução do patrimônio, ligando só os registros mensais reais. */
+export const PatrimonioChart = ({ periodo }: { periodo: Periodo }) => {
+    const { data, options, atual, variacao } = useMemo(() => {
+        const labels = meses.slice(-periodo);
+        const valores = patrimonio.slice(-periodo);
+        const min = Math.min(...valores);
+        const max = Math.max(...valores);
+        const passo = passoRedondo(Math.max(max - min, 1));
+        const eixoMin = Math.floor((min - passo / 2) / passo) * passo;
+        const eixoMax = Math.ceil(max / passo) * passo;
+        const primeiro = valores[0] ?? 0;
+        const ultimo = valores[valores.length - 1] ?? 0;
+        return {
+            atual: ultimo,
+            variacao: primeiro ? ((ultimo - primeiro) / primeiro) * 100 : 0,
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: "Patrimônio",
+                        data: valores,
+                        borderColor: VERDE,
+                        borderWidth: 2,
+                        tension: 0, // reta entre registros: não sugere valores intermediários
+                        fill: true,
+                        // degradê vertical: 35% de opacidade no topo até transparente na base
+                        backgroundColor: (ctx: ScriptableContext<"line">) => {
+                            const { chart } = ctx;
+                            const area = chart.chartArea;
+                            if (!area) return "rgba(61, 220, 151, 0.2)";
+                            const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                            g.addColorStop(0.05, "rgba(61, 220, 151, 0.25)");
+                            g.addColorStop(0.95, "rgba(61, 220, 151, 0)");
+                            return g;
+                        },
+                        // pontos visíveis: marcam onde há registro de fato
+                        pointRadius: 3.5,
+                        pointBackgroundColor: VERDE,
+                        pointBorderColor: "#08111F",
+                        pointBorderWidth: 1.5,
+                        pointHitRadius: 20,
+                        pointHoverRadius: 6,
+                        pointHoverBackgroundColor: "#08111F",
+                        pointHoverBorderColor: VERDE,
+                        pointHoverBorderWidth: 2,
+                    },
+                ],
+            },
+            options: {
+                maintainAspectRatio: false,
+                animation: false as const,
+                layout: { padding: { top: 8, right: 8 } },
+                interaction: { mode: "index" as const, intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        displayColors: false,
+                        callbacks: { label: (ctx: { dataset: { label?: string }; parsed: { y: number } }) => `${ctx.dataset.label}: ${brl(ctx.parsed.y)}` },
+                    },
+                },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false }, ticks: { color: "#93A4BF" }, offset: true },
+                    y: {
+                        min: eixoMin,
+                        max: eixoMax,
+                        grid: { color: "rgba(27, 42, 68, 0.7)" },
+                        border: { display: false, dash: [3, 4] },
+                        ticks: { color: "#93A4BF", stepSize: passo, maxTicksLimit: 6, callback: (v: string | number) => milBR(Number(v)) },
+                    },
+                },
+            },
+        };
+    }, [periodo]);
+
+    const labels = data.labels;
+
+    return (
+        <Card title="Evolução patrimonial">
+            <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "-6px 0 14px" }}>
+                <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.01em" }}>{brl(atual)}</span>
+                <Tag severity="success" value={`${variacao >= 0 ? "+" : ""}${variacao.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`} />
+            </div>
+            <Chart
+                type="line"
+                data={data}
+                options={options}
+                style={{ height: 260 }}
+                // rótulo direto no canvas: a prop ariaLabel do PrimeReact vaza para a <div> e gera aviso do React
+                pt={{ canvas: { "aria-label": `Patrimônio de ${labels[0]} a ${labels[labels.length - 1]}: ${data.datasets[0].data.map((v, i) => `${labels[i]} ${brl(v)}`).join(", ")}` } as object }}
+            />
+            <p style={{ margin: "12px 0 0", color: "var(--elev-muted)", fontSize: "0.85rem" }}>Registros mensais fictícios, ligados em linha reta.</p>
+        </Card>
+    );
+};

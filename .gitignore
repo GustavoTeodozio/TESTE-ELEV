@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# resultados de testes (gerados a cada execução)
+test-results/
+test-report/
+playwright/.cache/
+
+.env
+.env.*
+.DS_Store
+Thumbs.db
