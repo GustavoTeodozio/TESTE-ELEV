@@ -7,7 +7,6 @@ import { AportesCard } from "./components/Aportes";
 import { Assistente, type PerguntaExterna } from "./components/Assistente";
 import { BottomNav } from "./components/BottomNav";
 import { EquipeKpis, RedeUnilevel } from "./components/Equipe";
-import { EstresseSimulador } from "./components/Estresse";
 import { FechamentoMensal } from "./components/Fechamento";
 import { IconRail, type PageId } from "./components/IconRail";
 import { KpiRow } from "./components/KpiCard";
@@ -27,7 +26,7 @@ const titulos: Record<PageId, { title: string; description: string }> = {
     rentabilidade: { title: "Rentabilidade", description: "Como seu patrimônio evoluiu, o fechamento de cada mês e o que explica o resultado." },
     assistente: { title: "Assistente", description: "Pergunte sobre sua carteira e simule cenários de preço, manutenção e tempo parado." },
     equipe: { title: "Minha equipe", description: "Sua rede de relacionamento demonstrativa." },
-    simulador: { title: "Simulador", description: "Projete seu aporte e teste a operação sob estresse." },
+    simulador: { title: "Simulador", description: "Projete cenários hipotéticos de aporte." },
     extratos: { title: "Extratos", description: "Movimentações registradas na sua conta." },
 };
 
@@ -69,7 +68,7 @@ export default function App() {
             <IconRail page={page} onChange={trocarPagina} />
             <BottomNav page={page} onChange={trocarPagina} />
             <main className="elev-main">
-                <PageHeader eyebrow="ELEV Invest" {...titulos[page]} />
+                <PageHeader eyebrow="ELEV Investing" {...titulos[page]} />
 
                 {(page === "overview" || page === "rentabilidade") && <PeriodToolbar periodo={periodo} onPeriodo={setPeriodo} onNovoAporte={novoAporte} />}
 
@@ -165,12 +164,7 @@ export default function App() {
                     </>
                 )}
 
-                {page === "simulador" && (
-                    <>
-                        <Simulador />
-                        <EstresseSimulador />
-                    </>
-                )}
+                {page === "simulador" && <Simulador />}
 
                 {page === "extratos" && <ExtratoTable rows={10} title="Extrato demonstrativo" />}
 

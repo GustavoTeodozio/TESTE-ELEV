@@ -1,6 +1,6 @@
 /**
  * Operação da carteira coletiva (dados fictícios): frota, lançamentos do mês,
- * comunicados e o motor do simulador de estresse.
+ * comunicados e o motor de cenários usado pelo assistente.
  *
  * Coerência com o resto do app: o investidor demo tem R$ 20.000 numa carteira de
  * R$ 400.000 (5%). Os lançamentos de cada mês somam o resultado da carteira, e
@@ -49,7 +49,7 @@ export const frota: Veiculo[] = [
 
 export const marcas = Array.from(new Set(frota.map((v) => v.marca)));
 
-/* ------------------------------------------------------- motor de estresse */
+/* ------------------------------------------------------- motor de cenários */
 
 /** Variação no preço de revenda de um grupo de veículos (pct: 0,10 = +10%). */
 export type Choque = { pct: number; tipo?: Tipo; marca?: string };

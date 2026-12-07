@@ -40,22 +40,6 @@ test.describe("Assistente “Me explica minha carteira”", () => {
     });
 });
 
-test.describe("Simulador de estresse", () => {
-    test("premissas mexem no resultado e na cobertura", async ({ page }) => {
-        await abrirPagina(page, "Simulador");
-        const card = page.locator("section.elev-card", { hasText: "Simulador de estresse da operação" });
-        await expect(card).toContainText("Cenário-base");
-        await expect(card).toContainText("Cobre o custo total");
-        const parado = page.getByRole("slider", { name: "Tempo de inatividade" });
-        await parado.focus();
-        for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight"); // +30 dias
-        await expect(card).toContainText("+30 dias");
-        await expect(card).toContainText("Não cobre a remuneração dos investidores");
-        await card.getByRole("button", { name: "Restaurar" }).click();
-        await expect(card).toContainText("Cenário-base");
-    });
-});
-
 test.describe("Fechamento mensal", () => {
     test("navega entre meses e baixa os documentos do período", async ({ page }) => {
         await abrirPagina(page, "Rentabilidade");

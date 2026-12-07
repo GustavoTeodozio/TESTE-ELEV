@@ -29,8 +29,10 @@ export const IconRail = ({ page, onChange }: { page: PageId; onChange: (p: PageI
 
     return (
         <nav ref={navRef} className="elev-rail" aria-label="Navegação principal">
-            <div className="elev-logo" role="img" aria-label="ELEV Invest">
-                <i className="pi pi-bolt" style={{ fontSize: 20 }} aria-hidden="true" />
+            <div className="elev-logo">
+                {/* logo completo no menu lateral; só o "V" na barra do topo (tablet) */}
+                <img className="elev-logo-completo" src="/brand/elev-logo.png" alt="ELEV Investing" width={280} height={105} />
+                <img className="elev-logo-simbolo" src="/brand/elev-v.png" alt="ELEV Investing" width={40} height={40} />
             </div>
             {itens.map((item) => (
                 <Button

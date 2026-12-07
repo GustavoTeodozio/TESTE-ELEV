@@ -162,13 +162,23 @@ body::before {
     gap: 6px;
 }
 .elev-rail .elev-logo {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    border: 2px solid var(--elev-text);
-    display: grid;
-    place-items: center;
-    margin: 0 0 24px 6px;
+    display: flex;
+    align-items: center;
+    margin: 4px 0 22px 4px;
+}
+.elev-rail .elev-logo img {
+    display: block;
+}
+.elev-rail .elev-logo-completo {
+    width: 180px;
+    height: auto;
+}
+.elev-rail .elev-logo-simbolo {
+    display: none !important;
+}
+/* barra de topo com o logo: só no celular */
+.elev-appbar {
+    display: none;
 }
 .elev-rail .p-button.elev-rail-btn {
     width: 100%;
@@ -238,7 +248,15 @@ body::before {
         width: 44px;
         height: 44px;
         margin: 0 4px 0 0;
-        border-radius: 11px;
+        justify-content: center;
+    }
+    .elev-rail .elev-logo-completo {
+        display: none !important;
+    }
+    .elev-rail .elev-logo-simbolo {
+        display: block !important;
+        width: 36px;
+        height: 36px;
     }
     .elev-rail .p-button.elev-rail-btn {
         flex: none;
@@ -707,7 +725,7 @@ html {
     border-top: 1px solid var(--elev-border);
 }
 
-/* pílula dourada "Demonstração" */
+/* pílula dourada (ex.: "6 meses (fixo)" no simulador) */
 .p-tag.elev-pill {
     background: transparent;
     color: var(--elev-gold);
@@ -922,112 +940,6 @@ html {
 }
 .elev-painel .elev-assistente {
     flex: 1;
-}
-
-/* ================= simulador de estresse ================= */
-.elev-estresse {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 24px;
-}
-@media (max-width: 900px) {
-    .elev-estresse {
-        grid-template-columns: 1fr;
-    }
-}
-.elev-estresse-controles {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-}
-.elev-premissa {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-.elev-premissa-topo {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-}
-.elev-premissa-rotulo {
-    font-weight: 500;
-}
-.elev-premissa-valor {
-    color: var(--elev-gold-text);
-    white-space: nowrap;
-}
-.elev-premissa-alvo {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-}
-.elev-premissa .p-slider .p-slider-range {
-    background: var(--elev-gold-strong);
-}
-.elev-premissa .p-slider .p-slider-handle {
-    border-color: var(--elev-gold-strong);
-    background: var(--elev-bg);
-}
-.elev-estresse-resultado {
-    background: var(--elev-card-2);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-.elev-estresse-linha {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding-top: 8px;
-    border-top: 1px solid var(--elev-border-soft);
-    font-size: 13.5px;
-}
-.elev-efeito {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(80px, 1fr) auto;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-}
-.elev-efeito-trilho {
-    position: relative;
-    height: 10px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.05);
-}
-.elev-efeito-zero {
-    position: absolute;
-    left: 50%;
-    top: -3px;
-    bottom: -3px;
-    width: 1px;
-    background: var(--elev-muted);
-}
-.elev-efeito-barra {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: 3px;
-}
-.elev-efeito-barra.pos {
-    background: var(--elev-green);
-}
-.elev-efeito-barra.neg {
-    background: var(--elev-red);
-}
-.elev-efeito-valor {
-    min-width: 92px;
-    text-align: right;
-    font-weight: 600;
-    white-space: nowrap;
-}
-.elev-efeito-valor.pos {
-    color: var(--elev-green);
-}
-.elev-efeito-valor.neg {
-    color: var(--elev-red);
 }
 
 /* ================= fechamento mensal ================= */
@@ -1270,5 +1182,47 @@ html {
         clip: rect(0 0 0 0);
         white-space: nowrap;
         border: 0;
+    }
+}
+
+@media (max-width: 760px) {
+    /* barra de topo fixa (padrão de app nativo): logo à esquerda, notificações à direita */
+    .elev-appbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 50;
+        height: calc(60px + env(safe-area-inset-top));
+        padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+        box-sizing: border-box;
+        background: rgba(4, 19, 14, 0.86);
+        -webkit-backdrop-filter: blur(14px);
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--elev-border-soft);
+    }
+    .elev-appbar-logo {
+        display: block;
+        width: 120px;
+        height: auto;
+    }
+    .elev-appbar .p-button.elev-appbar-sino {
+        width: 44px;
+        height: 44px;
+        border-color: transparent;
+    }
+    .elev-shell {
+        padding-top: calc(76px + env(safe-area-inset-top));
+    }
+    /* o sino passa para a barra de topo; a busca ocupa a linha inteira */
+    .elev-header-sino {
+        display: none !important;
+    }
+    /* o logo já diz "ELEV Investing": o texto repetido sai */
+    .elev-header-eyebrow {
+        display: none;
     }
 }
