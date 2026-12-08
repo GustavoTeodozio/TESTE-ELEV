@@ -118,3 +118,13 @@ test.describe("Navegação", () => {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Simulador");
     });
 });
+
+test.describe("Seletor de período", () => {
+    test("visão geral não tem “3 meses”; rentabilidade mantém o seletor", async ({ page }) => {
+        await abrirPagina(page, "Visão geral");
+        await expect(page.getByText("3 meses", { exact: true })).toHaveCount(0);
+        await expect(page.getByRole("group", { name: "Período" })).toHaveCount(0);
+        await irPara(page, "Rentabilidade");
+        await expect(page.getByText("3 meses", { exact: true })).toBeVisible();
+    });
+});

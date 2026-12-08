@@ -82,8 +82,6 @@ export const calcularAporte = (valor: number, captadorId: string | null) => {
 
 export type Aporte = {
     id: string;
-    investidor: string;
-    captadorId: string;
     valor: number;
     data: string; // ISO yyyy-mm-dd
     vencimento: string; // ISO yyyy-mm-dd

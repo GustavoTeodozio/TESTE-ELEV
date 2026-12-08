@@ -70,13 +70,13 @@ export default function App() {
             <main className="elev-main">
                 <PageHeader eyebrow="ELEV Investing" {...titulos[page]} />
 
-                {(page === "overview" || page === "rentabilidade") && <PeriodToolbar periodo={periodo} onPeriodo={setPeriodo} onNovoAporte={novoAporte} />}
+                {(page === "overview" || page === "rentabilidade") && <PeriodToolbar periodo={periodo} onPeriodo={setPeriodo} onNovoAporte={novoAporte} mostrarPeriodo={page !== "overview"} />}
 
                 {page === "overview" && (
                     <>
                         <KpiRow />
                         <div className="elev-row elev-split">
-                            <PatrimonioChart periodo={periodo} onMes={perguntarMes} actions={botaoExplica} />
+                            <PatrimonioChart periodo={6} onMes={perguntarMes} actions={botaoExplica} />
                             <AlocacaoCard onVerExtrato={() => trocarPagina("extratos")} />
                         </div>
                         <ExtratoTable rows={3} />

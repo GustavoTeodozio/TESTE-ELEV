@@ -17,45 +17,45 @@ test.describe("Cadastro de novo aporte", () => {
         await expect(dialogo).toBeHidden();
     });
 
-    test("todos os campos têm rótulo", async ({ page }) => {
-        for (const rotulo of ["Investidor", "Valor do aporte", "Data do aporte", "Consultor captador"]) {
+    test("só pede valor e data: sem investidor nem consultor captador", async ({ page }) => {
+        for (const rotulo of ["Valor do aporte", "Data do aporte"]) {
             await expect(page.getByLabel(rotulo, { exact: true }), `campo "${rotulo}"`).toBeVisible();
         }
+        const dialogo = page.getByRole("dialog", { name: "Novo aporte" });
+        for (const removido of ["Investidor", "Consultor captador"]) {
+            await expect(dialogo.getByLabel(removido, { exact: true }), `campo "${removido}" não deve existir`).toHaveCount(0);
+        }
+        await expect(dialogo).not.toContainText("Comissões");
     });
 
-    test("enviar vazio mostra os 4 erros e marca os campos", async ({ page }) => {
+    test("enviar vazio mostra os erros e marca os campos", async ({ page }) => {
         await page.getByLabel("Data do aporte").fill("");
         await page.getByRole("button", { name: "Cadastrar aporte" }).click();
-        for (const msg of ["Informe o nome do investidor.", "Informe um valor maior que zero.", "Selecione o consultor captador."]) {
+        for (const msg of ["Informe um valor maior que zero."]) {
             await expect(page.getByText(msg)).toBeVisible();
         }
         await expect(page.getByRole("dialog", { name: "Novo aporte" })).toBeVisible();
     });
 
-    test("prévia calcula igual ao PDF (R$ 100 mil pelo Consultor C)", async ({ page }) => {
-        await page.getByLabel("Investidor").fill("Investidor Teste");
+    test("prévia calcula igual ao PDF (R$ 100 mil, 3% a.m. por 6 meses)", async ({ page }) => {
         await page.getByLabel("Valor do aporte").fill("100000");
         await page.getByLabel("Valor do aporte").blur();
-        await page.locator(".p-dropdown:has(#ap-captador)").click();
-        await page.getByRole("option", { name: /Consultor C/ }).click();
         const dialogo = page.getByRole("dialog", { name: "Novo aporte" });
+        await expect(dialogo).toContainText("R$ 3.000,00"); // remuneração mensal
         await expect(dialogo).toContainText("R$ 18.000,00"); // remuneração no ciclo
-        await expect(dialogo).toContainText("R$ 12.500,00"); // total da rede
-        await expect(dialogo).toContainText("R$ 30.500,00"); // custo financeiro total
+        await expect(dialogo).toContainText("R$ 118.000,00"); // total no vencimento
     });
 
     test("cadastra, mostra na tabela e mantém após recarregar", async ({ page }) => {
-        await page.getByLabel("Investidor").fill("Maria Teste");
-        await page.getByLabel("Valor do aporte").fill("5000");
+        await page.getByLabel("Valor do aporte").fill("5432");
         await page.getByLabel("Valor do aporte").blur();
-        await page.locator(".p-dropdown:has(#ap-captador)").click();
-        await page.getByRole("option", { name: /Consultor A/ }).click();
         await page.getByRole("button", { name: "Cadastrar aporte" }).click();
         await expect(page.getByRole("dialog", { name: "Novo aporte" })).toBeHidden();
-        await expect(page.getByRole("cell", { name: /^(Investidor )?Maria Teste$/ })).toBeVisible();
+        const tabela = page.getByRole("region", { name: "Aportes cadastrados" });
+        await expect(tabela).toContainText("R$ 5.432,00");
         await page.reload();
         await irPara(page, "Meus investimentos");
-        await expect(page.getByRole("cell", { name: /^(Investidor )?Maria Teste$/ })).toBeVisible();
+        await expect(page.getByRole("region", { name: "Aportes cadastrados" })).toContainText("R$ 5.432,00");
     });
 
     test("diálogo cabe na tela sem rolagem lateral", async ({ page }, info) => {
@@ -72,7 +72,7 @@ test.describe("Cadastro de novo aporte", () => {
 
     test("campos com erro avisam o leitor de tela", async ({ page }) => {
         await page.getByRole("button", { name: "Cadastrar aporte" }).click();
-        for (const id of ["ap-investidor", "ap-valor", "ap-captador"]) {
+        for (const id of ["ap-valor"]) {
             await expect(page.locator(`#${id}`), id).toHaveAttribute("aria-invalid", "true");
             await expect(page.locator(`#${id}`), id).toHaveAttribute("aria-describedby", `${id}-erro`);
         }

@@ -4,11 +4,9 @@ import { Calendar } from "primereact/calendar";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
 import { Dialog } from "primereact/dialog";
-import { Dropdown } from "primereact/dropdown";
 import { InputNumber } from "primereact/inputnumber";
-import { InputText } from "primereact/inputtext";
 import { Tag } from "primereact/tag";
-import { type Aporte, brl, calcularAporte, consultores, dataBR, PLANO } from "../data";
+import { type Aporte, brl, calcularAporte, dataBR, PLANO } from "../data";
 import { rolavel } from "./Tabelas";
 import { Card } from "./ui";
 
@@ -20,7 +18,6 @@ const somaMeses = (d: Date, m: number) => {
     const ultimoDia = new Date(d.getFullYear(), d.getMonth() + m + 1, 0).getDate();
     return new Date(d.getFullYear(), d.getMonth() + m, Math.min(d.getDate(), ultimoDia));
 };
-const nomeConsultor = (id: string) => consultores.find((c) => c.id === id)?.nome ?? id;
 
 /** Lista de aportes cadastrados (guardada no navegador) e botão para cadastrar um novo. */
 export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoAbrir?: boolean; onPedidoAtendido?: () => void }) => {
@@ -45,10 +42,10 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
         () =>
             aportes.reduce(
                 (t, a) => {
-                    const c = calcularAporte(a.valor, a.captadorId);
-                    return { capital: t.capital + a.valor, custo: t.custo + c.custoFinanceiro };
+                    const c = calcularAporte(a.valor, null);
+                    return { capital: t.capital + a.valor, remuneracao: t.remuneracao + c.remuneracaoTotal };
                 },
-                { capital: 0, custo: 0 },
+                { capital: 0, remuneracao: 0 },
             ),
         [aportes],
     );
@@ -62,17 +59,14 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
                     <Tag value={`${aportes.length} aporte${aportes.length > 1 ? "s" : ""}`} severity="secondary" />
                     <Tag value={`Capital: ${brl(totais.capital)}`} severity="info" />
-                    <Tag value={`Custo financeiro previsto: ${brl(totais.custo)}`} severity="warning" />
+                    <Tag value={`Remuneração prevista: ${brl(totais.remuneracao)}`} severity="success" />
                 </div>
             )}
             <DataTable responsiveLayout="stack" breakpoint="760px" value={aportes} pt={rolavel("Aportes cadastrados")} dataKey="id" size="small" emptyMessage="Nenhum aporte cadastrado. Use “Novo aporte” para registrar o primeiro.">
-                <Column field="investidor" header="Investidor" body={(a: Aporte) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{a.investidor}</span>} />
-                <Column header="Captador" body={(a: Aporte) => nomeConsultor(a.captadorId)} />
-                <Column header="Data" body={(a: Aporte) => dataBR(a.data)} />
+                <Column header="Data" body={(a: Aporte) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{dataBR(a.data)}</span>} />
                 <Column header="Vencimento" body={(a: Aporte) => dataBR(a.vencimento)} />
                 <Column header="Valor" align="right" body={(a: Aporte) => brl(a.valor)} />
-                <Column header="Remuneração (18%)" align="right" body={(a: Aporte) => brl(calcularAporte(a.valor, a.captadorId).remuneracaoTotal)} />
-                <Column header="Comissões" align="right" body={(a: Aporte) => brl(calcularAporte(a.valor, a.captadorId).totalRede)} />
+                <Column header="Remuneração (18%)" align="right" body={(a: Aporte) => brl(calcularAporte(a.valor, null).remuneracaoTotal)} />
                 <Column
                     header=""
                     align="right"
@@ -82,7 +76,7 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
                             text
                             rounded
                             severity="danger"
-                            aria-label={`Excluir aporte de ${a.investidor}`}
+                            aria-label={`Excluir aporte de ${brl(a.valor)} em ${dataBR(a.data)}`}
                             onClick={() => setAportes((l) => l.filter((x) => x.id !== a.id))}
                         />
                     )}
@@ -105,38 +99,30 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
 };
 
 const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onHide: () => void; onSalvar: (a: Aporte) => void }) => {
-    const [investidor, setInvestidor] = useState("");
     const [valor, setValor] = useState<number | null>(null);
     const [data, setData] = useState<Date | null>(new Date());
-    const [captadorId, setCaptadorId] = useState<string | null>(null);
     const [tentou, setTentou] = useState(false);
 
-    const calc = useMemo(() => calcularAporte(valor ?? 0, captadorId), [valor, captadorId]);
+    const calc = useMemo(() => calcularAporte(valor ?? 0, null), [valor]);
     const vencimento = data ? somaMeses(data, PLANO.prazoMeses) : null;
 
     const erros = {
-        investidor: !investidor.trim() ? "Informe o nome do investidor." : "",
         valor: !valor || valor <= 0 ? "Informe um valor maior que zero." : "",
         data: !data ? "Informe a data do aporte." : "",
-        captador: !captadorId ? "Selecione o consultor captador." : "",
     };
     const valido = !Object.values(erros).some(Boolean);
 
     const limpar = () => {
-        setInvestidor("");
         setValor(null);
         setData(new Date());
-        setCaptadorId(null);
         setTentou(false);
     };
 
     const salvar = () => {
         setTentou(true);
-        if (!valido || !data || !captadorId || !valor) return;
+        if (!valido || !data || !valor) return;
         onSalvar({
             id: crypto.randomUUID(),
-            investidor: investidor.trim(),
-            captadorId,
             valor,
             data: toISO(data),
             vencimento: toISO(somaMeses(data, PLANO.prazoMeses)),
@@ -174,11 +160,6 @@ const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onH
                 {/* formulário */}
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                     <div className="elev-field">
-                        <label htmlFor="ap-investidor">Investidor</label>
-                        <InputText id="ap-investidor" value={investidor} onChange={(e) => setInvestidor(e.target.value)} invalid={tentou && !!erros.investidor} {...a11y("ap-investidor", erros.investidor)} />
-                        {erro("ap-investidor", erros.investidor)}
-                    </div>
-                    <div className="elev-field">
                         <label htmlFor="ap-valor">Valor do aporte</label>
                         <InputNumber
                             inputId="ap-valor"
@@ -198,19 +179,6 @@ const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onH
                         <Calendar inputId="ap-data" value={data} onChange={(e) => setData((e.value as Date) ?? null)} dateFormat="dd/mm/yy" showIcon invalid={tentou && !!erros.data} pt={{ input: { root: a11y("ap-data", erros.data) } } as object} />
                         {erro("ap-data", erros.data)}
                     </div>
-                    <div className="elev-field">
-                        <label htmlFor="ap-captador">Consultor captador</label>
-                        <Dropdown
-                            inputId="ap-captador"
-                            value={captadorId}
-                            onChange={(e) => setCaptadorId(e.value)}
-                            options={consultores.map((c) => ({ label: `${c.nome} • Nível ${c.nivel}`, value: c.id }))}
-                            placeholder="Selecione"
-                            invalid={tentou && !!erros.captador}
-                            pt={{ input: a11y("ap-captador", erros.captador), select: { "aria-hidden": true } } as object}
-                        />
-                        {erro("ap-captador", erros.captador)}
-                    </div>
                 </div>
 
                 {/* prévia do contrato */}
@@ -221,20 +189,8 @@ const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onH
                     <Linha rotulo="Remuneração no ciclo (18%)" valor={brl(calc.remuneracaoTotal)} />
                     <Linha rotulo="Principal a restituir no vencimento" valor={brl(valor ?? 0)} />
 
-                    <div className="elev-kpi-label" style={{ marginTop: 8 }}>
-                        Comissões geradas na rede
-                    </div>
-                    {calc.comissoes.length === 0 ? (
-                        <span className="elev-muted" style={{ fontSize: 13 }}>
-                            Selecione o captador para ver a distribuição.
-                        </span>
-                    ) : (
-                        calc.comissoes.map((c) => <Linha key={c.tipo} rotulo={`${c.consultor} • ${c.tipo}`} valor={brl(c.valor)} />)
-                    )}
-
-                    <div style={{ borderTop: "1px solid var(--elev-border)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-                        <Linha rotulo="Total da rede" valor={brl(calc.totalRede)} forte />
-                        <Linha rotulo="Custo financeiro total" valor={brl(calc.custoFinanceiro)} forte />
+                    <div style={{ borderTop: "1px solid var(--elev-border)", paddingTop: 10 }}>
+                        <Linha rotulo="Total a receber no vencimento" valor={brl((valor ?? 0) + calc.remuneracaoTotal)} forte />
                     </div>
                 </div>
             </div>

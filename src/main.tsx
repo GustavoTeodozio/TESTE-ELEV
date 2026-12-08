@@ -5,6 +5,7 @@ import "primereact/resources/themes/lara-dark-green/theme.css";
 import "primeicons/primeicons.css";
 import "./styles/elev-prime.css";
 import App from "./App";
+import { Login } from "./components/Login";
 
 addLocale("pt-BR", {
     firstDayOfWeek: 0,
@@ -21,7 +22,8 @@ locale("pt-BR");
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <PrimeReactProvider value={{ ripple: true }}>
-            <App />
+            {/* rota simples: /login mostra a tela de entrada; o resto, o painel */}
+            {window.location.pathname.replace(/\/$/, "") === "/login" ? <Login /> : <App />}
         </PrimeReactProvider>
     </StrictMode>,
 );

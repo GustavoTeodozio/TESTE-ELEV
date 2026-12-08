@@ -1226,3 +1226,273 @@ html {
         display: none;
     }
 }
+
+/* ---------- tela de login ---------- */
+.elev-login {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    min-height: 100dvh;
+}
+.elev-login-marca {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 28px;
+    padding: 64px clamp(40px, 7vw, 112px);
+    border-right: 1px solid var(--elev-border-soft);
+    background:
+        radial-gradient(ellipse at 20% 15%, #1d6f4740, transparent 55%),
+        linear-gradient(160deg, #0b281e, #04130e 70%);
+}
+.elev-login-marca img {
+    width: min(300px, 70%);
+    height: auto;
+}
+.elev-login-slogan {
+    margin: 0;
+    max-width: 18ch;
+    font-size: clamp(28px, 3vw, 40px);
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--elev-text);
+}
+.elev-login-pontos {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--elev-text-2);
+}
+.elev-login-pontos li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.elev-login-pontos i {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold-text);
+}
+.elev-login-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 40px 24px;
+}
+.elev-login-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 400px;
+    padding: 36px 32px;
+    box-sizing: border-box;
+    border: 1px solid var(--elev-border);
+    border-radius: 18px;
+    background: linear-gradient(160deg, #102c23ee, #081e17ee);
+    box-shadow: 0 24px 60px #0008;
+}
+.elev-login-card h1 {
+    margin: 0;
+    font-size: 24px;
+}
+.elev-login-card > p.elev-muted {
+    margin: 6px 0 24px;
+}
+.elev-login-card label {
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--elev-text-2);
+}
+.elev-login-card .p-icon-field,
+.elev-login-card .p-inputtext,
+.elev-login-senha,
+.elev-login-senha .p-inputtext {
+    width: 100%;
+}
+.elev-login-card .p-inputtext {
+    height: 46px;
+}
+.elev-login-card .p-icon-field {
+    margin-bottom: 18px;
+}
+.elev-login-linha {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+.elev-login-link {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--elev-gold-text);
+    text-decoration: none;
+}
+.elev-login-link:hover {
+    text-decoration: underline;
+}
+.elev-login-link:focus-visible {
+    outline: 2px solid var(--elev-gold);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+.elev-login-lembrar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0 24px;
+}
+.elev-login-lembrar label {
+    margin: 0;
+    font-weight: 500;
+}
+.elev-login-card .p-checkbox.p-highlight .p-checkbox-box {
+    background: var(--elev-gold-strong);
+    border-color: var(--elev-gold-strong);
+}
+.elev-login-card .p-checkbox .p-checkbox-box .p-checkbox-icon {
+    color: var(--elev-on-gold);
+}
+.p-button.elev-login-entrar {
+    justify-content: center;
+    height: 48px;
+    font-size: 16px;
+}
+.p-button.elev-login-entrar .p-button-label {
+    flex: none;
+}
+.elev-login-rodape {
+    margin: 22px 0 0;
+    text-align: center;
+    font-size: 14px;
+    color: var(--elev-muted);
+}
+.elev-login-seguro {
+    margin: 0;
+    font-size: 13px;
+    color: var(--elev-muted);
+}
+/* no desktop o logo já está no painel da marca */
+.elev-login-logo {
+    display: none;
+}
+@media (max-width: 900px) {
+    .elev-login {
+        grid-template-columns: 1fr;
+    }
+    .elev-login-marca {
+        display: none;
+    }
+    .elev-login-area {
+        padding: calc(32px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+    }
+    .elev-login-logo {
+        display: block;
+        align-self: center;
+        width: 150px;
+        height: auto;
+        margin-bottom: 28px;
+    }
+    .elev-login-card h1 {
+        text-align: center;
+    }
+    .elev-login-card > p.elev-muted {
+        text-align: center;
+    }
+}
+@media (max-width: 480px) {
+    .elev-login-area {
+        justify-content: flex-start;
+    }
+    .elev-login-card {
+        padding: 28px 20px;
+        border: 0;
+        background: none;
+        box-shadow: none;
+    }
+}
+
+/* ---------- login: recuperação de senha ---------- */
+button.elev-login-link,
+.elev-login-voltar {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+button.elev-login-link {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--elev-gold-text);
+}
+button.elev-login-link:hover {
+    text-decoration: underline;
+}
+.elev-login-voltar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    align-self: center;
+    min-height: 44px;
+    margin-top: 14px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--elev-text-2);
+}
+.elev-login-voltar:hover {
+    color: var(--elev-gold-text);
+}
+.elev-login-voltar:focus-visible,
+button.elev-login-link:focus-visible {
+    outline: 2px solid var(--elev-gold);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+.elev-login-card h1:focus {
+    outline: none;
+}
+.elev-login-card .p-button.elev-login-entrar {
+    margin-top: 6px;
+}
+.elev-login-icone {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 18px;
+    border-radius: 16px;
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold-text);
+    font-size: 22px;
+}
+.elev-login-icone .pi {
+    font-size: 22px;
+}
+.elev-login-email {
+    color: var(--elev-text);
+    word-break: break-all;
+}
+.elev-login-dica {
+    margin: 0 0 18px;
+    font-size: 14px;
+    color: var(--elev-muted);
+}
+@media (max-width: 900px) {
+    .elev-login-icone {
+        align-self: center;
+    }
+    .elev-login-dica {
+        text-align: center;
+    }
+}
