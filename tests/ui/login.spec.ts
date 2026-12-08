@@ -36,4 +36,19 @@ test.describe("Tela de login (visual)", () => {
         await page.getByRole("button", { name: "Voltar para o login" }).click();
         await expect(page.getByRole("heading", { name: "Entrar na sua conta" })).toBeFocused();
     });
+
+    test("Sair no painel volta para a tela de login", async ({ page }, info) => {
+        await page.goto("/");
+        if (info.project.name === "celular") {
+            await page.getByRole("button", { name: "Mais", exact: true }).click();
+            const folha = page.getByRole("dialog", { name: "Mais opções" });
+            await page.waitForTimeout(400);
+            await page.screenshot({ path: `test-results/telas/${info.project.name}/folha-sair.png` });
+            await folha.getByRole("button", { name: "Sair" }).click();
+        } else {
+            await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Sair" }).click();
+        }
+        await expect(page).toHaveURL(/\/login$/);
+        await expect(page.getByRole("heading", { name: "Entrar na sua conta" })).toBeVisible();
+    });
 });

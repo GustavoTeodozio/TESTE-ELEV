@@ -91,6 +91,10 @@ export const BottomNav = ({ page, onChange }: { page: PageId; onChange: (p: Page
                             Conta de demonstração
                         </div>
                     </div>
+                    <button type="button" className="elev-sheet-sair" onClick={() => window.location.assign("/login")}>
+                        <i className="pi pi-sign-out" aria-hidden="true" />
+                        Sair
+                    </button>
                 </div>
             </Sidebar>
         </>

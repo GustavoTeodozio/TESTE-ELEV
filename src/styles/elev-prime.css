@@ -724,6 +724,34 @@ html {
     padding: 14px 12px 0;
     border-top: 1px solid var(--elev-border);
 }
+/* "Sair" na folha "Mais": à direita do usuário, em vermelho suave */
+.elev-sheet-sair {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid #ff9b9855;
+    border-radius: 10px;
+    background: none;
+    color: var(--elev-red);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.elev-sheet-sair:hover {
+    background: #ff9b9814;
+}
+.elev-sheet-sair:focus-visible {
+    outline: 2px solid var(--elev-red);
+    outline-offset: 2px;
+}
+/* "Sair" no menu lateral: neutro, fica vermelho ao passar o mouse */
+.elev-rail .p-button.elev-rail-btn.elev-rail-sair:enabled:hover {
+    color: var(--elev-red);
+    background: #ff9b9814;
+}
 
 /* pílula dourada (ex.: "6 meses (fixo)" no simulador) */
 .p-tag.elev-pill {

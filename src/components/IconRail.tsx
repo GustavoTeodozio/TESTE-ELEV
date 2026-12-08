@@ -47,6 +47,8 @@ export const IconRail = ({ page, onChange }: { page: PageId; onChange: (p: PageI
             ))}
             <div className="elev-rail-spacer" />
             <Button icon="pi pi-cog" label="Configurações" text className="elev-rail-btn" />
+            {/* volta para a tela de login (só visual: não há sessão a encerrar ainda) */}
+            <Button icon="pi pi-sign-out" label="Sair" text className="elev-rail-btn elev-rail-sair" onClick={() => window.location.assign("/login")} />
             <Avatar label="UD" shape="circle" size="large" aria-label="Usuário demo" />
         </nav>
     );
