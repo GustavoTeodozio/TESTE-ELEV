@@ -14,7 +14,7 @@ import { PageHeader } from "./components/PageHeader";
 import { PatrimonioChart } from "./components/PatrimonioChart";
 import { Simulador } from "./components/Simulador";
 import { ExtratoTable, OperacoesTable } from "./components/Tabelas";
-import { type Periodo, PeriodToolbar } from "./components/Toolbar";
+import { PeriodToolbar } from "./components/Toolbar";
 import { Card } from "./components/ui";
 import { AVISO_LEGAL } from "./data";
 import { EXEMPLOS_ASSISTENTE } from "./assistente";
@@ -32,7 +32,6 @@ const titulos: Record<PageId, { title: string; description: string }> = {
 
 export default function App() {
     const [page, setPage] = useState<PageId>("overview");
-    const [periodo, setPeriodo] = useState<Periodo>(6);
     const [pedidoAporte, setPedidoAporte] = useState(false);
     const novoAporte = () => {
         setPage("investimentos");
@@ -70,7 +69,7 @@ export default function App() {
             <main className="elev-main">
                 <PageHeader eyebrow="ELEV Investing" {...titulos[page]} />
 
-                {(page === "overview" || page === "rentabilidade") && <PeriodToolbar periodo={periodo} onPeriodo={setPeriodo} onNovoAporte={novoAporte} mostrarPeriodo={page !== "overview"} />}
+                {(page === "overview" || page === "rentabilidade") && <PeriodToolbar onNovoAporte={novoAporte} />}
 
                 {page === "overview" && (
                     <>
@@ -101,7 +100,7 @@ export default function App() {
                     <>
                         <KpiRow />
                         <div className="elev-row elev-split elev-split-assistente">
-                            <PatrimonioChart periodo={periodo} onMes={perguntarMes} />
+                            <PatrimonioChart periodo={6} onMes={perguntarMes} />
                             <section className="elev-card elev-card-assistente" aria-labelledby="titulo-assistente">
                                 <div className="elev-card-head">
                                     <h2 className="elev-card-title" id="titulo-assistente">
