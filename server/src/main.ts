@@ -1,0 +1,33 @@
+import { montarArquivos } from "./armazenamento/montar";
+import { construirApp } from "./app";
+import { carregarConfig } from "./config";
+import { criarDb } from "./db/conexao";
+import { migrarParaUltima } from "./db/migrar";
+import { garantirAdminInicial } from "./modulos/auth/servico";
+
+try {
+    process.loadEnvFile(".env");
+} catch {
+    // sem .env: usa variáveis do ambiente e os padrões
+}
+
+const config = carregarConfig();
+const db = criarDb(config.DB_PATH);
+const aplicadas = await migrarParaUltima(db);
+if (aplicadas.length) console.log(`Migrações aplicadas: ${aplicadas.join(", ")}`);
+
+const ctx = { db, ...montarArquivos(config), config };
+if (!ctx.antivirus.ativo) console.warn("Aviso: sem antivírus (CLAMAV_HOST vazio). Documentos enviados não passam por verificação de vírus.");
+if (await garantirAdminInicial(ctx)) console.log(`Administrador inicial criado: ${config.ADMIN_EMAIL}`);
+
+const app = await construirApp(ctx);
+await app.listen({ port: config.PORT, host: config.HOST });
+console.log(`API da ELEV em http://${config.HOST}:${config.PORT} (modo de simulação)`);
+
+const encerrar = async () => {
+    await app.close();
+    await db.destroy();
+    process.exit(0);
+};
+process.on("SIGINT", encerrar);
+process.on("SIGTERM", encerrar);

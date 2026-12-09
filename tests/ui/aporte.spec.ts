@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { abrirPagina, irPara } from "./helpers";
+import { estadoDe } from "./personas";
+
+// aporte é do investidor (consultor não registra aporte)
+test.use({ storageState: estadoDe("usuario") });
 
 test.describe("Cadastro de novo aporte", () => {
     test.beforeEach(async ({ page }) => {

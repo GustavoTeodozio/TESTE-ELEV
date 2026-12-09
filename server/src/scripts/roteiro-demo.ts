@@ -1,0 +1,56 @@
+import type { FastifyInstance } from "fastify";
+import { ClienteApi, dadosPessoais, documentoTeste, gerarCpf, tokenDoLink } from "./cliente-inject";
+
+export const SENHA_DEMO = "demo12345";
+
+const codigoDoLink = (link: string) => link.split("/convite/")[1]!;
+
+/**
+ * Monta a rede de demonstração pelo fluxo normal da aplicação:
+ *   admin cria Ana (A) → A convida Bruno (B) → B convida Carla (C)
+ *   investidores: Igor (indicado por C), Ivo (por B), Iara (por A)
+ *   aporte simulado de R$ 100.000 para cada investidor.
+ * Todas as contas recebem a senha de demonstração.
+ */
+export const montarRedeDemo = async (app: FastifyInstance, admin: { email: string; senha: string }) => {
+    const anon = new ClienteApi(app);
+    const adm = await anon.entrar(admin.email, admin.senha);
+    const ativar = async (link: string) => {
+        const r = await anon.post("/api/auth/senha", { token: tokenDoLink(link), senha: SENHA_DEMO });
+        if (r.status !== 200) throw new Error(`Falha ao definir senha: ${JSON.stringify(r.corpo)}`);
+    };
+    const exigirOk = (r: { status: number; corpo: any }, passo: string) => {
+        if (r.status >= 300) throw new Error(`${passo}: ${r.status} ${JSON.stringify(r.corpo)}`);
+        return r.corpo;
+    };
+
+    // 1. A: criado manualmente pelo administrador
+    const a = exigirOk(
+        await adm.formulario("/api/admin/contas", { ...dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "ana@elev.demo"), perfil: "consultor" }, documentoTeste()),
+        "criar A",
+    );
+    await ativar(a.linkDefinirSenha);
+
+    const viaConvite = async (convidador: string, tipo: "consultor" | "investidor", nome: string, base9: string, email: string) => {
+        const quem = await anon.entrar(convidador, SENHA_DEMO);
+        const links = exigirOk(await quem.get("/api/equipe/links"), "links");
+        const link = tipo === "consultor" ? links.convidarConsultor : links.indicarInvestidor;
+        exigirOk(await anon.formulario(`/api/convites/${codigoDoLink(link)}/cadastro`, dadosPessoais(nome, gerarCpf(base9), email), documentoTeste()), `cadastro ${nome}`);
+        const pendentes = exigirOk(await adm.get("/api/admin/solicitacoes?status=pendente"), "pendentes");
+        const sol = pendentes.itens.find((s: any) => s.email === email);
+        const aprovacao = exigirOk(await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, { perfil: tipo === "consultor" ? "consultor" : "usuario" }), `aprovar ${nome}`);
+        await ativar(aprovacao.linkDefinirSenha);
+        return aprovacao.conta;
+    };
+
+    await viaConvite("ana@elev.demo", "consultor", "Bruno Barreto", "222555888", "bruno@elev.demo");
+    await viaConvite("bruno@elev.demo", "consultor", "Carla Campos", "333666999", "carla@elev.demo");
+    await viaConvite("carla@elev.demo", "investidor", "Igor Investidor", "444777000", "igor@elev.demo");
+    await viaConvite("bruno@elev.demo", "investidor", "Ivo Investidor", "555888111", "ivo@elev.demo");
+    await viaConvite("ana@elev.demo", "investidor", "Iara Investidora", "666999222", "iara@elev.demo");
+
+    for (const email of ["igor@elev.demo", "ivo@elev.demo", "iara@elev.demo"]) {
+        const inv = await anon.entrar(email, SENHA_DEMO);
+        exigirOk(await inv.post("/api/aportes", { valorCentavos: 100_000_00, dataAporte: "2026-12-01" }), `aporte ${email}`);
+    }
+};

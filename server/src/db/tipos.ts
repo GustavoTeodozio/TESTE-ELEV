@@ -1,0 +1,175 @@
+/**
+ * Tipos das tabelas, usados pelo Kysely para checar cada consulta.
+ * Convenções (iguais no SQLite e no Postgres/Supabase):
+ *  - ids são UUID em texto, gerados pela aplicação;
+ *  - datas e horários são texto ISO 8601 (data: AAAA-MM-DD; instante: ISO com "Z");
+ *  - dinheiro em centavos (inteiro) e taxas em pontos-base (1% = 100 bps).
+ */
+
+export type Perfil = "admin" | "consultor" | "usuario";
+export type StatusConta = "ativo" | "inativo";
+export type TipoConvite = "consultor" | "investidor";
+export type StatusSolicitacao = "pendente" | "aprovada" | "recusada";
+export type PosicaoComissao = "captador" | "ascendente_1" | "ascendente_2";
+
+/** Dados pessoais exigidos no cadastro (repetidos em usuarios e solicitacoes_cadastro). */
+export interface ColunasDadosPessoais {
+    nome: string;
+    cpf: string | null; // só dígitos; nulo apenas para o administrador inicial
+    email: string; // sempre minúsculo
+    data_nascimento: string | null;
+    logradouro: string | null;
+    numero: string | null;
+    complemento: string | null;
+    bairro: string | null;
+    cidade: string | null;
+    uf: string | null;
+    cep: string | null; // só dígitos
+}
+
+/** Registro do consentimento LGPD (versão do aviso de privacidade aceito, quando e por quem). */
+export interface ColunasConsentimento {
+    consentimento_versao: string | null;
+    consentimento_em: string | null;
+    consentimento_origem: "titular" | "declarado_admin" | null;
+}
+
+export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimento {
+    id: string;
+    perfil: Perfil;
+    status: StatusConta;
+    /** Consultor que indicou: para consultor, o "pai" na rede; para usuário (investidor), o captador. */
+    indicador_id: string | null;
+    senha_hash: string | null;
+    documento_id: string | null;
+    origem: "manual" | "convite" | "inicial";
+    criado_em: string;
+    atualizado_em: string;
+}
+
+export interface TabelaSessoes {
+    id: string;
+    usuario_id: string;
+    token_hash: string;
+    expira_em: string;
+    criado_em: string;
+}
+
+export interface TabelaTokensSenha {
+    id: string;
+    usuario_id: string;
+    token_hash: string;
+    expira_em: string;
+    usado_em: string | null;
+    criado_em: string;
+}
+
+export interface TabelaDocumentos {
+    id: string;
+    chave_armazenamento: string;
+    nome_original: string;
+    tipo_mime: string;
+    tamanho_bytes: number;
+    sha256: string;
+    enviado_em: string;
+}
+
+export interface TabelaConvites {
+    id: string;
+    codigo: string;
+    consultor_id: string;
+    tipo: TipoConvite;
+    ativo: number; // 1/0 (booleano portátil)
+    criado_em: string;
+    expira_em: string | null;
+    renovado_em: string | null;
+}
+
+export interface TabelaConvitesGerais {
+    id: string;
+    /** Um link geral por público. */
+    tipo: TipoConvite;
+    codigo: string;
+    ativo: number;
+    criado_em: string;
+    expira_em: string;
+    renovado_em: string | null;
+    criado_por: string | null;
+}
+
+export interface TabelaLimites {
+    chave: string;
+    contagem: number;
+    janela_fim: string;
+}
+
+export interface TabelaSolicitacoes extends ColunasDadosPessoais, ColunasConsentimento {
+    consentimento_ip: string | null;
+    consentimento_user_agent: string | null;
+    id: string;
+    cpf: string; // na solicitação o CPF é sempre obrigatório
+    convite_id: string | null; // convite de consultor…
+    convite_geral_id: string | null; // …ou link geral da ELEV (exatamente um dos dois)
+    indicador_id: string | null; // nulo no link geral até o admin escolher na aprovação
+    perfil_solicitado: "consultor" | "usuario";
+    documento_id: string;
+    status: StatusSolicitacao;
+    motivo_recusa: string | null;
+    usuario_id: string | null;
+    analisado_por: string | null;
+    analisado_em: string | null;
+    criado_em: string;
+}
+
+export interface TabelaAuditoria {
+    id: string;
+    ator_id: string | null;
+    acao: string;
+    alvo_tipo: string;
+    alvo_id: string;
+    detalhes: string | null; // JSON
+    criado_em: string;
+}
+
+export interface TabelaAportes {
+    id: string;
+    investidor_id: string;
+    captador_id: string;
+    plano: string;
+    principal_centavos: number;
+    data_aporte: string;
+    vencimento: string;
+    prazo_meses: number;
+    taxa_investidor_mes_bps: number;
+    rendimento_total_centavos: number;
+    criado_por: string;
+    criado_em: string;
+}
+
+export interface TabelaComissoes {
+    id: string;
+    aporte_id: string;
+    beneficiario_id: string;
+    beneficiario_nome: string; // retrato do nome no momento da simulação
+    posicao: PosicaoComissao;
+    taxa_unica_bps: number;
+    taxa_mensal_bps: number;
+    meses: number;
+    parcela_inicial_centavos: number;
+    parcela_mensal_centavos: number;
+    total_centavos: number;
+}
+
+export interface BancoDeDados {
+    usuarios: TabelaUsuarios;
+    sessoes: TabelaSessoes;
+    tokens_senha: TabelaTokensSenha;
+    documentos: TabelaDocumentos;
+    convites: TabelaConvites;
+    limites_tentativas: TabelaLimites;
+    convites_gerais: TabelaConvitesGerais;
+    solicitacoes_cadastro: TabelaSolicitacoes;
+    auditoria: TabelaAuditoria;
+    aportes_simulados: TabelaAportes;
+    comissoes_simuladas: TabelaComissoes;
+}

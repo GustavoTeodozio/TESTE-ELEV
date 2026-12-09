@@ -1,21 +1,22 @@
 import { useEffect, useRef } from "react";
 import { Avatar } from "primereact/avatar";
 import { Button } from "primereact/button";
+import { NOME_PERFIL, type Usuario } from "../api/tipos";
+import { gruposDoMenu, type PageId } from "../navegacao";
 
-export type PageId = "overview" | "investimentos" | "rentabilidade" | "assistente" | "equipe" | "simulador" | "extratos";
+export type { PageId } from "../navegacao";
 
-const itens: { id: PageId; icon: string; label: string }[] = [
-    { id: "overview", icon: "pi pi-home", label: "Visão geral" },
-    { id: "investimentos", icon: "pi pi-wallet", label: "Meus investimentos" },
-    { id: "rentabilidade", icon: "pi pi-chart-line", label: "Rentabilidade" },
-    { id: "assistente", icon: "pi pi-sparkles", label: "Assistente" },
-    { id: "equipe", icon: "pi pi-users", label: "Minha equipe" },
-    { id: "simulador", icon: "pi pi-calculator", label: "Simulador" },
-    { id: "extratos", icon: "pi pi-list", label: "Extratos" },
-];
+export const iniciais = (nome: string) =>
+    nome
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0]!.toUpperCase())
+        .join("");
 
-export const IconRail = ({ page, onChange }: { page: PageId; onChange: (p: PageId) => void }) => {
+export const IconRail = ({ page, onChange, usuario, onSair }: { page: PageId; onChange: (p: PageId) => void; usuario: Usuario; onSair: () => void }) => {
     const navRef = useRef<HTMLElement>(null);
+    const grupos = gruposDoMenu(usuario.perfil);
 
     // em telas menores o menu vira uma faixa que rola para o lado: mantém o item ativo à vista
     useEffect(() => {
@@ -34,22 +35,45 @@ export const IconRail = ({ page, onChange }: { page: PageId; onChange: (p: PageI
                 <img className="elev-logo-completo" src="/brand/elev-logo.png" alt="ELEV Investing" width={280} height={105} />
                 <img className="elev-logo-simbolo" src="/brand/elev-v.png" alt="ELEV Investing" width={40} height={40} />
             </div>
-            {itens.map((item) => (
-                <Button
-                    key={item.id}
-                    icon={item.icon}
-                    label={item.label}
-                    text
-                    aria-current={page === item.id ? "page" : undefined}
-                    className={`elev-rail-btn ${page === item.id ? "is-active" : ""}`}
-                    onClick={() => onChange(item.id)}
-                />
+            <div className="elev-rail-menu">
+            {grupos.map((g) => (
+                <div
+                    key={g.id}
+                    className={`elev-rail-grupo elev-rail-grupo-${g.id}`}
+                    role={g.titulo ? "group" : undefined}
+                    aria-labelledby={g.titulo ? `menu-grupo-${g.id}` : undefined}
+                >
+                    {g.titulo && (
+                        <p className="elev-rail-grupo-titulo" id={`menu-grupo-${g.id}`}>
+                            <i className={g.icone} aria-hidden="true" />
+                            {g.titulo}
+                        </p>
+                    )}
+                    {g.itens.map((item) => (
+                        <Button
+                            key={item.label}
+                            icon={item.icon}
+                            label={item.label}
+                            text
+                            aria-current={page === item.id ? "page" : undefined}
+                            className={`elev-rail-btn ${page === item.id ? "is-active" : ""}`}
+                            onClick={() => onChange(item.id)}
+                        />
+                    ))}
+                </div>
             ))}
-            <div className="elev-rail-spacer" />
+            </div>
+            <div className="elev-rail-rodape">
             <Button icon="pi pi-cog" label="Configurações" text className="elev-rail-btn" />
-            {/* volta para a tela de login (só visual: não há sessão a encerrar ainda) */}
-            <Button icon="pi pi-sign-out" label="Sair" text className="elev-rail-btn elev-rail-sair" onClick={() => window.location.assign("/login")} />
-            <Avatar label="UD" shape="circle" size="large" aria-label="Usuário demo" />
+            <Button icon="pi pi-sign-out" label="Sair" text className="elev-rail-btn elev-rail-sair" onClick={onSair} />
+            <div className="elev-rail-usuario" title={`${usuario.nome} • ${NOME_PERFIL[usuario.perfil]}`}>
+                <Avatar label={iniciais(usuario.nome)} shape="circle" size="large" aria-hidden="true" />
+                <div className="elev-rail-usuario-texto">
+                    <strong>{usuario.nome}</strong>
+                    <span className="elev-muted">{NOME_PERFIL[usuario.perfil]}</span>
+                </div>
+            </div>
+            </div>
         </nav>
     );
 };

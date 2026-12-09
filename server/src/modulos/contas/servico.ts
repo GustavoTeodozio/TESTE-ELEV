@@ -1,0 +1,162 @@
+import type { Kysely } from "kysely";
+import { z } from "zod";
+import type { Contexto, UsuarioSessao } from "../../contexto";
+import type { BancoDeDados, Perfil } from "../../db/tipos";
+import { type ArquivoRecebido, validarFormularioComDocumento } from "../../shared/arquivo";
+import { auditar } from "../../shared/auditoria";
+import { conflito, ehViolacaoUnica, erroValidacao, naoEncontrado } from "../../shared/erros";
+import { hashToken, novoId, novoToken } from "../../shared/ids";
+import { agoraIso, daquiHoras } from "../../shared/tempo";
+import { validar } from "../../shared/validacao";
+import { AVISO_PRIVACIDADE_VERSAO, EsquemaConsentimentoDeclarado, EsquemaDadosPessoais, paraColunas } from "../cadastros/dados-pessoais";
+import { garantirConvites } from "../convites/servico";
+import { guardarDocumento } from "../documentos/servico";
+import { validarIndicador } from "../rede/servico";
+
+type Banco = Kysely<BancoDeDados>;
+
+const PERFIS = ["admin", "consultor", "usuario"] as const;
+const idOuNulo = z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v : null));
+
+export const EsquemaContaManual = EsquemaDadosPessoais.extend({
+    ...EsquemaConsentimentoDeclarado.shape,
+    perfil: z.enum(PERFIS, { error: "Escolha o perfil da conta." }),
+    indicadorId: idOuNulo,
+});
+
+const EsquemaAtualizacao = z
+    .object({ perfil: z.enum(PERFIS).optional(), indicadorId: idOuNulo.optional() })
+    .refine((v) => v.perfil !== undefined || v.indicadorId !== undefined, "Nada para alterar.");
+
+const HORAS_LINK_SENHA = 72;
+
+/** Procura conta pelo CPF ou e-mail. Falha se os dois apontarem para pessoas diferentes. */
+export const contaExistente = async (db: Banco, cpf: string, email: string) => {
+    const porCpf = await db.selectFrom("usuarios").selectAll().where("cpf", "=", cpf).executeTakeFirst();
+    const porEmail = await db.selectFrom("usuarios").selectAll().where("email", "=", email).executeTakeFirst();
+    if (porCpf && porEmail && porCpf.id !== porEmail.id) throw conflito("dados_divergentes", "CPF e e-mail pertencem a contas diferentes.");
+    if (porEmail && !porCpf && porEmail.cpf && porEmail.cpf !== cpf) throw conflito("email_em_uso", "Este e-mail já está em uso por outra conta.");
+    return porCpf ?? porEmail ?? null;
+};
+
+/** Link para a pessoa criar a própria senha (o sistema não envia e-mail no modo de simulação: o admin repassa). */
+export const gerarLinkSenha = async (ctx: Contexto, usuarioId: string) => {
+    const { token, hash } = novoToken();
+    // só o link mais recente vale: os anteriores ainda não usados são invalidados
+    await ctx.db.updateTable("tokens_senha").set({ usado_em: agoraIso() }).where("usuario_id", "=", usuarioId).where("usado_em", "is", null).execute();
+    await ctx.db
+        .insertInto("tokens_senha")
+        .values({ id: novoId(), usuario_id: usuarioId, token_hash: hash, expira_em: daquiHoras(HORAS_LINK_SENHA), usado_em: null, criado_em: agoraIso() })
+        .execute();
+    return `${ctx.config.APP_URL.replace(/\/$/, "")}/definir-senha?token=${token}`;
+};
+
+/** O administrador cria uma conta já ativa, com perfil e (opcionalmente) indicador. */
+export const criarContaManual = async (ctx: Contexto, ator: UsuarioSessao, campos: Record<string, string>, arquivo: ArquivoRecebido | null) => {
+    const { dados, documento } = validarFormularioComDocumento(() => validar(EsquemaContaManual, campos), arquivo);
+    if (dados.perfil === "admin" && dados.indicadorId) throw erroValidacao({ indicadorId: "Administradores não entram na rede." });
+    await validarIndicador(ctx.db, { contaId: null, perfil: dados.perfil, indicadorId: dados.indicadorId });
+    if (await contaExistente(ctx.db, dados.cpf, dados.email)) throw conflito("conta_existente", "Já existe uma conta com este CPF ou e-mail.");
+
+    const doc = await guardarDocumento(ctx, documento);
+    const id = novoId();
+    const agora = agoraIso();
+    try {
+        await ctx.db.transaction().execute(async (trx) => {
+            await trx.insertInto("documentos").values(doc.registro).execute();
+            await trx
+                .insertInto("usuarios")
+                .values({
+                    id,
+                    ...paraColunas(dados),
+                    perfil: dados.perfil,
+                    status: "ativo",
+                    indicador_id: dados.indicadorId,
+                    senha_hash: null,
+                    documento_id: doc.id,
+                    origem: "manual",
+                    criado_em: agora,
+                    atualizado_em: agora,
+                    consentimento_versao: AVISO_PRIVACIDADE_VERSAO,
+                    consentimento_em: agora,
+                    consentimento_origem: "declarado_admin",
+                })
+                .execute();
+            if (dados.perfil === "consultor") await garantirConvites(trx, id, ctx.config.CONVITE_DIAS);
+            await auditar(trx, { atorId: ator.id, acao: "conta.criada_manualmente", alvoTipo: "usuario", alvoId: id, detalhes: { perfil: dados.perfil, indicadorId: dados.indicadorId } });
+        });
+    } catch (e) {
+        await doc.desfazer();
+        if (ehViolacaoUnica(e)) throw conflito("conta_existente", "Já existe uma conta com este CPF ou e-mail.");
+        throw e;
+    }
+    return { contaId: id, linkDefinirSenha: await gerarLinkSenha(ctx, id) };
+};
+
+/** Muda perfil e/ou indicador, mantendo a rede consistente (sem ciclos, sem "órfãos"). */
+export const atualizarConta = async (ctx: Contexto, ator: UsuarioSessao, contaId: string, corpo: unknown) => {
+    const pedido = validar(EsquemaAtualizacao, corpo);
+    const conta = await ctx.db.selectFrom("usuarios").selectAll().where("id", "=", contaId).executeTakeFirst();
+    if (!conta) throw naoEncontrado("Conta não encontrada.");
+    const perfil: Perfil = pedido.perfil ?? conta.perfil;
+    const indicadorId = pedido.indicadorId !== undefined ? pedido.indicadorId : conta.indicador_id;
+
+    if (conta.id === ator.id && perfil !== conta.perfil) throw erroValidacao({ perfil: "Você não pode mudar o próprio perfil." });
+    if (perfil === "admin" && indicadorId) throw erroValidacao({ indicadorId: "Administradores não entram na rede." });
+    if (conta.perfil === "consultor" && perfil !== "consultor") {
+        const abaixo = await ctx.db.selectFrom("usuarios").select("id").where("indicador_id", "=", conta.id).executeTakeFirst();
+        if (abaixo) throw erroValidacao({ perfil: "Esta conta tem indicados na rede. Reatribua os indicados antes de mudar o perfil." });
+    }
+    await validarIndicador(ctx.db, { contaId: conta.id, perfil, indicadorId });
+
+    await ctx.db.transaction().execute(async (trx) => {
+        await trx.updateTable("usuarios").set({ perfil, indicador_id: indicadorId, atualizado_em: agoraIso() }).where("id", "=", conta.id).execute();
+        if (perfil === "consultor") await garantirConvites(trx, conta.id, ctx.config.CONVITE_DIAS);
+        await auditar(trx, {
+            atorId: ator.id,
+            acao: "conta.atualizada",
+            alvoTipo: "usuario",
+            alvoId: conta.id,
+            detalhes: { de: { perfil: conta.perfil, indicadorId: conta.indicador_id }, para: { perfil, indicadorId } },
+        });
+    });
+};
+
+/** Lista para a área administrativa (aqui o CPF aparece; na rede, não). */
+export const listarContas = (db: Banco) =>
+    db
+        .selectFrom("usuarios as u")
+        .leftJoin("usuarios as i", "i.id", "u.indicador_id")
+        .select([
+            "u.id",
+            "u.nome",
+            "u.email",
+            "u.cpf",
+            "u.perfil",
+            "u.status",
+            "u.origem",
+            "u.indicador_id as indicadorId",
+            "i.nome as indicadorNome",
+            "u.documento_id as documentoId",
+            "u.criado_em as criadoEm",
+        ])
+        .orderBy("u.criado_em", "desc")
+        .execute();
+
+/** Confere um link de definição de senha (sem consumir). */
+export const tokenSenhaValido = async (db: Banco, token: string) => {
+    const linha = await db
+        .selectFrom("tokens_senha as t")
+        .innerJoin("usuarios as u", "u.id", "t.usuario_id")
+        .select(["t.id", "t.usuario_id", "u.nome", "u.email", "u.status"])
+        .where("t.token_hash", "=", hashToken(token))
+        .where("t.usado_em", "is", null)
+        .where("t.expira_em", ">", agoraIso())
+        .executeTakeFirst();
+    if (!linha || linha.status !== "ativo") throw naoEncontrado("Este link não é válido ou já foi usado. Peça um novo ao administrador.");
+    return linha;
+};

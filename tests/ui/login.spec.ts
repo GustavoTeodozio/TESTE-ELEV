@@ -1,7 +1,29 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { PERSONAS, SEM_SESSAO } from "./personas";
 
-test.describe("Tela de login (visual)", () => {
+test.use({ storageState: SEM_SESSAO });
+
+test.describe("Tela de login", () => {
+    test("sem sessão, o painel manda para o login e volta à página pedida", async ({ page }) => {
+        await page.goto("/rentabilidade");
+        await expect(page).toHaveURL(/\/login\?voltar=%2Frentabilidade$/);
+        await page.getByLabel("E-mail").fill(PERSONAS.usuario.email);
+        await page.locator("#login-senha").fill(PERSONAS.usuario.senha);
+        await page.getByRole("button", { name: "Entrar" }).click();
+        await expect(page).toHaveURL(/\/rentabilidade$/);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rentabilidade");
+    });
+
+    test("senha errada mostra o erro e não entra", async ({ page }) => {
+        await page.goto("/login");
+        await page.getByLabel("E-mail").fill(PERSONAS.usuario.email);
+        await page.locator("#login-senha").fill("senha-errada");
+        await page.getByRole("button", { name: "Entrar" }).click();
+        await expect(page.getByText("E-mail ou senha incorretos.")).toBeVisible();
+        await expect(page).toHaveURL(/\/login$/);
+    });
+
     test("mostra o formulário, passa no axe e Entrar leva ao painel", async ({ page }, info) => {
         await page.goto("/login");
         await expect(page.getByRole("heading", { name: "Entrar na sua conta" })).toBeVisible();
@@ -10,8 +32,8 @@ test.describe("Tela de login (visual)", () => {
         expect(r.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
         await page.screenshot({ path: `test-results/telas/${info.project.name}/login.png`, fullPage: true });
 
-        await page.getByLabel("E-mail").fill("maria@email.com");
-        await page.locator("#login-senha").fill("segredo");
+        await page.getByLabel("E-mail").fill(PERSONAS.usuario.email);
+        await page.locator("#login-senha").fill(PERSONAS.usuario.senha);
         await page.getByRole("button", { name: "Entrar" }).click();
         await expect(page).toHaveURL(/\/$/);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Visão geral");
@@ -38,6 +60,8 @@ test.describe("Tela de login (visual)", () => {
     });
 
     test("Sair no painel volta para a tela de login", async ({ page }, info) => {
+        // sessão própria (sair invalida o cookie; não pode ser a sessão compartilhada das personas)
+        await page.request.post("/api/auth/login", { data: PERSONAS.usuario });
         await page.goto("/");
         if (info.project.name === "celular") {
             await page.getByRole("button", { name: "Mais", exact: true }).click();
@@ -50,5 +74,7 @@ test.describe("Tela de login (visual)", () => {
         }
         await expect(page).toHaveURL(/\/login$/);
         await expect(page.getByRole("heading", { name: "Entrar na sua conta" })).toBeVisible();
+        await page.goto("/");
+        await expect(page).toHaveURL(/\/login/); // a sessão acabou de verdade
     });
 });

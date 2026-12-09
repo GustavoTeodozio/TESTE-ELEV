@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Usuario } from "./api/tipos";
 import { Button } from "primereact/button";
 import { Sidebar } from "primereact/sidebar";
 import type { Fonte } from "./assistente";
@@ -6,9 +7,9 @@ import { AlocacaoCard } from "./components/AlocacaoCard";
 import { AportesCard } from "./components/Aportes";
 import { Assistente, type PerguntaExterna } from "./components/Assistente";
 import { BottomNav } from "./components/BottomNav";
-import { EquipeKpis, RedeUnilevel } from "./components/Equipe";
+import { MinhaEquipe } from "./components/Equipe";
 import { FechamentoMensal } from "./components/Fechamento";
-import { IconRail, type PageId } from "./components/IconRail";
+import { IconRail } from "./components/IconRail";
 import { KpiRow } from "./components/KpiCard";
 import { PageHeader } from "./components/PageHeader";
 import { PatrimonioChart } from "./components/PatrimonioChart";
@@ -19,19 +20,33 @@ import { Card } from "./components/ui";
 import { AVISO_LEGAL } from "./data";
 import { EXEMPLOS_ASSISTENTE } from "./assistente";
 import { MESES_LONGOS, resultadoCarteira } from "./operacao";
+import { caminhoDe, inicioDoPerfil, type PageId, paginaDoCaminho, podeVer } from "./navegacao";
+import { AdminCadastros } from "./paginas/AdminCadastros";
+import { AdminComissoes } from "./paginas/AdminComissoes";
+import { navegar, useCaminho } from "./rotas";
 
 const titulos: Record<PageId, { title: string; description: string }> = {
     overview: { title: "Visão geral", description: "Acompanhe patrimônio, alocação da carteira e movimentações recentes." },
     investimentos: { title: "Meus investimentos", description: "Seu aporte e as operações da carteira coletiva." },
     rentabilidade: { title: "Rentabilidade", description: "Como seu patrimônio evoluiu, o fechamento de cada mês e o que explica o resultado." },
     assistente: { title: "Assistente", description: "Pergunte sobre sua carteira e simule cenários de preço, manutenção e tempo parado." },
-    equipe: { title: "Minha equipe", description: "Sua rede de relacionamento demonstrativa." },
+    equipe: { title: "Minha equipe", description: "Suas indicações, a rede abaixo de você e os links de convite." },
+    cadastros: { title: "Cadastros", description: "Analise solicitações por convite, crie contas e ajuste perfis e indicadores." },
+    comissoes: { title: "Comissões", description: "Simule aportes e veja a distribuição do Modelo A revisado por beneficiário." },
     simulador: { title: "Simulador", description: "Projete cenários hipotéticos de aporte." },
     extratos: { title: "Extratos", description: "Movimentações registradas na sua conta." },
 };
 
-export default function App() {
-    const [page, setPage] = useState<PageId>("overview");
+const PAGINAS_INVESTIDOR: PageId[] = ["overview", "investimentos", "rentabilidade", "assistente", "extratos"];
+
+export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () => void }) {
+    const { caminho } = useCaminho();
+    const page = paginaDoCaminho(caminho);
+    const setPage = (p: PageId) => navegar(caminhoDe(p));
+    // "/" é a visão geral do investidor/consultor; o administrador começa em Cadastros
+    useEffect(() => {
+        if (caminho === "/" && !podeVer(usuario.perfil, "overview")) navegar(inicioDoPerfil(usuario.perfil), { substituir: true });
+    }, [caminho, usuario.perfil]);
     const [pedidoAporte, setPedidoAporte] = useState(false);
     const novoAporte = () => {
         setPage("investimentos");
@@ -64,12 +79,24 @@ export default function App() {
 
     return (
         <div className="elev-shell">
-            <IconRail page={page} onChange={trocarPagina} />
-            <BottomNav page={page} onChange={trocarPagina} />
+            <IconRail page={page ?? "overview"} onChange={trocarPagina} usuario={usuario} onSair={onSair} />
+            <BottomNav page={page ?? "overview"} onChange={trocarPagina} usuario={usuario} onSair={onSair} />
             <main className="elev-main">
-                <PageHeader eyebrow="ELEV Investing" {...titulos[page]} />
+                <p className="elev-faixa-simulacao" role="note">
+                    <i className="pi pi-info-circle" aria-hidden="true" /> Modo simulação: captação, pagamentos e saques reais estão desativados.
+                </p>
+                {!page || !podeVer(usuario.perfil, page) ? (
+                    caminho !== "/" && <SemAcesso existe={!!page} inicio={inicioDoPerfil(usuario.perfil)} />
+                ) : (
+                <>
+                <PageHeader eyebrow="ELEV Investing" {...titulos[page]} title={page === "equipe" && usuario.perfil === "admin" ? "Rede completa" : titulos[page].title} />
+                {usuario.perfil === "admin" && PAGINAS_INVESTIDOR.includes(page) && (
+                    <p className="elev-aviso-previa" role="note">
+                        <i className="pi pi-eye" aria-hidden="true" /> Você está vendo a área do investidor como ela aparece para investidores e consultores, com dados de exemplo.
+                    </p>
+                )}
 
-                {(page === "overview" || page === "rentabilidade") && <PeriodToolbar onNovoAporte={novoAporte} />}
+                {(page === "overview" || page === "rentabilidade") && <PeriodToolbar onNovoAporte={usuario.perfil === "usuario" ? novoAporte : undefined} />}
 
                 {page === "overview" && (
                     <>
@@ -85,7 +112,7 @@ export default function App() {
                 {page === "investimentos" && (
                     <>
                         <KpiRow />
-                        <AportesCard pedidoAbrir={pedidoAporte} onPedidoAtendido={() => setPedidoAporte(false)} />
+                        {usuario.perfil === "usuario" && <AportesCard pedidoAbrir={pedidoAporte} onPedidoAtendido={() => setPedidoAporte(false)} />}
                         <OperacoesTable />
                         <Card title="Meu aporte">
                             <p style={{ margin: 0 }}>01/06/2026 • R$ 20.000,00 • Capital coletivo</p>
@@ -156,16 +183,18 @@ export default function App() {
                     </div>
                 )}
 
-                {page === "equipe" && (
-                    <>
-                        <EquipeKpis />
-                        <RedeUnilevel />
-                    </>
-                )}
+                {page === "equipe" && <MinhaEquipe usuario={usuario} />}
+
+                {page === "cadastros" && <AdminCadastros usuario={usuario} />}
+
+                {page === "comissoes" && <AdminComissoes />}
 
                 {page === "simulador" && <Simulador />}
 
                 {page === "extratos" && <ExtratoTable rows={10} title="Extrato demonstrativo" />}
+
+                </>
+                )}
 
                 <p className="elev-legal">{AVISO_LEGAL}</p>
 
@@ -188,3 +217,13 @@ export default function App() {
         </div>
     );
 }
+
+/** Rota inexistente, ou que o perfil não pode abrir (ex.: investidor em /equipe). */
+const SemAcesso = ({ existe, inicio }: { existe: boolean; inicio: string }) => (
+    <section className="elev-card elev-sem-acesso" aria-labelledby="sem-acesso-titulo">
+        <i className={`pi ${existe ? "pi-lock" : "pi-compass"}`} aria-hidden="true" />
+        <h1 id="sem-acesso-titulo">{existe ? "Acesso restrito" : "Página não encontrada"}</h1>
+        <p className="elev-muted">{existe ? "Seu perfil não tem acesso a esta área." : "O endereço aberto não existe."}</p>
+        <Button label="Ir para o início" icon="pi pi-home" className="elev-btn-light" onClick={() => navegar(inicio)} />
+    </section>
+);

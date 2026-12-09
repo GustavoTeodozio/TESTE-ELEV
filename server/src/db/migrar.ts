@@ -1,0 +1,29 @@
+import { type Migration, Migrator } from "kysely/migration";
+import type { Db } from "./conexao";
+import * as m0001 from "./migracoes/0001_contas_e_sessoes";
+import * as m0002 from "./migracoes/0002_convites_e_solicitacoes";
+import * as m0003 from "./migracoes/0003_aportes_e_comissoes";
+import * as m0004 from "./migracoes/0004_seguranca_cadastro";
+import * as m0005 from "./migracoes/0005_link_geral";
+import * as m0006 from "./migracoes/0006_links_gerais_por_tipo";
+
+/**
+ * Lista explícita das migrações, em ordem. Para criar uma nova: adicione o arquivo
+ * em ./migracoes com up/down e registre aqui. Migrações nunca apagam dados existentes;
+ * só criam ou alteram estrutura (o "down" existe apenas para desenvolvimento).
+ */
+const migracoes: Record<string, Migration> = {
+    "0001_contas_e_sessoes": m0001,
+    "0002_convites_e_solicitacoes": m0002,
+    "0003_aportes_e_comissoes": m0003,
+    "0004_seguranca_cadastro": m0004,
+    "0005_link_geral": m0005,
+    "0006_links_gerais_por_tipo": m0006,
+};
+
+export const migrarParaUltima = async (db: Db): Promise<string[]> => {
+    const migrator = new Migrator({ db, provider: { getMigrations: async () => migracoes } });
+    const { error, results } = await migrator.migrateToLatest();
+    if (error) throw error;
+    return (results ?? []).filter((r) => r.status === "Success").map((r) => r.migrationName);
+};

@@ -20,7 +20,7 @@ export const PeriodToolbar = ({ onNovoAporte }: { onNovoAporte?: () => void }) =
             }}
         >
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <Button label="Novo aporte" icon="pi pi-plus" className="elev-btn-light" size="small" onClick={onNovoAporte} />
+                {onNovoAporte && <Button label="Novo aporte" icon="pi pi-plus" className="elev-btn-light" size="small" onClick={onNovoAporte} />}
                 <Button label="Exportar" icon="pi pi-download" iconPos="right" outlined className="elev-btn-ghost" size="small" />
                 <label htmlFor="intervalo-datas" className="p-hidden-accessible">
                     Intervalo de datas

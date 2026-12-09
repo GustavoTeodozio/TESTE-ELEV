@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+/** Páginas da consultora (persona padrão dos testes): todas as do menu padrão, inclusive Minha equipe. */
 export const PAGINAS = [
     { id: "overview", menu: "Visão geral" },
     { id: "investimentos", menu: "Meus investimentos" },
@@ -14,6 +15,7 @@ export const menu = (page: Page) => page.getByRole("navigation", { name: "Navega
 
 /** Vai para uma página pelo menu. No celular, páginas fora das 4 abas ficam na folha "Mais". */
 export const irPara = async (page: Page, nome: string) => {
+    await menu(page).waitFor(); // o menu só aparece depois de carregar a sessão
     const aba = menu(page).getByRole("button", { name: nome, exact: true });
     if (await aba.isVisible()) return aba.click();
     await menu(page).getByRole("button", { name: "Mais", exact: true }).click();
@@ -22,8 +24,7 @@ export const irPara = async (page: Page, nome: string) => {
 
 export const abrirPagina = async (page: Page, nome: string) => {
     await page.goto("/");
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
+    await page.getByRole("navigation", { name: "Navegação principal" }).waitFor();
     await irPara(page, nome);
     await page.getByRole("heading", { level: 1, name: nome }).waitFor();
     // espera gráficos (canvas do Chart.js) e fontes terminarem
@@ -79,6 +80,10 @@ export const alvosPequenos = (page: Page, minimo = 44) =>
         const sel = "button, a[href], input, [role=button], [role=option], [role=checkbox], .p-dropdown, .p-checkbox";
         const out: string[] = [];
         for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+            // peças internas do Dropdown (seta e campo só para leitor de tela): o alvo é a caixa inteira
+            if (el.closest(".p-hidden-accessible") || (el.closest(".p-dropdown") && !el.matches(".p-dropdown"))) continue;
+            // link dentro de uma frase: exceção "inline" da WCAG 2.5.8
+            if (el.tagName === "A" && getComputedStyle(el).display === "inline" && (el.parentElement?.textContent ?? "").trim().length > (el.textContent ?? "").trim().length + 10) continue;
             const r = el.getBoundingClientRect();
             if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === "hidden") continue;
             if (r.width < min || r.height < min) {

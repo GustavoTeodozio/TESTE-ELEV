@@ -1,0 +1,642 @@
+import { type FormEvent, useState } from "react";
+import { Button } from "primereact/button";
+import { Checkbox } from "primereact/checkbox";
+import { Column } from "primereact/column";
+import { DataTable } from "primereact/datatable";
+import { Dialog } from "primereact/dialog";
+import { Dropdown } from "primereact/dropdown";
+import { InputText } from "primereact/inputtext";
+import { InputTextarea } from "primereact/inputtextarea";
+import { Message } from "primereact/message";
+import { SelectButton } from "primereact/selectbutton";
+import { TabPanel, TabView } from "primereact/tabview";
+import { Tag } from "primereact/tag";
+import { api, cpfFormatado, dataBr, ErroApi } from "../api/cliente";
+import { type Conta, NOME_PERFIL, type Perfil, type Solicitacao, type Usuario } from "../api/tipos";
+import { useApi } from "../api/useApi";
+import { DADOS_VAZIOS, FormDadosPessoais, montarFormulario } from "../components/FormDadosPessoais";
+import { rolavel } from "../components/Tabelas";
+import { Card } from "../components/ui";
+
+const STATUS_SOL: Record<Solicitacao["status"], { rotulo: string; sev: "warning" | "success" | "danger" }> = {
+    pendente: { rotulo: "Pendente", sev: "warning" },
+    aprovada: { rotulo: "Aprovada", sev: "success" },
+    recusada: { rotulo: "Recusada", sev: "danger" },
+};
+
+/** Abre o documento (rota só de admin) numa aba nova, sem expor URL pública. */
+const abrirDocumento = async (id: string) => {
+    const aba = window.open("", "_blank");
+    const r = await fetch(`/api/admin/documentos/${encodeURIComponent(id)}`, { credentials: "same-origin" });
+    if (!r.ok) {
+        aba?.close();
+        alert("Não foi possível abrir o documento.");
+        return;
+    }
+    const url = URL.createObjectURL(await r.blob());
+    if (aba) aba.location.href = url;
+    else window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+};
+
+/** Link de definição de senha (sem envio de e-mail na simulação: o admin copia e repassa). */
+const LinkSenha = ({ link }: { link: string }) => {
+    const [copiado, setCopiado] = useState(false);
+    return (
+        <div className="elev-link-convite">
+            <label htmlFor="link-senha" className="elev-link-titulo">
+                Link para a pessoa criar a senha (válido por 72 h, uso único)
+            </label>
+            <div className="elev-link-acao">
+                <InputText id="link-senha" value={link} readOnly onFocus={(e) => e.currentTarget.select()} />
+                <Button
+                    type="button"
+                    label={copiado ? "Copiado" : "Copiar link"}
+                    icon={copiado ? "pi pi-check" : "pi pi-copy"}
+                    className="elev-btn-light"
+                    onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiado(true))}
+                />
+            </div>
+        </div>
+    );
+};
+
+type LinksGerais = Record<"consultor" | "investidor", { link: string; validade: string }>;
+
+const LINKS_GERAIS = [
+    {
+        tipo: "consultor",
+        titulo: "Cadastro de consultores",
+        texto: "Para o grupo de consultores. Quem se cadastrar chega como consultor; na aprovação você escolhe, se quiser, em qual rede ele entra.",
+    },
+    {
+        tipo: "investidor",
+        titulo: "Cadastro de investidores",
+        texto: "Para o grupo de investidores. Quem se cadastrar chega como investidor; na aprovação você escolhe o consultor captador.",
+    },
+] as const;
+
+/** Links gerais da ELEV (sem consultor indicador): um para consultores e outro para investidores, para divulgar em grupos separados. */
+const LinksGeraisElev = () => {
+    const links = useApi(() => api<LinksGerais>("GET", "/admin/links-gerais"));
+    const [copiado, setCopiado] = useState<string | null>(null);
+    const [renovando, setRenovando] = useState<string | null>(null);
+    const [aviso, setAviso] = useState("");
+    const [erro, setErro] = useState<string | null>(null);
+    const copiar = async (tipo: string, link: string) => {
+        try {
+            await navigator.clipboard.writeText(link);
+        } catch {
+            (document.getElementById(`link-geral-${tipo}`) as HTMLInputElement | null)?.select();
+        }
+        setCopiado(tipo);
+        setAviso("Link copiado para a área de transferência.");
+        setTimeout(() => setCopiado((c) => (c === tipo ? null : c)), 2500);
+    };
+    const renovar = async (tipo: string, titulo: string) => {
+        if (!window.confirm(`Gerar um novo link para “${titulo}”? O link atual para de funcionar na hora para quem ainda não se cadastrou.`)) return;
+        setRenovando(tipo);
+        setErro(null);
+        try {
+            await api("POST", `/admin/links-gerais/${tipo}/renovar`);
+            await links.recarregar();
+            setAviso(`Novo link de “${titulo}” gerado. O anterior não funciona mais.`);
+        } catch (e) {
+            setErro(e instanceof ErroApi ? e.message : "Não foi possível gerar o novo link.");
+        } finally {
+            setRenovando(null);
+        }
+    };
+    return (
+        <Card title="Links de cadastro da ELEV">
+            {(links.erro || erro) && <Message severity="error" text={links.erro ?? erro ?? ""} className="elev-msg-bloco" />}
+            {LINKS_GERAIS.map(({ tipo, titulo, texto }) => {
+                const l = links.dados?.[tipo];
+                return (
+                    <div className="elev-link-convite" key={tipo}>
+                        <div>
+                            <label htmlFor={`link-geral-${tipo}`} className="elev-link-titulo">
+                                {titulo}
+                            </label>
+                            <p className="elev-muted">{texto}</p>
+                            {l && <p className="elev-muted elev-link-validade">Válido até {dataBr(l.validade)}</p>}
+                        </div>
+                        <div className="elev-link-acao">
+                            <InputText id={`link-geral-${tipo}`} value={l?.link ?? "Carregando…"} readOnly onFocus={(e) => e.currentTarget.select()} />
+                            <Button
+                                label={copiado === tipo ? "Copiado" : "Copiar link"}
+                                icon={copiado === tipo ? "pi pi-check" : "pi pi-copy"}
+                                className="elev-btn-light"
+                                aria-label={copiado === tipo ? "Copiado" : `Copiar link: ${titulo}`}
+                                disabled={!l}
+                                onClick={() => l && void copiar(tipo, l.link)}
+                            />
+                            <Button
+                                icon="pi pi-refresh"
+                                outlined
+                                className="elev-btn-ghost"
+                                aria-label={`Gerar novo link: ${titulo}`}
+                                tooltip="Gerar novo link (o atual para de funcionar)"
+                                tooltipOptions={{ position: "top" }}
+                                loading={renovando === tipo}
+                                disabled={!l}
+                                onClick={() => void renovar(tipo, titulo)}
+                            />
+                        </div>
+                    </div>
+                );
+            })}
+            <p className="elev-muted elev-letra-miuda">Todo cadastro passa por análise aqui em Solicitações antes de virar conta.</p>
+            <p className="elev-sr" aria-live="polite">
+                {aviso}
+            </p>
+        </Card>
+    );
+};
+
+const nomeIndicador = (s: Solicitacao) => s.indicadorNome ?? (s.origem === "link_geral" ? "Link geral da ELEV" : "—");
+
+export const AdminCadastros = ({ usuario }: { usuario: Usuario }) => {
+    const [aba, setAba] = useState(0);
+    const [filtro, setFiltro] = useState<"pendente" | "todas">("pendente");
+    const sols = useApi(() => api<{ itens: Solicitacao[] }>("GET", `/admin/solicitacoes?status=${filtro}`), [filtro]);
+    const contas = useApi(() => api<{ itens: Conta[] }>("GET", "/admin/contas"));
+    const [aberta, setAberta] = useState<Solicitacao | null>(null);
+    const [novaConta, setNovaConta] = useState(false);
+    const [editando, setEditando] = useState<Conta | null>(null);
+    const [linkGerado, setLinkGerado] = useState<{ nome: string; link: string } | null>(null);
+
+    const recarregarTudo = () => {
+        void sols.recarregar();
+        void contas.recarregar();
+    };
+    const consultores = (contas.dados?.itens ?? []).filter((c) => c.perfil === "consultor" && c.status === "ativo");
+    const pendentes = (sols.dados?.itens ?? []).filter((s) => s.status === "pendente").length;
+
+    const [avisoContas, setAvisoContas] = useState<{ sev: "success" | "error"; texto: string } | null>(null);
+    const revogarLinks = async (c: Conta) => {
+        if (!window.confirm(`Revogar os links de convite de ${c.nome}? Quem tiver os links atuais não conseguirá mais se cadastrar por eles.`)) return;
+        try {
+            await api("POST", `/admin/contas/${c.id}/convites/revogar`);
+            setAvisoContas({ sev: "success", texto: `Links de ${c.nome} revogados. Novos links aparecem para o consultor quando ele abrir a equipe.` });
+        } catch (e) {
+            setAvisoContas({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível revogar." });
+        }
+    };
+
+    const gerarLink = async (c: Conta) => {
+        const r = await api<{ linkDefinirSenha: string }>("POST", `/admin/contas/${c.id}/link-senha`);
+        setLinkGerado({ nome: c.nome, link: r.linkDefinirSenha });
+    };
+
+    return (
+        <>
+            <TabView activeIndex={aba} onTabChange={(e) => setAba(e.index)} className="elev-abas">
+                <TabPanel header={`Solicitações${filtro === "pendente" && sols.dados ? ` (${pendentes})` : ""}`}>
+                    <LinksGeraisElev />
+                    <Card
+                        title="Cadastros recebidos"
+                        actions={
+                            <SelectButton
+                                value={filtro}
+                                onChange={(e) => e.value && setFiltro(e.value)}
+                                options={[
+                                    { label: "Pendentes", value: "pendente" },
+                                    { label: "Todas", value: "todas" },
+                                ]}
+                                aria-label="Filtrar solicitações"
+                                className="elev-select"
+                            />
+                        }
+                    >
+                        {sols.erro && <Message severity="error" text={sols.erro} />}
+                        <DataTable
+                            value={sols.dados?.itens ?? []}
+                            loading={sols.carregando}
+                            dataKey="id"
+                            emptyMessage={filtro === "pendente" ? "Nenhum cadastro aguardando análise." : "Nenhuma solicitação."}
+                            className="elev-table" responsiveLayout="stack" breakpoint="760px" size="small"
+                            pt={rolavel("Solicitações de cadastro")}
+                        >
+                            <Column header="Nome" field="nome" />
+                            <Column header="Tipo" body={(s: Solicitacao) => (s.perfilSolicitado === "consultor" ? "Consultor" : "Investidor")} />
+                            <Column header="Indicado por" body={nomeIndicador} />
+                            <Column header="Enviado em" body={(s: Solicitacao) => dataBr(s.criadoEm)} />
+                            <Column header="Status" body={(s: Solicitacao) => <Tag value={STATUS_SOL[s.status].rotulo} severity={STATUS_SOL[s.status].sev} />} />
+                            <Column
+                                header={<span className="p-hidden-accessible">Ações</span>}
+                                body={(s: Solicitacao) => (
+                                    <Button label="Analisar" size="small" outlined className="elev-btn-ghost" aria-label={`Analisar cadastro de ${s.nome}`} onClick={() => setAberta(s)} />
+                                )}
+                            />
+                        </DataTable>
+                    </Card>
+                </TabPanel>
+                <TabPanel header="Contas">
+                    <Card title="Contas" actions={<Button label="Nova conta" icon="pi pi-plus" size="small" className="elev-btn-light" onClick={() => setNovaConta(true)} />}>
+                        {contas.erro && <Message severity="error" text={contas.erro} />}
+                        {avisoContas && <Message severity={avisoContas.sev} text={avisoContas.texto} className="elev-msg-bloco" role="status" />}
+                        <DataTable value={contas.dados?.itens ?? []} loading={contas.carregando} dataKey="id" className="elev-table" responsiveLayout="stack" breakpoint="760px" size="small" pt={rolavel("Contas")}>
+                            <Column header="Nome" field="nome" />
+                            <Column header="E-mail" field="email" />
+                            <Column header="CPF" body={(c: Conta) => cpfFormatado(c.cpf)} />
+                            <Column header="Perfil" body={(c: Conta) => NOME_PERFIL[c.perfil]} />
+                            <Column header="Indicador" body={(c: Conta) => c.indicadorNome ?? "—"} />
+                            <Column header="Origem" body={(c: Conta) => (c.origem === "convite" ? "Convite" : c.origem === "manual" ? "Manual" : "Sistema")} />
+                            <Column
+                                header={<span className="p-hidden-accessible">Ações</span>}
+                                body={(c: Conta) => (
+                                    <div className="elev-acoes-linha">
+                                        {c.documentoId && (
+                                            <Button icon="pi pi-id-card" size="small" text rounded aria-label={`Ver documento de ${c.nome}`} onClick={() => void abrirDocumento(c.documentoId!)} />
+                                        )}
+                                        {c.id !== usuario.id && <Button icon="pi pi-pencil" size="small" text rounded aria-label={`Editar ${c.nome}`} onClick={() => setEditando(c)} />}
+                                        {c.perfil === "consultor" && c.status === "ativo" && (
+                                            <Button icon="pi pi-ban" size="small" text rounded aria-label={`Revogar links de convite de ${c.nome}`} onClick={() => void revogarLinks(c)} />
+                                        )}
+                                        {c.id !== usuario.id && <Button icon="pi pi-key" size="small" text rounded aria-label={`Gerar link de senha para ${c.nome}`} onClick={() => void gerarLink(c)} />}
+                                    </div>
+                                )}
+                            />
+                        </DataTable>
+                    </Card>
+                </TabPanel>
+            </TabView>
+
+            {aberta && (
+                <AnaliseSolicitacao
+                    sol={aberta}
+                    consultores={consultores}
+                    onFechar={() => setAberta(null)}
+                    onMudou={(s) => {
+                        setAberta(s);
+                        recarregarTudo();
+                    }}
+                />
+            )}
+            {novaConta && (
+                <NovaConta
+                    consultores={consultores}
+                    onFechar={() => setNovaConta(false)}
+                    onCriada={() => {
+                        void contas.recarregar();
+                    }}
+                />
+            )}
+            {editando && (
+                <EditarConta
+                    conta={editando}
+                    consultores={consultores}
+                    onFechar={() => setEditando(null)}
+                    onSalva={() => {
+                        setEditando(null);
+                        void contas.recarregar();
+                    }}
+                />
+            )}
+            <Dialog visible={!!linkGerado} onHide={() => setLinkGerado(null)} header={`Novo link de senha • ${linkGerado?.nome ?? ""}`} className="elev-dialog" style={{ width: "min(560px, 94vw)" }}>
+                {linkGerado && <LinkSenha link={linkGerado.link} />}
+                <p className="elev-muted elev-letra-miuda">Gerar um novo link invalida os anteriores.</p>
+            </Dialog>
+        </>
+    );
+};
+
+const Dado = ({ rotulo, valor }: { rotulo: string; valor: string }) => (
+    <div className="elev-dado">
+        <dt>{rotulo}</dt>
+        <dd>{valor || "—"}</dd>
+    </div>
+);
+
+const AnaliseSolicitacao = ({
+    sol,
+    consultores,
+    onFechar,
+    onMudou,
+}: {
+    sol: Solicitacao;
+    consultores: Conta[];
+    onFechar: () => void;
+    onMudou: (s: Solicitacao) => void;
+}) => {
+    const [perfil, setPerfil] = useState<"consultor" | "usuario">(sol.perfilSolicitado);
+    // Só cadastros do link geral (sem indicador) deixam escolher; quem veio por convite já tem o vínculo fixo.
+    const escolheIndicador = sol.status === "pendente" && !sol.indicadorId;
+    const [indicadorId, setIndicadorId] = useState<string | null>(null);
+    const [motivo, setMotivo] = useState("");
+    const [recusando, setRecusando] = useState(false);
+    const [enviando, setEnviando] = useState(false);
+    const [erro, setErro] = useState<string | null>(null);
+    const [resultado, setResultado] = useState<{ link: string | null; jaAprovada: boolean; indicador: string | null } | null>(null);
+
+    const aprovar = async () => {
+        setEnviando(true);
+        setErro(null);
+        try {
+            const r = await api<{ jaAprovada: boolean; linkDefinirSenha: string | null; conta: { id: string; indicadorNome: string | null } }>(
+                "POST",
+                `/admin/solicitacoes/${sol.id}/aprovar`,
+                escolheIndicador ? { perfil, indicadorId } : { perfil },
+            );
+            setResultado({ link: r.linkDefinirSenha, jaAprovada: r.jaAprovada, indicador: r.conta.indicadorNome });
+            onMudou({ ...sol, status: "aprovada", usuarioId: r.conta.id, indicadorId: sol.indicadorId ?? indicadorId, indicadorNome: r.conta.indicadorNome });
+        } catch (e) {
+            setErro(e instanceof ErroApi ? e.message : "Não foi possível aprovar.");
+        } finally {
+            setEnviando(false);
+        }
+    };
+    const recusar = async (e: FormEvent) => {
+        e.preventDefault();
+        setEnviando(true);
+        setErro(null);
+        try {
+            await api("POST", `/admin/solicitacoes/${sol.id}/recusar`, { motivo });
+            onMudou({ ...sol, status: "recusada", motivoRecusa: motivo });
+            setRecusando(false);
+        } catch (err) {
+            setErro(err instanceof ErroApi ? (Object.values(err.campos)[0] ?? err.message) : "Não foi possível recusar.");
+        } finally {
+            setEnviando(false);
+        }
+    };
+
+    const endereco = `${sol.logradouro}, ${sol.numero}${sol.complemento ? ` – ${sol.complemento}` : ""} • ${sol.bairro} • ${sol.cidade}/${sol.uf} • CEP ${sol.cep.replace(/(\d{5})(\d{3})/, "$1-$2")}`;
+
+    return (
+        <Dialog visible onHide={onFechar} header={`Cadastro de ${sol.nome}`} className="elev-dialog" style={{ width: "min(640px, 96vw)" }}>
+            <dl className="elev-dados">
+                <Dado
+                    rotulo="Veio pelo link"
+                    valor={
+                        sol.origem === "link_geral"
+                            ? sol.perfilSolicitado === "consultor"
+                                ? "Cadastro de consultores (ELEV)"
+                                : "Cadastro de investidores (ELEV)"
+                            : sol.perfilSolicitado === "consultor"
+                              ? "Convidar consultor"
+                              : "Indicar investidor"
+                    }
+                />
+                <Dado rotulo="Indicado por" valor={nomeIndicador(sol)} />
+                <Dado rotulo="CPF" valor={cpfFormatado(sol.cpf)} />
+                <Dado rotulo="E-mail" valor={sol.email} />
+                <Dado rotulo="Nascimento" valor={dataBr(sol.dataNascimento)} />
+                <Dado rotulo="Enviado em" valor={dataBr(sol.criadoEm)} />
+                <Dado
+                    rotulo="Aceite do aviso de privacidade"
+                    valor={sol.consentimentoEm ? `${dataBr(sol.consentimentoEm)} • versão ${sol.consentimentoVersao}` : "Não registrado (cadastro anterior ao aceite)"}
+                />
+                <Dado rotulo="Endereço" valor={endereco} />
+            </dl>
+            <Button label="Ver documento com foto" icon="pi pi-id-card" outlined className="elev-btn-ghost" onClick={() => void abrirDocumento(sol.documentoId)} />
+
+            {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
+
+            {resultado && (
+                <div className="elev-msg-bloco" role="status">
+                    <Message
+                        severity="success"
+                        text={
+                            resultado.jaAprovada
+                                ? "Já estava aprovada: mesma conta e mesmo vínculo, nada foi duplicado."
+                                : `Conta ativada${resultado.indicador ? `, vinculada a ${resultado.indicador}` : ""}.`
+                        }
+                    />
+                    {resultado.link && <LinkSenha link={resultado.link} />}
+                </div>
+            )}
+
+            {sol.status === "recusada" && <Message severity="warn" text={`Recusada: ${sol.motivoRecusa ?? ""}`} className="elev-msg-bloco" />}
+
+            {sol.status !== "recusada" && !recusando && (
+                <div className="elev-analise-acoes">
+                    {sol.status === "pendente" && (
+                        <div className="elev-field">
+                            <span id="perfil-aprovacao" className="elev-rotulo">
+                                Perfil da conta
+                            </span>
+                            <SelectButton
+                                value={perfil}
+                                onChange={(e) => e.value && setPerfil(e.value)}
+                                options={[
+                                    { label: "Consultor", value: "consultor" },
+                                    { label: "Investidor", value: "usuario" },
+                                ]}
+                                aria-labelledby="perfil-aprovacao"
+                                className="elev-select"
+                            />
+                        </div>
+                    )}
+                    {escolheIndicador && (
+                        <div className="elev-field">
+                            <label htmlFor="aprovacao-indicador">Consultor indicador (opcional)</label>
+                            <Dropdown
+                                inputId="aprovacao-indicador"
+                                value={indicadorId}
+                                options={consultores}
+                                optionLabel="nome"
+                                optionValue="id"
+                                onChange={(e) => setIndicadorId(e.value ?? null)}
+                                placeholder="Sem indicador"
+                                showClear
+                                filter
+                                pt={{ select: { "aria-hidden": true }, input: { "aria-describedby": "aprovacao-indicador-ajuda" } } as object}
+                            />
+                            <small id="aprovacao-indicador-ajuda" className="elev-muted">
+                                {perfil === "consultor"
+                                    ? "Se escolher, o novo consultor entra na rede de quem você indicar. Sem indicador, ele começa uma rede própria."
+                                    : "Se escolher, o investidor fica vinculado a esse consultor captador. Sem consultor, os aportes só podem ser simulados depois de informar o captador em Contas."}
+                            </small>
+                        </div>
+                    )}
+                    <div className="elev-botoes">
+                        {sol.status === "pendente" && <Button label="Recusar" icon="pi pi-times" outlined severity="danger" onClick={() => setRecusando(true)} />}
+                        <Button
+                            label={sol.status === "aprovada" ? "Aprovar de novo" : "Aprovar"}
+                            icon="pi pi-check"
+                            className="elev-btn-light"
+                            loading={enviando}
+                            onClick={() => void aprovar()}
+                        />
+                    </div>
+                </div>
+            )}
+
+            {recusando && (
+                <form onSubmit={recusar} className="elev-analise-acoes">
+                    <div className="elev-field">
+                        <label htmlFor="motivo-recusa">Motivo da recusa</label>
+                        <InputTextarea id="motivo-recusa" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} autoResize />
+                    </div>
+                    <div className="elev-botoes">
+                        <Button type="button" label="Voltar" text onClick={() => setRecusando(false)} />
+                        <Button type="submit" label="Confirmar recusa" severity="danger" loading={enviando} />
+                    </div>
+                </form>
+            )}
+        </Dialog>
+    );
+};
+
+const OPCOES_PERFIL: { label: string; value: Perfil }[] = [
+    { label: "Investidor", value: "usuario" },
+    { label: "Consultor", value: "consultor" },
+    { label: "Administrador", value: "admin" },
+];
+
+const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; onFechar: () => void; onCriada: () => void }) => {
+    const [dados, setDados] = useState(DADOS_VAZIOS);
+    const [perfil, setPerfil] = useState<Perfil>("usuario");
+    const [indicadorId, setIndicadorId] = useState<string | null>(null);
+    const [documento, setDocumento] = useState<File | null>(null);
+    const [declarado, setDeclarado] = useState(false);
+    const [erros, setErros] = useState<Record<string, string>>({});
+    const [erro, setErro] = useState<string | null>(null);
+    const [enviando, setEnviando] = useState(false);
+    const [link, setLink] = useState<string | null>(null);
+
+    const salvar = async (e: FormEvent) => {
+        e.preventDefault();
+        setEnviando(true);
+        setErro(null);
+        setErros({});
+        try {
+            const r = await api<{ linkDefinirSenha: string }>("POST", "/admin/contas", montarFormulario(dados, documento, { perfil, indicadorId: indicadorId ?? "", consentimentoDeclarado: declarado ? "true" : "" }));
+            setLink(r.linkDefinirSenha);
+            onCriada();
+        } catch (err) {
+            if (err instanceof ErroApi) {
+                setErros(err.campos);
+                setErro(err.message);
+            } else setErro("Não foi possível criar a conta.");
+        } finally {
+            setEnviando(false);
+        }
+    };
+
+    return (
+        <Dialog visible onHide={onFechar} header="Nova conta" className="elev-dialog" style={{ width: "min(720px, 96vw)" }}>
+            {link ? (
+                <div role="status">
+                    <Message severity="success" text="Conta criada e ativa." className="elev-msg-bloco" />
+                    <LinkSenha link={link} />
+                </div>
+            ) : (
+                <form onSubmit={salvar} noValidate>
+                    {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
+                    <div className="elev-form-grid">
+                        <div className="elev-field">
+                            <span id="nova-perfil" className="elev-rotulo">
+                                Perfil
+                            </span>
+                            <SelectButton value={perfil} onChange={(e) => e.value && setPerfil(e.value)} options={OPCOES_PERFIL} aria-labelledby="nova-perfil" className="elev-select" />
+                        </div>
+                        {perfil !== "admin" && (
+                            <div className="elev-field">
+                                <label htmlFor="nova-indicador">{perfil === "usuario" ? "Consultor captador" : "Indicador (opcional)"}</label>
+                                <Dropdown
+                                    inputId="nova-indicador"
+                                    value={indicadorId}
+                                    options={consultores}
+                                    optionLabel="nome"
+                                    optionValue="id"
+                                    onChange={(e) => setIndicadorId(e.value)}
+                                    placeholder="Sem indicador"
+                                    showClear
+                                    filter
+                                    pt={{ select: { "aria-hidden": true } } as object}
+                                    invalid={!!erros.indicadorId}
+                                />
+                                {erros.indicadorId && <small className="elev-erro-campo">{erros.indicadorId}</small>}
+                            </div>
+                        )}
+                    </div>
+                    <FormDadosPessoais valores={dados} onChange={setDados} erros={erros} documento={documento} onDocumento={setDocumento} prefixo="nova" />
+                    <div className="elev-aceite">
+                        <Checkbox
+                            inputId="nova-declaracao"
+                            checked={declarado}
+                            onChange={(e) => setDeclarado(!!e.checked)}
+                            invalid={!!erros.consentimentoDeclarado}
+                            pt={{ input: erros.consentimentoDeclarado ? { "aria-invalid": true, "aria-describedby": "nova-declaracao-erro" } : {} } as object}
+                        />
+                        <label htmlFor="nova-declaracao">
+                            Declaro que o titular leu o{" "}
+                            <a href="/privacidade" target="_blank" rel="noopener" className="elev-login-link">
+                                aviso de privacidade
+                            </a>{" "}
+                            e autorizou o tratamento dos dados e do documento.
+                        </label>
+                    </div>
+                    {erros.consentimentoDeclarado && (
+                        <small id="nova-declaracao-erro" className="elev-erro-campo">
+                            {erros.consentimentoDeclarado}
+                        </small>
+                    )}
+                    <div className="elev-botoes">
+                        <Button type="button" label="Cancelar" text onClick={onFechar} />
+                        <Button type="submit" label="Criar conta" icon="pi pi-check" className="elev-btn-light" loading={enviando} />
+                    </div>
+                </form>
+            )}
+        </Dialog>
+    );
+};
+
+const EditarConta = ({ conta, consultores, onFechar, onSalva }: { conta: Conta; consultores: Conta[]; onFechar: () => void; onSalva: () => void }) => {
+    const [perfil, setPerfil] = useState<Perfil>(conta.perfil);
+    const [indicadorId, setIndicadorId] = useState<string | null>(conta.indicadorId);
+    const [erro, setErro] = useState<string | null>(null);
+    const [enviando, setEnviando] = useState(false);
+
+    const salvar = async (e: FormEvent) => {
+        e.preventDefault();
+        setEnviando(true);
+        setErro(null);
+        try {
+            await api("PATCH", `/admin/contas/${conta.id}`, { perfil, indicadorId: perfil === "admin" ? null : indicadorId });
+            onSalva();
+        } catch (err) {
+            setErro(err instanceof ErroApi ? (Object.values(err.campos)[0] ?? err.message) : "Não foi possível salvar.");
+        } finally {
+            setEnviando(false);
+        }
+    };
+
+    return (
+        <Dialog visible onHide={onFechar} header={`Editar ${conta.nome}`} className="elev-dialog" style={{ width: "min(520px, 94vw)" }}>
+            <form onSubmit={salvar} noValidate>
+                {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
+                <div className="elev-field">
+                    <span id="editar-perfil" className="elev-rotulo">
+                        Perfil
+                    </span>
+                    <SelectButton value={perfil} onChange={(e) => e.value && setPerfil(e.value)} options={OPCOES_PERFIL} aria-labelledby="editar-perfil" className="elev-select" />
+                </div>
+                {perfil !== "admin" && (
+                    <div className="elev-field">
+                        <label htmlFor="editar-indicador">Indicador</label>
+                        <Dropdown
+                            inputId="editar-indicador"
+                            value={indicadorId}
+                            options={consultores.filter((c) => c.id !== conta.id)}
+                            optionLabel="nome"
+                            optionValue="id"
+                            onChange={(e) => setIndicadorId(e.value ?? null)}
+                            placeholder="Sem indicador"
+                            showClear
+                            filter
+                            pt={{ select: { "aria-hidden": true } } as object}
+                        />
+                    </div>
+                )}
+                <div className="elev-botoes">
+                    <Button type="button" label="Cancelar" text onClick={onFechar} />
+                    <Button type="submit" label="Salvar" icon="pi pi-check" className="elev-btn-light" loading={enviando} />
+                </div>
+            </form>
+        </Dialog>
+    );
+};

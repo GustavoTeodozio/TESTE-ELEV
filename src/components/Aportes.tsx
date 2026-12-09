@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Message } from "primereact/message";
 import { Button } from "primereact/button";
 import { Calendar } from "primereact/calendar";
 import { Column } from "primereact/column";
@@ -6,11 +7,12 @@ import { DataTable } from "primereact/datatable";
 import { Dialog } from "primereact/dialog";
 import { InputNumber } from "primereact/inputnumber";
 import { Tag } from "primereact/tag";
-import { type Aporte, brl, calcularAporte, dataBR, PLANO } from "../data";
+import { api, dataBr, ErroApi, reais } from "../api/cliente";
+import type { Aporte as AporteApi } from "../api/tipos";
+import { useApi } from "../api/useApi";
+import { brl, calcularAporte, PLANO } from "../data";
 import { rolavel } from "./Tabelas";
 import { Card } from "./ui";
-
-const STORAGE_KEY = "elev:aportes";
 
 const toISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /** Soma meses sem "transbordar": 31/08 + 6 meses = 28/02 (ou 29/02), não 03/03. */
@@ -19,18 +21,12 @@ const somaMeses = (d: Date, m: number) => {
     return new Date(d.getFullYear(), d.getMonth() + m, Math.min(d.getDate(), ultimoDia));
 };
 
-/** Lista de aportes cadastrados (guardada no navegador) e botão para cadastrar um novo. */
+/** Aportes simulados do investidor (guardados no servidor, ligados a ele e ao consultor captador). */
 export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoAbrir?: boolean; onPedidoAtendido?: () => void }) => {
-    const [aportes, setAportes] = useState<Aporte[]>(() => {
-        try {
-            return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as Aporte[];
-        } catch {
-            return [];
-        }
-    });
+    const lista = useApi(() => api<{ itens: AporteApi[] }>("GET", "/aportes").then((r) => r.itens));
+    const aportes = lista.dados ?? [];
     const [aberto, setAberto] = useState(false);
 
-    useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(aportes)), [aportes]);
     // "Novo aporte" da barra superior pede para abrir o formulário
     useEffect(() => {
         if (!pedidoAbrir) return;
@@ -38,70 +34,59 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
         onPedidoAtendido?.();
     }, [pedidoAbrir, onPedidoAtendido]);
 
-    const totais = useMemo(
-        () =>
-            aportes.reduce(
-                (t, a) => {
-                    const c = calcularAporte(a.valor, null);
-                    return { capital: t.capital + a.valor, remuneracao: t.remuneracao + c.remuneracaoTotal };
-                },
-                { capital: 0, remuneracao: 0 },
-            ),
-        [aportes],
-    );
+    const totais = aportes.reduce((t, a) => ({ capital: t.capital + a.principalCentavos, rendimento: t.rendimento + a.rendimentoTotalCentavos }), { capital: 0, rendimento: 0 });
 
     return (
         <Card
             title="Aportes cadastrados"
             actions={<Button label="Novo aporte" icon="pi pi-plus" size="small" className="elev-btn-light" onClick={() => setAberto(true)} />}
         >
+            {lista.erro && <Message severity="error" text={lista.erro} style={{ marginBottom: 12 }} />}
             {aportes.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
                     <Tag value={`${aportes.length} aporte${aportes.length > 1 ? "s" : ""}`} severity="secondary" />
-                    <Tag value={`Capital: ${brl(totais.capital)}`} severity="info" />
-                    <Tag value={`Remuneração prevista: ${brl(totais.remuneracao)}`} severity="success" />
+                    <Tag value={`Capital: ${reais(totais.capital)}`} severity="info" />
+                    <Tag value={`Remuneração prevista: ${reais(totais.rendimento)}`} severity="success" />
                 </div>
             )}
-            <DataTable responsiveLayout="stack" breakpoint="760px" value={aportes} pt={rolavel("Aportes cadastrados")} dataKey="id" size="small" emptyMessage="Nenhum aporte cadastrado. Use “Novo aporte” para registrar o primeiro.">
-                <Column header="Data" body={(a: Aporte) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{dataBR(a.data)}</span>} />
-                <Column header="Vencimento" body={(a: Aporte) => dataBR(a.vencimento)} />
-                <Column header="Valor" align="right" body={(a: Aporte) => brl(a.valor)} />
-                <Column header="Remuneração (18%)" align="right" body={(a: Aporte) => brl(calcularAporte(a.valor, null).remuneracaoTotal)} />
-                <Column
-                    header=""
-                    align="right"
-                    body={(a: Aporte) => (
-                        <Button
-                            icon="pi pi-trash"
-                            text
-                            rounded
-                            severity="danger"
-                            aria-label={`Excluir aporte de ${brl(a.valor)} em ${dataBR(a.data)}`}
-                            onClick={() => setAportes((l) => l.filter((x) => x.id !== a.id))}
-                        />
-                    )}
-                />
+            <DataTable
+                responsiveLayout="stack"
+                breakpoint="760px"
+                value={aportes}
+                loading={lista.carregando && !lista.dados}
+                pt={rolavel("Aportes cadastrados")}
+                dataKey="id"
+                size="small"
+                emptyMessage="Nenhum aporte cadastrado. Use “Novo aporte” para registrar o primeiro."
+            >
+                <Column header="Data" body={(a: AporteApi) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{dataBr(a.dataAporte)}</span>} />
+                <Column header="Vencimento" body={(a: AporteApi) => dataBr(a.vencimento)} />
+                <Column header="Valor" align="right" body={(a: AporteApi) => reais(a.principalCentavos)} />
+                <Column header="Remuneração (18%)" align="right" body={(a: AporteApi) => reais(a.rendimentoTotalCentavos)} />
+                <Column header="Total no vencimento" align="right" body={(a: AporteApi) => reais(a.totalNoVencimentoCentavos)} />
             </DataTable>
             <p className="elev-muted" style={{ fontSize: 13, margin: "12px 0 0" }}>
-                Registros de simulação, salvos apenas neste navegador. Nenhum valor é cobrado ou pago.
+                Aportes simulados, ligados à sua conta e ao seu consultor. Ambiente de simulação: nenhum valor é cobrado ou pago.
             </p>
 
             <NovoAporteDialog
                 visible={aberto}
                 onHide={() => setAberto(false)}
-                onSalvar={(a) => {
-                    setAportes((l) => [a, ...l]);
+                onSalvo={() => {
                     setAberto(false);
+                    void lista.recarregar();
                 }}
             />
         </Card>
     );
 };
 
-const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onHide: () => void; onSalvar: (a: Aporte) => void }) => {
+const NovoAporteDialog = ({ visible, onHide, onSalvo }: { visible: boolean; onHide: () => void; onSalvo: () => void }) => {
     const [valor, setValor] = useState<number | null>(null);
     const [data, setData] = useState<Date | null>(new Date());
     const [tentou, setTentou] = useState(false);
+    const [enviando, setEnviando] = useState(false);
+    const [erroServidor, setErroServidor] = useState<string | null>(null);
 
     const calc = useMemo(() => calcularAporte(valor ?? 0, null), [valor]);
     const vencimento = data ? somaMeses(data, PLANO.prazoMeses) : null;
@@ -116,18 +101,23 @@ const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onH
         setValor(null);
         setData(new Date());
         setTentou(false);
+        setErroServidor(null);
     };
 
-    const salvar = () => {
+    const salvar = async () => {
         setTentou(true);
         if (!valido || !data || !valor) return;
-        onSalvar({
-            id: crypto.randomUUID(),
-            valor,
-            data: toISO(data),
-            vencimento: toISO(somaMeses(data, PLANO.prazoMeses)),
-        });
-        limpar();
+        setEnviando(true);
+        setErroServidor(null);
+        try {
+            await api("POST", "/aportes", { valorCentavos: Math.round(valor * 100), dataAporte: toISO(data) });
+            limpar();
+            onSalvo();
+        } catch (e) {
+            setErroServidor(e instanceof ErroApi ? Object.values(e.campos)[0] ?? e.message : "Não foi possível cadastrar o aporte.");
+        } finally {
+            setEnviando(false);
+        }
     };
 
     const erro = (campo: string, msg: string) =>
@@ -152,7 +142,7 @@ const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onH
             footer={
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                     <Button label="Cancelar" text onClick={() => (limpar(), onHide())} />
-                    <Button label="Cadastrar aporte" className="elev-btn-light" icon="pi pi-check" onClick={salvar} />
+                    <Button label="Cadastrar aporte" className="elev-btn-light" icon="pi pi-check" loading={enviando} onClick={salvar} />
                 </div>
             }
         >
@@ -194,6 +184,7 @@ const NovoAporteDialog = ({ visible, onHide, onSalvar }: { visible: boolean; onH
                     </div>
                 </div>
             </div>
+            {erroServidor && <Message severity="error" text={erroServidor} style={{ marginTop: 16, width: "100%" }} />}
             <p className="elev-muted" style={{ fontSize: 12, margin: "16px 0 0" }}>
                 Parâmetros da proposta “Modelo A revisado” (30/11/2026). Hipóteses não validadas: a própria proposta condiciona qualquer captação a parecer
                 jurídico independente (Lei 6.385/1976, art. 2º, IX).

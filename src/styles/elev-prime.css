@@ -176,6 +176,44 @@ body::before {
 .elev-rail .elev-logo-simbolo {
     display: none !important;
 }
+/* blocos do menu (admin): "Administração" em dourado e "Área do investidor" separada por uma linha */
+.elev-rail .elev-rail-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.elev-rail .elev-rail-grupo-titulo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 6px 10px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--elev-muted);
+}
+.elev-rail .elev-rail-grupo-titulo .pi {
+    font-size: 12px;
+}
+.elev-rail .elev-rail-grupo-admin {
+    padding: 6px;
+    border: 1px solid rgba(233, 199, 124, 0.35);
+    border-radius: 12px;
+    background: rgba(233, 199, 124, 0.06);
+}
+.elev-rail .elev-rail-grupo-admin .elev-rail-grupo-titulo {
+    color: var(--elev-gold-text);
+}
+.elev-rail .elev-rail-grupo-admin .p-button.elev-rail-btn:not(.is-active) .p-button-icon {
+    color: var(--elev-gold);
+}
+.elev-rail .elev-rail-grupo-admin + .elev-rail-grupo-investidor {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--elev-border-soft);
+}
 /* barra de topo com o logo: só no celular */
 .elev-appbar {
     display: none;
@@ -217,6 +255,56 @@ body::before {
 .elev-rail .elev-rail-spacer {
     flex: 1;
 }
+/* lista de telas rola quando não cabe; o rodapé (Configurações, Sair, usuário) fica sempre à vista */
+.elev-rail .elev-rail-menu {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--elev-border) transparent;
+    margin: 0 -6px;
+    padding: 0 6px 8px;
+}
+.elev-rail .elev-rail-menu .p-button.elev-rail-btn,
+.elev-rail .elev-rail-rodape .p-button.elev-rail-btn {
+    flex: none;
+}
+.elev-rail .elev-rail-rodape {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--elev-border-soft);
+}
+/* notebooks e telas baixas: itens mais compactos */
+@media (min-width: 1025px) and (max-height: 860px) {
+    .elev-rail {
+        padding: 14px 12px;
+    }
+    .elev-rail .elev-logo {
+        margin-bottom: 12px;
+    }
+    .elev-rail .elev-logo-completo {
+        width: 150px;
+    }
+    .elev-rail .p-button.elev-rail-btn {
+        height: 38px;
+    }
+    .elev-rail .elev-rail-menu {
+        gap: 2px;
+    }
+    .elev-rail .elev-rail-grupo {
+        gap: 2px;
+    }
+    .elev-rail .elev-rail-grupo-admin + .elev-rail-grupo-investidor {
+        margin-top: 8px;
+        padding-top: 6px;
+    }
+}
 @media (max-width: 1024px) {
     /* uma linha só, fixa no topo, rolando para o lado (em vez de quebrar em 2–3 linhas) */
     .elev-rail {
@@ -252,6 +340,30 @@ body::before {
     }
     .elev-rail .elev-logo-completo {
         display: none !important;
+    }
+    /* faixa no topo: os blocos ficam lado a lado; o título some e uma linha vertical separa os blocos */
+    .elev-rail .elev-rail-grupo {
+        flex: none;
+        flex-direction: row;
+        align-items: center;
+    }
+    .elev-rail .elev-rail-grupo-titulo {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+    .elev-rail .elev-rail-grupo-admin {
+        padding: 2px;
+    }
+    .elev-rail .elev-rail-grupo-admin + .elev-rail-grupo-investidor {
+        margin: 0 0 0 6px;
+        padding: 0 0 0 8px;
+        border-top: 0;
+        border-left: 1px solid var(--elev-border);
     }
     .elev-rail .elev-logo-simbolo {
         display: block !important;
@@ -1522,5 +1634,494 @@ button.elev-login-link:focus-visible {
     }
     .elev-login-dica {
         text-align: center;
+    }
+}
+
+/* ======================================================================
+   Contas, convites, rede e administração (integração com a API)
+   ====================================================================== */
+.elev-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+.elev-faixa-simulacao {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--elev-gold-bg);
+    border-radius: 10px;
+    background: #1d2f1f;
+    color: var(--elev-gold-text);
+    font-size: 13px;
+}
+.elev-msg-bloco {
+    width: 100%;
+    justify-content: flex-start;
+    margin: 12px 0;
+}
+.elev-erro-campo {
+    color: var(--elev-red);
+    font-size: 12.5px;
+}
+.elev-rotulo {
+    font-weight: 500;
+}
+.elev-letra-miuda {
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+.elev-destaque {
+    color: var(--elev-gold-text);
+}
+.elev-eyebrow {
+    margin: 0 0 6px;
+    color: var(--elev-gold);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.elev-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+}
+.elev-vazio {
+    margin: 8px 0 0;
+    padding: 18px;
+    border: 1px dashed var(--elev-border);
+    border-radius: 12px;
+    color: var(--elev-muted);
+    text-align: center;
+}
+
+/* usuário logado no menu lateral */
+.elev-rail-usuario {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 10px 6px 0;
+    border-top: 1px solid var(--elev-border-soft);
+    min-width: 0;
+}
+.elev-rail-usuario .p-avatar {
+    flex: none;
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold-text);
+}
+.elev-rail-usuario-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 13px;
+}
+.elev-rail-usuario-texto strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+@media (max-width: 1024px) {
+    .elev-rail-usuario {
+        flex: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    .elev-rail-usuario-texto {
+        display: none;
+    }
+}
+
+/* páginas públicas: convite e definir senha */
+.elev-publica {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 32px 16px 48px;
+    box-sizing: border-box;
+    background: radial-gradient(1100px 600px at 80% -10%, #164532aa, transparent), var(--elev-bg);
+}
+.elev-publica-logo {
+    width: 170px;
+    height: auto;
+}
+.elev-publica-card {
+    width: 100%;
+    max-width: 760px;
+    padding: 32px;
+    box-sizing: border-box;
+    border: 1px solid var(--elev-border);
+    border-radius: 18px;
+    background: linear-gradient(160deg, #102c23ee, #081e17ee);
+    box-shadow: 0 24px 60px #0008;
+}
+.elev-publica-estreito {
+    max-width: 440px;
+}
+.elev-publica-card h1 {
+    margin: 0 0 8px;
+    font-size: 24px;
+}
+.elev-publica-card form > .elev-field {
+    margin-top: 14px;
+}
+.elev-publica-card .p-password,
+.elev-publica-card .p-password input {
+    width: 100%;
+}
+.elev-btn-largo {
+    width: 100%;
+    justify-content: center;
+    margin-top: 22px;
+}
+.elev-sucesso {
+    text-align: center;
+}
+.elev-sucesso .elev-login-icone {
+    margin: 0 auto 18px;
+}
+@media (max-width: 560px) {
+    .elev-publica-card {
+        padding: 22px 18px;
+    }
+}
+
+/* formulário de dados pessoais */
+.elev-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+    margin-top: 18px;
+}
+.elev-col-2 {
+    grid-column: span 2;
+}
+.elev-form-grid .p-inputtext {
+    width: 100%;
+}
+.elev-arquivo {
+    padding: 10px;
+    border: 1px dashed var(--elev-input-border);
+    border-radius: 10px;
+    background: var(--elev-input);
+    color: var(--elev-text);
+    font: inherit;
+}
+.elev-arquivo.is-invalid {
+    border-color: var(--elev-red);
+}
+.elev-arquivo::file-selector-button {
+    margin-right: 12px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold-text);
+    font: inherit;
+    cursor: pointer;
+}
+.elev-form-linha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px;
+}
+.elev-form-linha .elev-field {
+    flex: 1 1 200px;
+}
+@media (max-width: 560px) {
+    .elev-form-grid {
+        grid-template-columns: 1fr;
+    }
+    .elev-col-2 {
+        grid-column: auto;
+    }
+}
+
+/* Minha equipe: links e árvore */
+.elev-link-convite {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    align-items: center;
+    gap: 10px 20px;
+    padding: 14px 0;
+    border-top: 1px solid var(--elev-border-soft);
+}
+.elev-link-convite:first-of-type {
+    border-top: 0;
+}
+.elev-link-convite p {
+    margin: 4px 0 0;
+    font-size: 13px;
+}
+.elev-link-titulo {
+    font-weight: 600;
+}
+.elev-link-acao {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+}
+.elev-link-acao .p-inputtext {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+}
+.elev-dialog .elev-link-convite {
+    grid-template-columns: 1fr;
+    border: 0;
+}
+@media (max-width: 760px) {
+    .elev-link-convite {
+        grid-template-columns: 1fr;
+    }
+}
+.elev-rede-raiz {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 6px 0 10px;
+}
+.p-avatar.elev-avatar-ouro {
+    background: var(--elev-gold-grad);
+    color: var(--elev-on-gold);
+    font-weight: 700;
+}
+.elev-arvore,
+.elev-arvore ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.elev-arvore ul {
+    margin-left: 18px;
+    padding-left: 14px;
+    border-left: 1px dashed var(--elev-border);
+}
+.elev-no {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 6px;
+    border-radius: 10px;
+}
+.elev-no:hover {
+    background: var(--surface-hover);
+}
+.elev-no-alternar,
+.elev-no-folha {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+}
+.elev-no-alternar {
+    border: 1px solid var(--elev-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--elev-text);
+    cursor: pointer;
+}
+.elev-no-alternar:focus-visible {
+    outline: 2px solid var(--elev-gold-strong);
+    outline-offset: 2px;
+}
+.elev-no-folha::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--elev-muted);
+}
+.elev-no-nome {
+    font-weight: 500;
+}
+.elev-no-qtd {
+    font-size: 12.5px;
+}
+
+/* administração */
+.elev-abas.p-tabview .p-tabview-nav,
+.elev-abas.p-tabview .p-tabview-nav-link,
+.elev-abas.p-tabview .p-tabview-panels {
+    background: transparent;
+}
+.elev-abas.p-tabview .p-tabview-panels {
+    padding: 16px 0 0;
+}
+.elev-abas .p-tabview-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.elev-acoes-linha {
+    display: flex;
+    gap: 2px;
+    justify-content: flex-end;
+}
+.elev-dados {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    margin: 0 0 16px;
+}
+.elev-dado dt {
+    color: var(--elev-muted);
+    font-size: 12.5px;
+}
+.elev-dado dd {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+}
+.elev-dado:last-child {
+    grid-column: 1 / -1;
+}
+.elev-analise-acoes {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--elev-border-soft);
+}
+.elev-total-rede {
+    margin: 12px 0 0;
+    text-align: right;
+}
+.elev-sem-acesso {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 48px 20px;
+    text-align: center;
+}
+.elev-sem-acesso > .pi {
+    font-size: 32px;
+    color: var(--elev-gold);
+}
+.elev-sem-acesso h1 {
+    margin: 8px 0 0;
+    font-size: 24px;
+}
+.elev-sem-acesso .p-button {
+    margin-top: 14px;
+}
+@media (max-width: 560px) {
+    .elev-dados {
+        grid-template-columns: 1fr;
+    }
+}
+@media (pointer: coarse), (max-width: 1024px) {
+    .elev-no-alternar,
+    .elev-no-folha {
+        width: 44px;
+        height: 44px;
+    }
+}
+.elev-table .p-datatable-wrapper {
+    overflow-x: auto;
+}
+.elev-table .p-datatable-tbody > tr > td,
+.elev-table .p-datatable-thead > tr > th {
+    white-space: nowrap;
+}
+@media (max-width: 760px) {
+    .elev-table.p-datatable-responsive-stack .p-datatable-tbody > tr > td {
+        white-space: normal;
+    }
+}
+
+/* aceite do aviso de privacidade */
+.elev-aceite {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 22px;
+    line-height: 1.5;
+}
+.elev-aceite label {
+    font-size: 14px;
+}
+.elev-aceite + .elev-erro-campo {
+    display: block;
+    margin-top: 6px;
+}
+@media (pointer: coarse), (max-width: 1024px) {
+    .elev-aceite {
+        gap: 4px;
+        align-items: center;
+    }
+    .elev-aceite .p-checkbox {
+        margin: 0;
+        flex: none;
+    }
+}
+/* texto do aviso de privacidade */
+.elev-texto-legal h2 {
+    margin: 24px 0 8px;
+    font-size: 18px;
+}
+.elev-texto-legal p,
+.elev-texto-legal li {
+    line-height: 1.6;
+    color: var(--elev-text-2);
+}
+.elev-texto-legal ul {
+    padding-left: 20px;
+}
+.elev-link-convite p.elev-link-validade {
+    font-size: 12.5px;
+    color: var(--elev-gold-text);
+}
+
+/* admin vendo a área do investidor */
+.elev-aviso-previa {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 8px 14px;
+    border: 1px dashed var(--elev-border);
+    border-radius: 10px;
+    color: var(--elev-muted);
+    font-size: 13px;
+}
+
+/* folha "Mais" (celular): blocos com título */
+.elev-sheet-grupo + .elev-sheet-grupo,
+.elev-sheet-grupo + .elev-sheet-list {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--elev-border-soft);
+}
+.elev-sheet-grupo-titulo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    padding: 0 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--elev-muted);
+}
+
+/* faixa no topo (tablet/celular): lista e rodapé voltam a ser itens da própria faixa */
+@media (max-width: 1024px) {
+    .elev-rail .elev-rail-menu,
+    .elev-rail .elev-rail-rodape {
+        display: contents;
     }
 }

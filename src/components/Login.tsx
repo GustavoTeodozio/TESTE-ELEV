@@ -4,17 +4,25 @@ import { Checkbox } from "primereact/checkbox";
 import { IconField } from "primereact/iconfield";
 import { InputIcon } from "primereact/inputicon";
 import { InputText } from "primereact/inputtext";
+import { Message } from "primereact/message";
 import { Password } from "primereact/password";
+import { ErroApi } from "../api/cliente";
+import { inicioDoPerfil } from "../navegacao";
+import { navegar } from "../rotas";
+import { useSessao } from "../sessao";
 
 type Etapa = "entrar" | "recuperar" | "enviado";
 
-/** Tela de login: só o visual por enquanto. "Entrar" leva direto ao painel, sem validar nada,
- *  e a recuperação de senha só mostra as telas, sem enviar e-mail. */
+/** Tela de login: entra pela API (sessão em cookie httpOnly). A recuperação de senha ainda é só visual
+ *  (sem envio de e-mail na simulação: o administrador gera o link de nova senha). */
 export const Login = () => {
     const [etapa, setEtapa] = useState<Etapa>("entrar");
     const [email, setEmail] = useState("");
     const [senha, setSenha] = useState("");
     const [lembrar, setLembrar] = useState(true);
+    const [erro, setErro] = useState<string | null>(null);
+    const [entrando, setEntrando] = useState(false);
+    const sessao = useSessao();
     const titulo = useRef<HTMLHeadingElement>(null);
     const primeiraVez = useRef(true);
 
@@ -27,9 +35,19 @@ export const Login = () => {
         titulo.current?.focus();
     }, [etapa]);
 
-    const entrar = (e: FormEvent) => {
+    const entrar = async (e: FormEvent) => {
         e.preventDefault();
-        window.location.assign("/");
+        setErro(null);
+        if (!email.trim() || !senha) return setErro("Informe e-mail e senha.");
+        setEntrando(true);
+        try {
+            const u = await sessao.entrar(email.trim(), senha);
+            const voltar = new URLSearchParams(location.search).get("voltar");
+            navegar(voltar?.startsWith("/") && !voltar.startsWith("//") ? voltar : inicioDoPerfil(u.perfil), { substituir: true });
+        } catch (err) {
+            setErro(err instanceof ErroApi ? err.message : "Não foi possível entrar.");
+            setEntrando(false);
+        }
     };
     const enviarLink = (e: FormEvent) => {
         e.preventDefault();
@@ -88,6 +106,7 @@ export const Login = () => {
                             Entrar na sua conta
                         </h1>
                         <p className="elev-muted">Acesse sua carteira e acompanhe seus resultados.</p>
+                        {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
 
                         {campoEmail}
 
@@ -113,7 +132,7 @@ export const Login = () => {
                             <label htmlFor="login-lembrar">Manter conectado neste aparelho</label>
                         </div>
 
-                        <Button type="submit" label="Entrar" icon="pi pi-arrow-right" iconPos="right" className="elev-btn-light elev-login-entrar" />
+                        <Button type="submit" label="Entrar" icon="pi pi-arrow-right" iconPos="right" loading={entrando} className="elev-btn-light elev-login-entrar" />
 
                         <p className="elev-login-rodape">
                             Ainda não é investidor?{" "}

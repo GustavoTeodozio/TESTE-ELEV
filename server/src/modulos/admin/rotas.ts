@@ -1,0 +1,54 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import type { Contexto } from "../../contexto";
+import { lerFormulario } from "../../shared/multipart";
+import { validar } from "../../shared/validacao";
+import { exigir, usuarioDe } from "../auth/guardas";
+import { aprovarSolicitacao, listarSolicitacoes, recusarSolicitacao } from "../cadastros/servico";
+import { atualizarConta, criarContaManual, gerarLinkSenha, listarContas } from "../contas/servico";
+import { linksGerais, renovarLinkGeral, revogarConvites } from "../convites/servico";
+import { lerDocumento } from "../documentos/servico";
+import { naoEncontrado } from "../../shared/erros";
+
+const FiltroStatus = z.object({ status: z.enum(["pendente", "aprovada", "recusada", "todas"]).default("pendente") });
+
+/** Área administrativa: tudo aqui exige perfil admin (inclusive o documento de identificação). */
+export const rotasAdmin = (app: FastifyInstance, ctx: Contexto) => {
+    const soAdmin = { preHandler: exigir("admin") };
+
+    app.get("/api/admin/solicitacoes", soAdmin, async (req) => ({ itens: await listarSolicitacoes(ctx, validar(FiltroStatus, req.query).status) }));
+    app.post<{ Params: { id: string } }>("/api/admin/solicitacoes/:id/aprovar", soAdmin, async (req) => aprovarSolicitacao(ctx, usuarioDe(req), req.params.id, req.body));
+    app.post<{ Params: { id: string } }>("/api/admin/solicitacoes/:id/recusar", soAdmin, async (req) => recusarSolicitacao(ctx, usuarioDe(req), req.params.id, req.body));
+
+    app.get("/api/admin/links-gerais", soAdmin, async (req) => linksGerais(ctx, usuarioDe(req)));
+    app.post<{ Params: { tipo: string } }>("/api/admin/links-gerais/:tipo/renovar", soAdmin, async (req) => renovarLinkGeral(ctx, usuarioDe(req), req.params.tipo));
+
+    app.get("/api/admin/contas", soAdmin, async () => ({ itens: await listarContas(ctx.db) }));
+    app.post("/api/admin/contas", soAdmin, async (req, res) => {
+        const { campos, arquivo } = await lerFormulario(req);
+        return res.status(201).send(await criarContaManual(ctx, usuarioDe(req), campos, arquivo));
+    });
+    app.patch<{ Params: { id: string } }>("/api/admin/contas/:id", soAdmin, async (req) => {
+        await atualizarConta(ctx, usuarioDe(req), req.params.id, req.body);
+        return { ok: true };
+    });
+    app.post<{ Params: { id: string } }>("/api/admin/contas/:id/link-senha", soAdmin, async (req) => {
+        const conta = await ctx.db.selectFrom("usuarios").select(["id", "status"]).where("id", "=", req.params.id).executeTakeFirst();
+        if (!conta || conta.status !== "ativo") throw naoEncontrado("Conta não encontrada.");
+        return { linkDefinirSenha: await gerarLinkSenha(ctx, conta.id) };
+    });
+
+    app.post<{ Params: { id: string } }>("/api/admin/contas/:id/convites/revogar", soAdmin, async (req) => revogarConvites(ctx, usuarioDe(req), req.params.id));
+
+    app.get<{ Params: { id: string } }>("/api/admin/documentos/:id", soAdmin, async (req, res) => {
+        const { doc, conteudo } = await lerDocumento(ctx, req.params.id, usuarioDe(req).id);
+        const nome = doc.nome_original.replace(/[^\w.\- ]/g, "_");
+        return res
+            .header("Content-Type", doc.tipo_mime)
+            .header("Content-Disposition", `inline; filename="${nome}"`)
+            .header("Cache-Control", "no-store, private")
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox")
+            .send(conteudo);
+    });
+};

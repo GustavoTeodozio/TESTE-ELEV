@@ -1,0 +1,71 @@
+import { z } from "zod";
+
+/**
+ * Configuração lida do ambiente (.env). Tudo que muda entre máquinas ou entre
+ * SQLite local e Supabase passa por aqui, nunca espalhado pelo código.
+ */
+const Esquema = z.object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(3333),
+    HOST: z.string().default("127.0.0.1"),
+    DB_PATH: z.string().default("./data/elev.sqlite"),
+    STORAGE_DIR: z.string().default("./storage/privado"),
+    APP_URL: z.string().url().default("http://localhost:5173"),
+    SESSAO_HORAS: z.coerce.number().positive().default(12),
+    ADMIN_EMAIL: z.string().email().optional(),
+    ADMIN_SENHA: z.string().min(10, "ADMIN_SENHA precisa de ao menos 10 caracteres").optional(),
+    ADMIN_NOME: z.string().default("Administrador"),
+
+    /** Proxies confiáveis à frente da API (para ler o IP real do X-Forwarded-For). Sem proxy: false (padrão). */
+    TRUST_PROXY: z
+        .string()
+        .default("false")
+        .transform((v) => (v === "true" ? true : v === "false" ? false : /^\d+$/.test(v) ? Number(v) : v)),
+    /** Outras origens (além de APP_URL) que podem chamar a API pelo navegador, separadas por vírgula. */
+    CORS_ORIGENS: z.string().default(""),
+
+    /** Chave AES-256 (32 bytes em base64) que cifra os documentos. Obrigatória em produção. */
+    DOCUMENTOS_CHAVE: z
+        .string()
+        .refine((v) => Buffer.from(v, "base64").length === 32, "DOCUMENTOS_CHAVE precisa ter 32 bytes em base64 (gere com: openssl rand -base64 32)")
+        .optional(),
+    /** Antivírus (clamd). Sem host: arquivos não passam por antivírus (aviso na inicialização). */
+    CLAMAV_HOST: z.string().optional(),
+    CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
+
+    /** Validade dos links de convite, em dias. */
+    CONVITE_DIAS: z.coerce.number().int().positive().default(30),
+    /** Validade do link geral da ELEV (do administrador), em dias. */
+    CONVITE_GERAL_DIAS: z.coerce.number().int().positive().default(90),
+
+    /** Limites de tentativas (guardados no banco, valem para todas as instâncias). */
+    LIMITE_LOGIN_FALHAS: z.coerce.number().int().positive().default(8), // por e-mail + IP, em 15 min
+    LIMITE_LOGIN_FALHAS_IP: z.coerce.number().int().positive().default(30), // por IP, em 15 min
+    LIMITE_CADASTRO_TENTATIVAS_IP_HORA: z.coerce.number().int().positive().default(30), // envios do formulário (com ou sem erro)
+    LIMITE_CADASTROS_IP_DIA: z.coerce.number().int().positive().default(5), // cadastros gravados por IP
+    LIMITE_CADASTROS_CONVITE_DIA: z.coerce.number().int().positive().default(30), // cadastros gravados por link de consultor
+    LIMITE_CADASTROS_GERAL_DIA: z.coerce.number().int().positive().default(200), // cadastros gravados pelo link geral
+});
+
+export type Config = z.infer<typeof Esquema> & {
+    /** Sempre verdadeiro: captação, pagamentos e saques reais ficam desligados até a validação jurídica prevista no PDF. */
+    modoSimulacao: true;
+    cookieSeguro: boolean;
+    /** APP_URL + CORS_ORIGENS, sem barra no fim. */
+    origensPermitidas: string[];
+};
+
+export const carregarConfig = (env: Record<string, string | undefined> = process.env): Config => {
+    // variáveis vazias no .env contam como "não definidas"
+    const limpo = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v !== ""));
+    const r = Esquema.safeParse(limpo);
+    if (!r.success) {
+        const msgs = r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
+        throw new Error(`Configuração inválida:\n${msgs}`);
+    }
+    if (r.data.NODE_ENV === "production" && !r.data.DOCUMENTOS_CHAVE) {
+        throw new Error("Configuração inválida:\nDOCUMENTOS_CHAVE é obrigatória em produção (gere com: openssl rand -base64 32)");
+    }
+    const origensPermitidas = [r.data.APP_URL, ...r.data.CORS_ORIGENS.split(",")].map((o) => o.trim().replace(/\/$/, "")).filter(Boolean);
+    return { ...r.data, modoSimulacao: true, cookieSeguro: r.data.NODE_ENV === "production", origensPermitidas };
+};
