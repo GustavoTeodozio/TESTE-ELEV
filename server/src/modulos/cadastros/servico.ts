@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import { z } from "zod";
 import type { Contexto, UsuarioSessao } from "../../contexto";
+import { ehPostgres } from "../../db/conexao";
 import type { StatusSolicitacao } from "../../db/tipos";
 import { type ArquivoRecebido, validarFormularioComDocumento } from "../../shared/arquivo";
 import { auditar } from "../../shared/auditoria";
@@ -168,7 +169,13 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
     const { perfil: perfilEscolhido, indicadorId: indicadorEscolhido } = validar(EsquemaAprovacao, corpo ?? {});
 
     const resultado = await ctx.db.transaction().execute(async (trx) => {
-        const sol = await trx.selectFrom("solicitacoes_cadastro").selectAll().where("id", "=", solicitacaoId).executeTakeFirst();
+        // no Postgres, trava a linha: dois cliques em "Aprovar" ao mesmo tempo esperam um pelo outro (no SQLite já é assim)
+        const sol = await trx
+            .selectFrom("solicitacoes_cadastro")
+            .selectAll()
+            .where("id", "=", solicitacaoId)
+            .$if(ehPostgres(trx), (q) => q.forUpdate())
+            .executeTakeFirst();
         if (!sol) throw naoEncontrado("Solicitação não encontrada.");
         if (sol.status === "aprovada" && sol.usuario_id) return { contaId: sol.usuario_id, jaAprovada: true, nova: false };
         if (sol.status === "recusada") throw conflito("solicitacao_recusada", "Esta solicitação já foi recusada.");
@@ -255,11 +262,13 @@ export const recusarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
     if (sol.status === "recusada") return { jaRecusada: true };
     if (!motivo) throw erroValidacao({ motivo: "Informe o motivo." });
     await ctx.db.transaction().execute(async (trx) => {
-        await trx
+        const r = await trx
             .updateTable("solicitacoes_cadastro")
             .set({ status: "recusada", motivo_recusa: motivo, analisado_por: ator.id, analisado_em: agoraIso() })
             .where("id", "=", sol.id)
-            .execute();
+            .where("status", "=", "pendente") // aprovada por outra pessoa no meio do caminho: não recusa
+            .executeTakeFirst();
+        if (!Number(r.numUpdatedRows)) throw conflito("solicitacao_aprovada", "Esta solicitação acabou de ser analisada por outra pessoa.");
         await auditar(trx, { atorId: ator.id, acao: "cadastro.recusado", alvoTipo: "solicitacao", alvoId: sol.id, detalhes: { motivo } });
     });
     return { jaRecusada: false };

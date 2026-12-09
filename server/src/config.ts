@@ -9,6 +9,12 @@ const Esquema = z.object({
     PORT: z.coerce.number().int().positive().default(3333),
     HOST: z.string().default("127.0.0.1"),
     DB_PATH: z.string().default("./data/elev.sqlite"),
+    /** Postgres (Supabase). Definida: a API usa o Postgres e ignora DB_PATH. */
+    DATABASE_URL: z.string().url("DATABASE_URL precisa ser uma URL postgresql://...").optional(),
+    /** Certificado do servidor Postgres (PEM) para verificar o TLS. Opcional. */
+    DATABASE_CA: z.string().optional(),
+    /** Schema do Postgres onde ficam as tabelas (fora do "public" exposto pelo Supabase). */
+    DB_SCHEMA: z.string().default("elev"),
     STORAGE_DIR: z.string().default("./storage/privado"),
     APP_URL: z.string().url().default("http://localhost:5173"),
     SESSAO_HORAS: z.coerce.number().positive().default(12),

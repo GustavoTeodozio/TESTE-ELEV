@@ -11,11 +11,14 @@
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.8",
     "kysely": "^0.29.9",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
@@ -26,6 +29,7 @@
     "migrar": "tsx src/db/migrar-cli.ts",
     "seed:demo": "tsx src/scripts/seed-demo.ts",
     "test": "vitest run",
+    "test:pg": "vitest run --config vitest.pg.config.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "tsx src/scripts/e2e.ts",
     "cifrar-documentos": "tsx src/scripts/cifrar-documentos.ts"

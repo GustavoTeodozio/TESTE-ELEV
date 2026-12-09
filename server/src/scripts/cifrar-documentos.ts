@@ -2,7 +2,7 @@ import { chaveDosDocumentos } from "../armazenamento/chave";
 import { ArmazenamentoCriptografado } from "../armazenamento/criptografado";
 import { DiscoPrivado } from "../armazenamento/disco-privado";
 import { carregarConfig } from "../config";
-import { criarDb } from "../db/conexao";
+import { abrirBanco } from "../db/conexao";
 import { migrarParaUltima } from "../db/migrar";
 
 /**
@@ -15,7 +15,7 @@ try {
     /* sem .env */
 }
 const config = carregarConfig();
-const db = criarDb(config.DB_PATH);
+const db = abrirBanco(config);
 await migrarParaUltima(db);
 const chave = chaveDosDocumentos(config);
 const disco = new DiscoPrivado(config.STORAGE_DIR);

@@ -1,7 +1,7 @@
 import { montarArquivos } from "./armazenamento/montar";
 import { construirApp } from "./app";
 import { carregarConfig } from "./config";
-import { criarDb } from "./db/conexao";
+import { abrirBanco } from "./db/conexao";
 import { migrarParaUltima } from "./db/migrar";
 import { garantirAdminInicial } from "./modulos/auth/servico";
 
@@ -12,7 +12,8 @@ try {
 }
 
 const config = carregarConfig();
-const db = criarDb(config.DB_PATH);
+const db = abrirBanco(config);
+console.log(config.DATABASE_URL ? `Banco: Postgres (schema ${config.DB_SCHEMA})` : `Banco: SQLite (${config.DB_PATH})`);
 const aplicadas = await migrarParaUltima(db);
 if (aplicadas.length) console.log(`Migrações aplicadas: ${aplicadas.join(", ")}`);
 

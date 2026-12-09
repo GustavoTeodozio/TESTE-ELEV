@@ -128,17 +128,18 @@ As regras ficam nos `servico.ts` e recebem o `Contexto`; as rotas só traduzem H
 - Envio de e-mail e verificação do e-mail: depende de escolher um provedor (Resend, SES, SMTP).
 - Reprocessar imagens para remover metadados.
 
-## Migrar para o Supabase (Postgres)
+## Supabase (Postgres)
 
-1. `npm i pg` e, em `src/db/conexao.ts`, troque `SqliteDialect` por `PostgresDialect`, com `new Pool({ connectionString: process.env.DATABASE_URL })`. O resto do código usa só o Kysely.
-2. Revise as migrações:
-   - `text` com datas ISO pode virar `timestamptz`;
-   - os `CHECK`, índices parciais e a CTE recursiva já são compatíveis.
+A API usa o Postgres sempre que `DATABASE_URL` está definida. Sem ela, continua no SQLite (`DB_PATH`), que é o modo de desenvolvimento e dos testes.
 
-   Rode `npm run migrar` contra o banco do Supabase. Se preferir as migrações do próprio Supabase, gere o SQL com `.compile()`.
-3. Documentos: implemente `Armazenamento` com o Supabase Storage num bucket **privado**, usando a service key só no servidor e lendo pela API, como hoje. Troque `new DiscoPrivado(...)` em `main.ts`.
-4. Os limites de tentativas já ficam no banco (`limites_tentativas`) e funcionam com várias instâncias.
-5. Gere `DOCUMENTOS_CHAVE` (`openssl rand -base64 32`), guarde-a num cofre de segredos e rode `npm run cifrar-documentos` se houver documentos antigos. Configure `TRUST_PROXY` conforme a hospedagem.
-6. Hospede a API (Render, Fly, Railway etc.) e aponte o frontend para ela:
-   - no Vercel, adicione um rewrite `/api/(.*)` → `https://sua-api/api/$1` (mesmo domínio, sem CORS);
-   - ou sirva a API no mesmo domínio.
+1. No Supabase, abra **Connect** e copie a string do **Session pooler**. Ela funciona em servidores só com IPv4; a conexão direta exige IPv6. Coloque a senha do banco no lugar de `[YOUR-PASSWORD]`. Use essa string como `DATABASE_URL`.
+2. As tabelas ficam no schema `elev` (`DB_SCHEMA`), **não** no `public`. O `public` é exposto pela API REST do Supabase com a chave publicável, e estes dados só podem ser lidos pela nossa API. O schema é criado sozinho na primeira conexão, e as migrações rodam quando a API sobe.
+3. TLS: a conexão é sempre cifrada. Para também verificar o certificado do servidor, baixe-o em **Settings > Database > SSL Configuration** e coloque o conteúdo PEM em `DATABASE_CA` (quebras de linha como `\n` também valem).
+4. A aprovação de cadastro trava a linha da solicitação (`SELECT ... FOR UPDATE`) no Postgres, para dois cliques simultâneos não criarem duas contas.
+5. `npm run test:pg` roda os mesmos testes contra um Postgres real em memória (PGlite).
+
+Próximos passos:
+
+1. Documentos: implemente `Armazenamento` com o Supabase Storage num bucket **privado**, usando a service key só no servidor e lendo pela API, como hoje. Troque `new DiscoPrivado(...)` em `main.ts`. Até lá, os documentos ficam cifrados no volume `/data` do servidor.
+2. Os limites de tentativas já ficam no banco (`limites_tentativas`) e funcionam com várias instâncias.
+3. Guarde `DOCUMENTOS_CHAVE` num cofre de segredos e rode `npm run cifrar-documentos` se houver documentos antigos.

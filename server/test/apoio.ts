@@ -6,6 +6,7 @@ import { construirApp } from "../src/app";
 import { carregarConfig } from "../src/config";
 import { criarDb } from "../src/db/conexao";
 import { migrarParaUltima } from "../src/db/migrar";
+import { criarDbPostgresTeste } from "./postgres-teste";
 import { garantirAdminInicial } from "../src/modulos/auth/servico";
 import type { Contexto } from "../src/contexto";
 import { ClienteApi } from "../src/scripts/cliente-inject";
@@ -27,7 +28,7 @@ export const criarAppTeste = async (opcoes: { env?: Record<string, string>; extr
         LIMITE_CADASTROS_CONVITE_DIA: "1000",
         ...env,
     });
-    const db = criarDb(":memory:");
+    const db = process.env.TESTE_BANCO === "postgres" ? await criarDbPostgresTeste() : criarDb(":memory:");
     await migrarParaUltima(db);
     const ctx = { db, ...montarArquivos(config, pasta), ...extras, config };
     await garantirAdminInicial(ctx);
