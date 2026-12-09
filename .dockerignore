@@ -1,0 +1,10 @@
+node_modules
+server
+tests
+test-report
+test-results
+dist
+.git
+.env
+.env.*
+*.tsbuildinfo
