@@ -6,6 +6,7 @@ import { type ArquivoRecebido, validarFormularioComDocumento } from "../../share
 import { auditar } from "../../shared/auditoria";
 import { conflito, ehViolacaoUnica, erroValidacao, naoEncontrado } from "../../shared/erros";
 import { hashToken, novoId, novoToken } from "../../shared/ids";
+import { gerarHashSenha } from "../../shared/senha";
 import { agoraIso, daquiHoras } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
 import { AVISO_PRIVACIDADE_VERSAO, EsquemaConsentimentoDeclarado, EsquemaDadosPessoais, paraColunas } from "../cadastros/dados-pessoais";
@@ -95,6 +96,59 @@ export const criarContaManual = async (ctx: Contexto, ator: UsuarioSessao, campo
         throw e;
     }
     return { contaId: id, linkDefinirSenha: await gerarLinkSenha(ctx, id) };
+};
+
+const EsquemaNovoAdministrador = z.object({
+    nome: EsquemaDadosPessoais.shape.nome,
+    email: EsquemaDadosPessoais.shape.email,
+    senha: z.string({ error: "Defina a senha." }).min(10, "A senha precisa de ao menos 10 caracteres.").max(128, "Senha muito longa."),
+});
+
+/**
+ * Administrador da equipe ELEV: só nome, e-mail e a senha que o administrador define.
+ * Sem CPF, endereço nem documento: administradores não investem nem entram na rede.
+ */
+export const criarAdministrador = async (ctx: Contexto, ator: UsuarioSessao, corpo: unknown) => {
+    const dados = validar(EsquemaNovoAdministrador, corpo);
+    const existe = await ctx.db.selectFrom("usuarios").select("id").where("email", "=", dados.email).executeTakeFirst();
+    if (existe) throw conflito("conta_existente", "Já existe uma conta com este e-mail.");
+    const id = novoId();
+    const agora = agoraIso();
+    const senhaHash = await gerarHashSenha(dados.senha);
+    try {
+        await ctx.db.transaction().execute(async (trx) => {
+            await trx
+                .insertInto("usuarios")
+                .values({
+                    id,
+                    nome: dados.nome,
+                    cpf: null,
+                    email: dados.email,
+                    data_nascimento: null,
+                    logradouro: null,
+                    numero: null,
+                    complemento: null,
+                    bairro: null,
+                    cidade: null,
+                    uf: null,
+                    cep: null,
+                    perfil: "admin",
+                    status: "ativo",
+                    indicador_id: null,
+                    senha_hash: senhaHash,
+                    documento_id: null,
+                    origem: "manual",
+                    criado_em: agora,
+                    atualizado_em: agora,
+                })
+                .execute();
+            await auditar(trx, { atorId: ator.id, acao: "conta.administrador_criado", alvoTipo: "usuario", alvoId: id, detalhes: { perfil: "admin" } });
+        });
+    } catch (e) {
+        if (ehViolacaoUnica(e)) throw conflito("conta_existente", "Já existe uma conta com este e-mail.");
+        throw e;
+    }
+    return { contaId: id };
 };
 
 /** Muda perfil e/ou indicador, mantendo a rede consistente (sem ciclos, sem "órfãos"). */

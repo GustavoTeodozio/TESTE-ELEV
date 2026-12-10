@@ -486,6 +486,48 @@ const OPCOES_PERFIL: { label: string; value: Perfil }[] = [
     { label: "Administrador", value: "admin" },
 ];
 
+type DadosAdmin = { nome: string; email: string; senha: string };
+
+/** Novo administrador: só nome, e-mail e a senha definida por quem cria (sem CPF, endereço ou documento). */
+const CamposAdministrador = ({ valores, onChange, erros }: { valores: DadosAdmin; onChange: (v: DadosAdmin) => void; erros: Record<string, string> }) => {
+    const campo = (id: keyof DadosAdmin, rotulo: string, props: { type?: string; autoComplete: string; ajuda?: string }) => {
+        const erro = erros[id];
+        const descr = [props.ajuda ? `nova-admin-${id}-ajuda` : null, erro ? `nova-admin-${id}-erro` : null].filter(Boolean).join(" ") || undefined;
+        return (
+            <div className="elev-field">
+                <label htmlFor={`nova-admin-${id}`}>{rotulo}</label>
+                <InputText
+                    id={`nova-admin-${id}`}
+                    type={props.type ?? "text"}
+                    autoComplete={props.autoComplete}
+                    value={valores[id]}
+                    onChange={(e) => onChange({ ...valores, [id]: e.target.value })}
+                    invalid={!!erro}
+                    aria-invalid={!!erro || undefined}
+                    aria-describedby={descr}
+                />
+                {props.ajuda && (
+                    <small id={`nova-admin-${id}-ajuda`} className="elev-muted">
+                        {props.ajuda}
+                    </small>
+                )}
+                {erro && (
+                    <small id={`nova-admin-${id}-erro`} className="elev-erro-campo">
+                        {erro}
+                    </small>
+                )}
+            </div>
+        );
+    };
+    return (
+        <div className="elev-form-grid">
+            {campo("nome", "Nome completo", { autoComplete: "off" })}
+            {campo("email", "E-mail", { type: "email", autoComplete: "off" })}
+            {campo("senha", "Senha", { type: "password", autoComplete: "new-password", ajuda: "Mínimo de 10 caracteres. Passe a senha para a pessoa por um canal seguro." })}
+        </div>
+    );
+};
+
 const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; onFechar: () => void; onCriada: () => void }) => {
     const [dados, setDados] = useState(DADOS_VAZIOS);
     const [perfil, setPerfil] = useState<Perfil>("usuario");
@@ -496,6 +538,8 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
     const [erro, setErro] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
     const [link, setLink] = useState<string | null>(null);
+    const [admin, setAdmin] = useState({ nome: "", email: "", senha: "" });
+    const [adminCriado, setAdminCriado] = useState<string | null>(null);
 
     const salvar = async (e: FormEvent) => {
         e.preventDefault();
@@ -503,8 +547,14 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
         setErro(null);
         setErros({});
         try {
-            const r = await api<{ linkDefinirSenha: string }>("POST", "/admin/contas", montarFormulario(dados, documento, { perfil, indicadorId: indicadorId ?? "", consentimentoDeclarado: declarado ? "true" : "" }));
-            setLink(r.linkDefinirSenha);
+            if (perfil === "admin") {
+                // administrador da equipe: só nome, e-mail e a senha escolhida aqui
+                await api("POST", "/admin/administradores", admin);
+                setAdminCriado(admin.email.trim().toLowerCase());
+            } else {
+                const r = await api<{ linkDefinirSenha: string }>("POST", "/admin/contas", montarFormulario(dados, documento, { perfil, indicadorId: indicadorId ?? "", consentimentoDeclarado: declarado ? "true" : "" }));
+                setLink(r.linkDefinirSenha);
+            }
             onCriada();
         } catch (err) {
             if (err instanceof ErroApi) {
@@ -518,7 +568,14 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
 
     return (
         <Dialog visible onHide={onFechar} header="Nova conta" className="elev-dialog" style={{ width: "min(720px, 96vw)" }}>
-            {link ? (
+            {adminCriado ? (
+                <div role="status">
+                    <Message severity="success" text={`Administrador criado. Ele já pode entrar com ${adminCriado} e a senha que você definiu.`} className="elev-msg-bloco" />
+                    <div className="elev-botoes">
+                        <Button type="button" label="Fechar" className="elev-btn-light" onClick={onFechar} />
+                    </div>
+                </div>
+            ) : link ? (
                 <div role="status">
                     <Message severity="success" text="Conta criada e ativa." className="elev-msg-bloco" />
                     <LinkSenha link={link} />
@@ -553,6 +610,10 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
                             </div>
                         )}
                     </div>
+                    {perfil === "admin" ? (
+                        <CamposAdministrador valores={admin} onChange={setAdmin} erros={erros} />
+                    ) : (
+                    <>
                     <FormDadosPessoais valores={dados} onChange={setDados} erros={erros} documento={documento} onDocumento={setDocumento} prefixo="nova" />
                     <div className="elev-aceite">
                         <Checkbox
@@ -575,9 +636,11 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
                             {erros.consentimentoDeclarado}
                         </small>
                     )}
+                    </>
+                    )}
                     <div className="elev-botoes">
                         <Button type="button" label="Cancelar" text onClick={onFechar} />
-                        <Button type="submit" label="Criar conta" icon="pi pi-check" className="elev-btn-light" loading={enviando} />
+                        <Button type="submit" label={perfil === "admin" ? "Criar administrador" : "Criar conta"} icon="pi pi-check" className="elev-btn-light" loading={enviando} />
                     </div>
                 </form>
             )}

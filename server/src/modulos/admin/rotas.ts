@@ -5,7 +5,7 @@ import { lerFormulario } from "../../shared/multipart";
 import { validar } from "../../shared/validacao";
 import { exigir, usuarioDe } from "../auth/guardas";
 import { aprovarSolicitacao, listarSolicitacoes, recusarSolicitacao } from "../cadastros/servico";
-import { atualizarConta, criarContaManual, gerarLinkSenha, listarContas } from "../contas/servico";
+import { atualizarConta, criarAdministrador, criarContaManual, gerarLinkSenha, listarContas } from "../contas/servico";
 import { linksGerais, renovarLinkGeral, revogarConvites } from "../convites/servico";
 import { lerDocumento } from "../documentos/servico";
 import { naoEncontrado } from "../../shared/erros";
@@ -28,6 +28,7 @@ export const rotasAdmin = (app: FastifyInstance, ctx: Contexto) => {
         const { campos, arquivo } = await lerFormulario(req);
         return res.status(201).send(await criarContaManual(ctx, usuarioDe(req), campos, arquivo));
     });
+    app.post("/api/admin/administradores", soAdmin, async (req, res) => res.status(201).send(await criarAdministrador(ctx, usuarioDe(req), req.body)));
     app.patch<{ Params: { id: string } }>("/api/admin/contas/:id", soAdmin, async (req) => {
         await atualizarConta(ctx, usuarioDe(req), req.params.id, req.body);
         return { ok: true };

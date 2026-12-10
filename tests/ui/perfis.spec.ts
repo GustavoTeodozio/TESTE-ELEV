@@ -360,6 +360,46 @@ test.describe("Administrador", () => {
     expect(nomes).not.toContain("Minha equipe");
   });
 
+  test("novo administrador: só nome, e-mail e senha; ele já entra", async ({
+    page,
+    browser,
+  }, info) => {
+    const email = `admin.novo.${info.project.name}@teste.local`;
+    const senha = "senha-do-novo-admin";
+    await page.goto("/admin/cadastros");
+    await page.getByRole("tab", { name: /Contas/ }).click();
+    await page.getByRole("button", { name: "Nova conta" }).click();
+    const dialogo = page.getByRole("dialog", { name: "Nova conta" });
+    await dialogo.getByRole("button", { name: "Administrador" }).click();
+
+    // só os três campos: nada de CPF, endereço, documento ou indicador
+    await expect(dialogo.getByLabel("Nome completo")).toBeVisible();
+    await expect(dialogo.getByLabel("CPF")).toHaveCount(0);
+    await expect(dialogo.getByText("Documento", { exact: false })).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+    await page.screenshot({
+      path: `test-results/telas/${info.project.name}/admin-novo-administrador.png`,
+      fullPage: true,
+    });
+
+    await dialogo.getByLabel("Nome completo").fill("Nina Administradora");
+    await dialogo.getByLabel("E-mail").fill(email);
+    await dialogo.getByLabel("Senha").fill(senha);
+    await dialogo.getByRole("button", { name: "Criar administrador" }).click();
+    await expect(dialogo.getByRole("status")).toContainText(email);
+
+    const novo = await browser.newContext({ storageState: SEM_SESSAO });
+    const p2 = await novo.newPage();
+    await p2.goto("/login");
+    await p2.getByLabel("E-mail").fill(email);
+    await p2.locator("#login-senha").fill(senha);
+    await p2.getByRole("button", { name: "Entrar" }).click();
+    await expect(
+      p2.getByRole("heading", { level: 1, name: "Cadastros" }),
+    ).toBeVisible();
+    await novo.close();
+  });
+
   test("admin abre a Visão geral com o aviso de dados de exemplo", async ({
     page,
   }) => {
