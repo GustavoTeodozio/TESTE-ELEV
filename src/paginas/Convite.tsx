@@ -2,11 +2,18 @@ import { type FormEvent, useState } from "react";
 import { Button } from "primereact/button";
 import { Checkbox } from "primereact/checkbox";
 import { Message } from "primereact/message";
+import { SelectButton } from "primereact/selectbutton";
 import { api, ErroApi } from "../api/cliente";
 import { useApi } from "../api/useApi";
 import { DADOS_VAZIOS, FormDadosPessoais, montarFormulario } from "../components/FormDadosPessoais";
 
 type InfoConvite = { tipo: "consultor" | "investidor"; linkGeral: boolean; convidadoPor: string };
+type Escolha = "usuario" | "consultor";
+
+const OPCOES: { label: string; value: Escolha; icon: string }[] = [
+    { label: "Quero investir", value: "usuario", icon: "pi pi-wallet" },
+    { label: "Quero ser consultor", value: "consultor", icon: "pi pi-users" },
+];
 
 /** Página pública aberta pelo link de convite: cadastro + envio do documento → solicitação pendente. */
 export const PaginaConvite = ({ codigo }: { codigo: string }) => {
@@ -14,6 +21,8 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
     const [dados, setDados] = useState(DADOS_VAZIOS);
     const [documento, setDocumento] = useState<File | null>(null);
     const [aceite, setAceite] = useState(false);
+    // link único: a pessoa escolhe se quer investir ou ser consultor; o vínculo vem do link
+    const [escolha, setEscolha] = useState<Escolha | null>(null);
     const [erros, setErros] = useState<Record<string, string>>({});
     const [erroGeral, setErroGeral] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
@@ -24,8 +33,19 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
         setEnviando(true);
         setErroGeral(null);
         setErros({});
+        if (!escolha) {
+            setErros({ perfilDesejado: "Escolha se você quer investir ou ser consultor." });
+            setErroGeral("Escolha se você quer investir ou ser consultor.");
+            setEnviando(false);
+            document.getElementById("convite-escolha")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
         try {
-            const r = await api<{ protocolo: string }>("POST", `/convites/${encodeURIComponent(codigo)}/cadastro`, montarFormulario(dados, documento, { aceitePrivacidade: aceite ? "true" : "" }));
+            const r = await api<{ protocolo: string }>(
+                "POST",
+                `/convites/${encodeURIComponent(codigo)}/cadastro`,
+                montarFormulario(dados, documento, { aceitePrivacidade: aceite ? "true" : "", perfilDesejado: escolha }),
+            );
             setProtocolo(r.protocolo);
             window.scrollTo({ top: 0 });
         } catch (err) {
@@ -39,7 +59,7 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
         }
     };
 
-    const ehConsultor = convite.dados?.tipo === "consultor";
+    const ehConsultor = escolha === "consultor";
     const ehGeral = !!convite.dados?.linkGeral;
 
     return (
@@ -72,18 +92,52 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
                 )}
                 {convite.dados && !protocolo && (
                     <form onSubmit={enviar} noValidate aria-labelledby="convite-titulo">
-                        <p className="elev-eyebrow">{ehGeral ? (ehConsultor ? "Cadastro de consultor" : "Cadastro de investidor") : ehConsultor ? "Convite para consultor" : "Indicação de investidor"}</p>
-                        <h1 id="convite-titulo">{ehConsultor ? "Seja consultor ELEV" : "Abra sua conta de investidor"}</h1>
+                        <p className="elev-eyebrow">{ehGeral ? "Cadastro na ELEV" : "Convite"}</p>
+                        <h1 id="convite-titulo">{escolha === null ? "Faça seu cadastro na ELEV" : ehConsultor ? "Seja consultor ELEV" : "Abra sua conta de investidor"}</h1>
                         {ehGeral ? (
                             <p className="elev-muted">Preencha seus dados e envie um documento com foto. O cadastro passa por análise da equipe da ELEV antes de ser ativado.</p>
                         ) : (
                             <p className="elev-muted">
-                                {ehConsultor ? "Você foi convidado(a) por " : "Você foi indicado(a) por "}
-                                <strong className="elev-destaque">{convite.dados.convidadoPor}</strong>. Preencha seus dados e envie um documento com foto. O cadastro passa
-                                por análise antes de ser ativado.
+                                Você foi convidado(a) por <strong className="elev-destaque">{convite.dados.convidadoPor}</strong>. Preencha seus dados e envie um documento com foto. O
+                                cadastro passa por análise antes de ser ativado.
                             </p>
                         )}
                         {erroGeral && <Message severity="error" text={erroGeral} className="elev-msg-bloco" />}
+                        <div className="elev-field" id="convite-escolha">
+                            <span id="convite-escolha-rotulo" className="elev-rotulo">
+                                O que você quer fazer?
+                            </span>
+                            <SelectButton
+                                value={escolha}
+                                onChange={(e) => {
+                                    if (!e.value) return;
+                                    setEscolha(e.value);
+                                    setErros((er) => ({ ...er, perfilDesejado: "" }));
+                                }}
+                                options={OPCOES}
+                                itemTemplate={(o: (typeof OPCOES)[number]) => (
+                                    <span>
+                                        <i className={o.icon} aria-hidden="true" style={{ marginRight: 8 }} />
+                                        {o.label}
+                                    </span>
+                                )}
+                                aria-labelledby="convite-escolha-rotulo"
+                                className="elev-select elev-escolha-perfil"
+                                invalid={!!erros.perfilDesejado}
+                            />
+                            {erros.perfilDesejado && (
+                                <small id="convite-escolha-erro" className="elev-erro-campo">
+                                    {erros.perfilDesejado}
+                                </small>
+                            )}
+                            {escolha && !ehGeral && (
+                                <small className="elev-muted">
+                                    {ehConsultor
+                                        ? `Aprovado(a), você entra na rede de ${convite.dados.convidadoPor}.`
+                                        : `Aprovado(a), ${convite.dados.convidadoPor} será seu consultor.`}
+                                </small>
+                            )}
+                        </div>
                         <FormDadosPessoais valores={dados} onChange={setDados} erros={erros} documento={documento} onDocumento={setDocumento} prefixo="convite" />
                         <div className="elev-aceite">
                             <Checkbox

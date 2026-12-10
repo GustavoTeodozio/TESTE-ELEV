@@ -93,7 +93,7 @@ export const Login = () => {
                     </li>
                     <li>
                         <i className="pi pi-shield" aria-hidden="true" />
-                        Contrato de 6 meses, com tudo registrado
+                        Contrato de 12 meses, com tudo registrado
                     </li>
                 </ul>
             </section>

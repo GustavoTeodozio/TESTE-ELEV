@@ -61,7 +61,7 @@ describe("1. Cadastro manual e por convite", () => {
         expect(links.convidarConsultor).not.toBe(links.indicarInvestidor);
 
         const info = await t.anon.get(`/api/convites/${codigo(links.convidarConsultor)}`);
-        expect(info.corpo).toEqual({ tipo: "consultor", linkGeral: false, convidadoPor: "Ana Albuquerque", avisoPrivacidadeVersao: expect.any(String) });
+        expect(info.corpo).toEqual({ tipo: "consultor", escolhePerfil: true, linkGeral: false, convidadoPor: "Ana Albuquerque", avisoPrivacidadeVersao: expect.any(String) });
 
         const sol = await cadastrarPorConvite(links.convidarConsultor, "Bruno Barreto", "222555888", "bruno@teste.local");
         expect(sol).toMatchObject({ status: "pendente", perfilSolicitado: "consultor", indicadorId: ids.A, indicadorNome: "Ana Albuquerque" });
@@ -262,7 +262,7 @@ describe("4. Árvore relativa a quem vê", () => {
     });
 });
 
-describe("5. Comissões simuladas — cenários de conferência (R$ 100.000)", () => {
+describe("5. Comissões simuladas — Modelo B sobre o rendimento, 12 meses (R$ 100.000)", () => {
     const aporteDe = async (email: string) => {
         const inv = await entrar(email);
         const r = await inv.post("/api/aportes", { valorCentavos: 100_000_00, dataAporte: "2026-08-31" });
@@ -271,54 +271,71 @@ describe("5. Comissões simuladas — cenários de conferência (R$ 100.000)", (
     };
     const porPosicao = (c: any[]) => c.map((x) => [x.beneficiarioNome, x.posicao, x.parcelaInicialCentavos, x.parcelaMensalCentavos, x.totalCentavos]);
 
-    it("A → B → C, investidor de C: C 8.000, B 3.000, A 1.500; total 12.500", async () => {
+    // rendimento do investidor: 3% de R$ 100.000 = R$ 3.000/mês por 12 meses
+    it("A → B → C, investidor de C: C 5.000 + 20% do rendimento, B 15%, A 10%; total 21.200", async () => {
         const { aporte } = await aporteDe("igor@teste.local");
         // o investidor vê o próprio rendimento, não as comissões da rede
-        expect(aporte).toMatchObject({ principalCentavos: 100_000_00, rendimentoTotalCentavos: 18_000_00, principalRestituidoCentavos: 100_000_00, vencimento: "2027-02-28" });
+        expect(aporte).toMatchObject({
+            plano: "modelo_b_rendimento",
+            prazoMeses: 12,
+            principalCentavos: 100_000_00,
+            rendimentoMensalCentavos: 3_000_00,
+            rendimentoTotalCentavos: 36_000_00,
+            principalRestituidoCentavos: 100_000_00,
+            vencimento: "2027-08-31",
+        });
         expect(aporte).not.toHaveProperty("comissoes");
 
         const visto = (await adm.get(`/api/aportes/${aporte.id}`)).corpo;
         expect(visto.captadorNome).toBe("Carla Campos");
         expect(porPosicao(visto.comissoes)).toEqual([
-            ["Carla Campos", "captador", 5_000_00, 500_00, 8_000_00],
-            ["Bruno Barreto", "ascendente_1", 0, 500_00, 3_000_00],
-            ["Ana Albuquerque", "ascendente_2", 0, 250_00, 1_500_00],
+            ["Carla Campos", "captador", 5_000_00, 600_00, 12_200_00],
+            ["Bruno Barreto", "ascendente_1", 0, 450_00, 5_400_00],
+            ["Ana Albuquerque", "ascendente_2", 0, 300_00, 3_600_00],
         ]);
-        expect(visto.comissoes[0].parcelasMensaisCentavos).toEqual(Array(6).fill(500_00));
-        expect(visto.totalRedeCentavos).toBe(12_500_00);
+        expect(visto.comissoes.map((c: any) => c.percentualRendimentoBps)).toEqual([2000, 1500, 1000]);
+        expect(visto.comissoes[0].parcelasMensaisCentavos).toEqual(Array(12).fill(600_00));
+        expect(visto.totalRedeCentavos).toBe(21_200_00);
     });
 
-    it("captador com um ascendente (investidor de B): total 11.000", async () => {
+    it("captador com um ascendente (investidor de B): total 17.600", async () => {
         const { aporte } = await aporteDe("ivo@teste.local");
         const visto = (await adm.get(`/api/aportes/${aporte.id}`)).corpo;
         expect(porPosicao(visto.comissoes)).toEqual([
-            ["Bruno Barreto", "captador", 5_000_00, 500_00, 8_000_00],
-            ["Ana Albuquerque", "ascendente_1", 0, 500_00, 3_000_00],
+            ["Bruno Barreto", "captador", 5_000_00, 600_00, 12_200_00],
+            ["Ana Albuquerque", "ascendente_1", 0, 450_00, 5_400_00],
         ]);
-        expect(visto.totalRedeCentavos).toBe(11_000_00);
+        expect(visto.totalRedeCentavos).toBe(17_600_00);
     });
 
-    it("só o captador (investidor de A): total 8.000", async () => {
+    it("só o captador (investidor de A): total 12.200", async () => {
         const { aporte } = await aporteDe("iara@teste.local");
         const visto = (await adm.get(`/api/aportes/${aporte.id}`)).corpo;
-        expect(porPosicao(visto.comissoes)).toEqual([["Ana Albuquerque", "captador", 5_000_00, 500_00, 8_000_00]]);
-        expect(visto.totalRedeCentavos).toBe(8_000_00);
+        expect(porPosicao(visto.comissoes)).toEqual([["Ana Albuquerque", "captador", 5_000_00, 600_00, 12_200_00]]);
+        expect(visto.totalRedeCentavos).toBe(12_200_00);
+    });
+
+    it("aporte mínimo de R$ 1.000,00", async () => {
+        const inv = await entrar("igor@teste.local");
+        const r = await inv.post("/api/aportes", { valorCentavos: 999_99 });
+        expect(r.status).toBe(422);
+        expect(r.corpo.erro.campos.valorCentavos).toBe("O aporte mínimo é de R$ 1.000,00.");
     });
 
     it("o consultor vê as próprias comissões simuladas; histórico guarda as taxas usadas", async () => {
         const ana = (await (await entrar("ana@teste.local")).get("/api/equipe/comissoes")).corpo;
-        // Ana: 2º ascendente no aporte de Igor (1.500), ascendente imediato no de Ivo (3.000), captadora no de Iara (8.000)
-        expect(ana.totalCicloCentavos).toBe(12_500_00);
-        expect(ana.itens.map((i: any) => [i.posicao, i.taxaUnicaBps, i.taxaMensalBps]).sort()).toEqual([
-            ["ascendente_1", 0, 50],
-            ["ascendente_2", 0, 25],
-            ["captador", 500, 50],
+        // Ana: 2º ascendente no aporte de Igor (3.600), ascendente imediato no de Ivo (5.400), captadora no de Iara (12.200)
+        expect(ana.totalCicloCentavos).toBe(21_200_00);
+        expect(ana.itens.map((i: any) => [i.posicao, i.taxaUnicaBps, i.percentualRendimentoBps]).sort()).toEqual([
+            ["ascendente_1", 0, 1500],
+            ["ascendente_2", 0, 1000],
+            ["captador", 500, 2000],
         ]);
         expect(JSON.stringify(ana)).not.toMatch(/Igor|Ivo|Iara/); // sem dados do investidor
     });
 
     it("consultor não registra aporte; investidor só vê os próprios", async () => {
-        expect((await (await entrar("carla@teste.local")).post("/api/aportes", { valorCentavos: 1000 })).status).toBe(403);
+        expect((await (await entrar("carla@teste.local")).post("/api/aportes", { valorCentavos: 1_000_00 })).status).toBe(403);
         const igor = (await (await entrar("igor@teste.local")).get("/api/aportes")).corpo.itens;
         expect(igor).toHaveLength(1);
         expect(igor[0].investidorNome).toBe("Igor Investidor");

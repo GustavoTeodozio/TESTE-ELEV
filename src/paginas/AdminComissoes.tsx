@@ -6,24 +6,23 @@ import { Dropdown } from "primereact/dropdown";
 import { InputNumber } from "primereact/inputnumber";
 import { InputText } from "primereact/inputtext";
 import { Message } from "primereact/message";
-import { api, dataBr, ErroApi, pct, reais } from "../api/cliente";
-import { type Aporte, type Comissao, type Conta, NOME_POSICAO } from "../api/tipos";
+import { api, dataBr, ErroApi, reais } from "../api/cliente";
+import { type Aporte, type Comissao, type Conta, descreverTaxa, NOME_POSICAO } from "../api/tipos";
 import { useApi } from "../api/useApi";
 import { rolavel } from "../components/Tabelas";
 import { Card } from "../components/ui";
 
-const MESES = [1, 2, 3, 4, 5, 6];
-
-/** Distribuição de um aporte: parcela inicial, 6 parcelas mensais e total por beneficiário. */
+/** Distribuição de um aporte: parcela inicial, uma parcela por mês do contrato e total por beneficiário. */
 const TabelaComissoes = ({ aporte }: { aporte: Aporte }) => {
     const linhas = aporte.comissoes ?? [];
+    const meses = Array.from({ length: aporte.prazoMeses }, (_, i) => i + 1);
     return (
         <DataTable value={linhas} dataKey="posicao" className="elev-table" size="small" emptyMessage="Sem beneficiários." pt={rolavel(`Comissões do aporte de ${aporte.investidorNome}`)}>
             <Column header="Beneficiário" field="beneficiarioNome" />
             <Column header="Posição" body={(c: Comissao) => NOME_POSICAO[c.posicao]} />
-            <Column header="Taxa" body={(c: Comissao) => `${c.taxaUnicaBps ? `${pct(c.taxaUnicaBps)} + ` : ""}${pct(c.taxaMensalBps)} a.m.`} />
+            <Column header="Taxa" body={(c: Comissao) => descreverTaxa(c)} />
             <Column header="Inicial" body={(c: Comissao) => reais(c.parcelaInicialCentavos)} />
-            {MESES.map((m) => (
+            {meses.map((m) => (
                 <Column key={m} header={`Mês ${m}`} body={(c: Comissao) => reais(c.parcelasMensaisCentavos[m - 1] ?? 0)} />
             ))}
             <Column header="Total" body={(c: Comissao) => <strong>{reais(c.totalCentavos)}</strong>} />
@@ -65,8 +64,9 @@ export const AdminComissoes = () => {
         <>
             <Card title="Simular aporte">
                 <p className="elev-muted" style={{ marginTop: -6 }}>
-                    Modelo A revisado, sobre o principal original por 6 meses: captador 5% uma vez + 0,50% a.m.; ascendente imediato 0,50% a.m.; 2º ascendente 0,25% a.m.
-                    Ascendentes ausentes são omitidos. Investidor: 3% a.m. de juros simples.
+                    Contrato de 12 meses. Investidor: 3% a.m. de juros simples sobre o principal. Rede, sobre o rendimento mensal do investidor: captador 5% do aporte
+                    uma vez + 20% do rendimento; ascendente imediato 15% do rendimento; 2º ascendente 10% do rendimento. Ascendentes ausentes são omitidos; investidor
+                    sem consultor (direto ELEV) não gera comissão. Aportes antigos seguem o Modelo A.
                 </p>
                 <form onSubmit={simular} noValidate className="elev-form-linha">
                     <div className="elev-field">
@@ -82,13 +82,13 @@ export const AdminComissoes = () => {
                             filter
                             pt={{ select: { "aria-hidden": true } } as object}
                             invalid={!!erros.investidorId}
-                            itemTemplate={(c: Conta) => `${c.nome} • captador: ${c.indicadorNome ?? "—"}`}
+                            itemTemplate={(c: Conta) => `${c.nome} • captador: ${c.indicadorNome ?? "direto ELEV"}`}
                         />
                         {erros.investidorId && <small className="elev-erro-campo">{erros.investidorId}</small>}
                     </div>
                     <div className="elev-field">
                         <label htmlFor="sim-valor">Valor (R$)</label>
-                        <InputNumber inputId="sim-valor" value={valor} onValueChange={(e) => setValor(e.value ?? null)} mode="currency" currency="BRL" locale="pt-BR" invalid={!!erros.valorCentavos} />
+                        <InputNumber inputId="sim-valor" value={valor} onValueChange={(e) => setValor(e.value ?? null)} mode="currency" currency="BRL" locale="pt-BR" min={0} invalid={!!erros.valorCentavos} />
                         {erros.valorCentavos && <small className="elev-erro-campo">{erros.valorCentavos}</small>}
                     </div>
                     <div className="elev-field">
@@ -106,7 +106,7 @@ export const AdminComissoes = () => {
             {aportes.dados?.itens.map((a) => (
                 <Card key={a.id} title={`${a.investidorNome} • ${reais(a.principalCentavos)}`}>
                     <p className="elev-muted" style={{ marginTop: -6 }}>
-                        Aporte em {dataBr(a.dataAporte)}, vencimento {dataBr(a.vencimento)} • captador {a.captadorNome} • investidor recebe {reais(a.rendimentoTotalCentavos)} de rendimento +{" "}
+                        Aporte em {dataBr(a.dataAporte)}, vencimento {dataBr(a.vencimento)} • {a.captadorNome ? `captador ${a.captadorNome}` : "direto ELEV, sem consultor (sem comissão)"} • investidor recebe {reais(a.rendimentoTotalCentavos)} de rendimento +{" "}
                         {reais(a.principalRestituidoCentavos)} de principal = <strong>{reais(a.totalNoVencimentoCentavos)}</strong>
                     </p>
                     <TabelaComissoes aporte={a} />

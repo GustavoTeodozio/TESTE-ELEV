@@ -13,6 +13,7 @@ const PROFUNDIDADE_MAXIMA = 1000;
  * (a conta não pode estar acima do novo indicador na rede).
  */
 export const validarIndicador = async (db: Banco, a: { contaId: string | null; perfil: Perfil; indicadorId: string | null }) => {
+    // sem indicador: consultor no topo da rede, ou investidor direto da ELEV (aportes sem comissão)
     if (a.indicadorId === null) return;
     if (a.perfil === "admin") throw erroValidacao({ indicadorId: "Administradores não entram na rede." });
     if (a.contaId && a.indicadorId === a.contaId) throw erroValidacao({ indicadorId: "Uma conta não pode indicar a si mesma." });

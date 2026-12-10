@@ -81,7 +81,7 @@ test.describe("Navegação", () => {
         const mortos: string[] = [];
         const h1 = page.getByRole("heading", { level: 1 });
         const overlays = page.locator(".p-dialog, .p-overlaypanel, .p-menu, .p-tieredmenu, .p-toast-message, .p-sidebar, .p-confirm-popup");
-        for (const nome of ["Novo aporte", "Exportar", "Configurações", "Notificações, 1 nova", "Mais opções"]) {
+        for (const nome of ["Invista aqui", "Saque agora", "Configurações", "Notificações, 1 nova", "Mais opções"]) {
             await page.goto("/");
             const btn = page.getByRole("button", { name: nome }).first();
             if (!(await btn.isVisible())) continue;

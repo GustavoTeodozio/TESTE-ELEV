@@ -97,12 +97,13 @@ test.describe("Consultora Ana (A) e consultor Bruno (B)", () => {
       .click();
     await expect(arvore).toContainText("Carla Campos");
 
+    // um link só: quem abre escolhe investir ou ser consultor
     await expect(
-      page.getByRole("textbox", { name: "Convidar consultor" }),
+      page.getByRole("textbox", { name: "Link de indicação" }),
     ).toHaveValue(/\/convite\/[\w-]+$/);
     await expect(
-      page.getByRole("textbox", { name: "Indicar investidor" }),
-    ).toHaveValue(/\/convite\/[\w-]+$/);
+      page.getByRole("textbox", { name: /Convidar consultor|Indicar investidor/ }),
+    ).toHaveCount(0);
     if (info.project.name === "desktop") {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.getByRole("button", { name: "Copiar link" }).first().click();
@@ -136,7 +137,7 @@ test.describe("Consultora Ana (A) e consultor Bruno (B)", () => {
         "muda os links de Bruno: roda uma vez só",
       );
       await page.goto("/equipe");
-      const campo = page.getByRole("textbox", { name: "Indicar investidor" });
+      const campo = page.getByRole("textbox", { name: "Link de indicação" });
       await expect(campo).toHaveValue(/\/convite\//);
       await expect(
         page.getByText(/^Válido até \d{2}\/\d{2}\/\d{4}$/).first(),
@@ -144,7 +145,7 @@ test.describe("Consultora Ana (A) e consultor Bruno (B)", () => {
       const antigo = await campo.inputValue();
       page.once("dialog", (d) => d.accept());
       await page
-        .getByRole("button", { name: "Gerar novo link: Indicar investidor" })
+        .getByRole("button", { name: "Gerar novo link: Link de indicação" })
         .click();
       await expect(campo).not.toHaveValue(antigo);
       const novo = await campo.inputValue();
@@ -194,16 +195,29 @@ test.describe("Convite público", () => {
       await ana.request.get("http://localhost:5180/api/equipe/links")
     ).json();
     await ana.close();
-    const caminho = new URL(links.indicarInvestidor).pathname;
+    const caminho = new URL(links.link).pathname;
 
     await page.goto(caminho);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Faça seu cadastro na ELEV" }),
+    ).toBeVisible();
+    // sem escolher investir ou ser consultor, não envia
+    await page.getByRole("button", { name: "Enviar cadastro" }).click();
+    await expect(page.locator("#convite-escolha-erro")).toHaveText(
+      "Escolha se você quer investir ou ser consultor.",
+    );
+    await page.getByRole("button", { name: "Quero investir" }).click();
     await expect(
       page.getByRole("heading", {
         level: 1,
         name: "Abra sua conta de investidor",
       }),
     ).toBeVisible();
-    await expect(page.getByText("Ana Albuquerque")).toBeVisible();
+    await expect(page.locator("#convite-escolha-erro")).toHaveCount(0);
+    await expect(
+      page.getByText("Ana Albuquerque será seu consultor"),
+    ).toBeVisible();
+    await expect(page.getByText("Ana Albuquerque").first()).toBeVisible();
     expect(await axe(page)).toEqual([]);
     expect(await elementosForaDaTela(page), "elementos saindo da tela").toEqual(
       [],
@@ -481,7 +495,7 @@ test.describe("Administrador", () => {
     }
   });
 
-  test("comissões dos 3 cenários (12.500, 11.000 e 8.000) na tela", async ({
+  test("comissões dos 3 cenários (21.200, 17.600 e 12.200) na tela", async ({
     page,
   }, info) => {
     await page.goto("/admin/comissoes");
@@ -490,24 +504,34 @@ test.describe("Administrador", () => {
     ).toBeVisible();
     const cartao = (nome: string) =>
       page.locator("section.elev-card", { hasText: `${nome} • R$ 100.000,00` });
-    // Igor (captador Carla; ascendentes Bruno e Ana): 8.000 + 3.000 + 1.500
+    // Igor (captador Carla; ascendentes Bruno e Ana), sobre o rendimento de R$ 3.000/mês:
+    // Carla 5.000 + 12 × 600 = 12.200; Bruno 12 × 450 = 5.400; Ana 12 × 300 = 3.600
     await expect(cartao("Igor Investidor")).toContainText(
-      "Total da rede: R$ 12.500,00",
+      "Total da rede: R$ 21.200,00",
     );
-    await expect(cartao("Igor Investidor")).toContainText("R$ 8.000,00");
-    await expect(cartao("Igor Investidor")).toContainText("R$ 3.000,00");
-    await expect(cartao("Igor Investidor")).toContainText("R$ 1.500,00");
+    await expect(cartao("Igor Investidor")).toContainText("R$ 12.200,00");
+    await expect(cartao("Igor Investidor")).toContainText("R$ 5.400,00");
+    await expect(cartao("Igor Investidor")).toContainText("R$ 3.600,00");
+    // a taxa aparece como fatia do rendimento, não como % a.m. do principal
+    for (const taxa of [
+      "5% + 20% do rendimento",
+      "15% do rendimento",
+      "10% do rendimento",
+    ]) {
+      await expect(cartao("Igor Investidor")).toContainText(taxa);
+    }
+    await expect(cartao("Igor Investidor")).not.toContainText("0,60%");
     // Ivo (captador Bruno; só Ana acima)
     await expect(cartao("Ivo Investidor")).toContainText(
-      "Total da rede: R$ 11.000,00",
+      "Total da rede: R$ 17.600,00",
     );
     // Iara (captadora Ana, sem ascendentes)
     await expect(cartao("Iara Investidora")).toContainText(
-      "Total da rede: R$ 8.000,00",
+      "Total da rede: R$ 12.200,00",
     );
-    // investidor: 18.000 de rendimento + 100.000 de principal
+    // investidor: 36.000 de rendimento (12 × 3%) + 100.000 de principal
     await expect(cartao("Igor Investidor")).toContainText(
-      "R$ 18.000,00 de rendimento + R$ 100.000,00 de principal = R$ 118.000,00",
+      "R$ 36.000,00 de rendimento + R$ 100.000,00 de principal = R$ 136.000,00",
     );
     await page.screenshot({
       path: `test-results/telas/${info.project.name}/admin-comissoes.png`,
@@ -532,7 +556,7 @@ const cpfValido = (base: string) => {
 test.describe("Link geral da ELEV", () => {
   test.describe("público", () => {
     test.use({ storageState: SEM_SESSAO });
-    test("páginas públicas dos dois links gerais: cada uma com o seu título, cabem na tela e passam no axe", async ({
+    test("página pública do link único da ELEV: a pessoa escolhe, cabe na tela e passa no axe", async ({
       page,
       browser,
     }, info) => {
@@ -544,21 +568,23 @@ test.describe("Link geral da ELEV", () => {
       ).json();
       await admin.close();
 
-      await page.goto(new URL(links.consultor.link).pathname);
+      await page.goto(new URL(links.unico.link).pathname);
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Faça seu cadastro na ELEV" }),
+      ).toBeVisible();
+      await expect(page.locator(".elev-eyebrow")).toHaveText("Cadastro na ELEV");
+      await page.getByRole("button", { name: "Quero ser consultor" }).click();
       await expect(
         page.getByRole("heading", { level: 1, name: "Seja consultor ELEV" }),
       ).toBeVisible();
-      await expect(page.getByText("Cadastro de consultor")).toBeVisible();
-
-      await page.goto(new URL(links.investidor.link).pathname);
+      await page.getByRole("button", { name: "Quero investir" }).click();
       await expect(
         page.getByRole("heading", {
           level: 1,
           name: "Abra sua conta de investidor",
         }),
       ).toBeVisible();
-      await expect(page.getByText("Cadastro de investidor")).toBeVisible();
-      await expect(page.getByText("indicado(a) por")).toHaveCount(0);
+      await expect(page.getByText("convidado(a) por")).toHaveCount(0);
       expect(await axe(page)).toEqual([]);
       expect(
         await elementosForaDaTela(page),
@@ -576,7 +602,7 @@ test.describe("Link geral da ELEV", () => {
   test.describe("admin", () => {
     test.use({ storageState: estadoDe("admin") });
 
-    test("copia o link de investidores, pessoa se cadastra por ele e o admin aprova escolhendo o captador", async ({
+    test("copia o link único, pessoa escolhe investir e o admin aprova escolhendo o captador", async ({
       page,
       browser,
     }, info) => {
@@ -586,19 +612,12 @@ test.describe("Link geral da ELEV", () => {
       );
       await page.goto("/admin/cadastros");
       const campo = page.getByRole("textbox", {
-        name: "Cadastro de investidores",
-      });
-      const campoConsultor = page.getByRole("textbox", {
-        name: "Cadastro de consultores",
+        name: "Link de cadastro da ELEV",
       });
       await expect(campo).toHaveValue(/\/convite\/[\w-]+$/);
-      await expect(campoConsultor).toHaveValue(/\/convite\/[\w-]+$/);
-      expect(await campoConsultor.inputValue()).not.toBe(
-        await campo.inputValue(),
-      );
       await expect(
         page.getByText(/^Válido até \d{2}\/\d{2}\/\d{4}$/),
-      ).toHaveCount(2);
+      ).toHaveCount(1);
       const link = await campo.inputValue();
 
       // cadastro anônimo pelo link de investidores
@@ -633,6 +652,7 @@ test.describe("Link geral da ELEV", () => {
         ),
       });
       await pub.getByText("e autorizo o tratamento dos meus dados").click();
+      await pub.getByRole("button", { name: "Quero investir" }).click();
       await pub.getByRole("button", { name: "Enviar cadastro" }).click();
       await expect(
         pub.getByRole("heading", { name: "Cadastro enviado" }),
@@ -651,6 +671,16 @@ test.describe("Link geral da ELEV", () => {
         name: "Cadastro de Gabriel Geral",
       });
       await expect(dialogo).toContainText("Cadastro de investidores (ELEV)");
+      // consultor é opcional: sem escolher, o investidor fica direto com a ELEV (sem comissão)
+      await expect(
+        dialogo.getByLabel("Consultor captador (opcional)"),
+      ).toBeVisible();
+      await expect(dialogo).toContainText(
+        "Sem consultor (direto ELEV – sem comissão)",
+      );
+      await expect(
+        dialogo.getByRole("button", { name: "Aprovar", exact: true }),
+      ).toBeEnabled();
       await dialogo
         .locator(".p-dropdown", { has: page.locator("#aprovacao-indicador") })
         .click();
@@ -675,17 +705,15 @@ test.describe("Link geral da ELEV", () => {
         page.getByRole("row").filter({ hasText: "gabriel.geral@elev.demo" }),
       ).toContainText("Bruno Barreto");
 
-      // gerar novo link de investidores invalida o anterior e não mexe no de consultores
+      // gerar novo link único invalida o anterior
       await page.getByRole("tab", { name: /Solicitações/ }).click();
-      const linkConsultor = await campoConsultor.inputValue();
       page.once("dialog", (d) => d.accept());
       await page
         .getByRole("button", {
-          name: "Gerar novo link: Cadastro de investidores",
+          name: "Gerar novo link: Link de cadastro da ELEV",
         })
         .click();
       await expect(campo).not.toHaveValue(link);
-      await expect(campoConsultor).toHaveValue(linkConsultor);
       expect(
         (
           await page.request.get(`/api/convites/${link.split("/convite/")[1]}`)

@@ -27,6 +27,40 @@ beforeAll(async () => {
 });
 afterAll(() => t.fechar());
 
+describe("Link único: a pessoa escolhe investir ou ser consultor", () => {
+    it("consultor tem um link só; a escolha define o perfil pedido e o vínculo vem do link", async () => {
+        const links = (await consultor.get("/api/equipe/links")).corpo;
+        expect(links.link).toMatch(/\/convite\/\w{10}$/);
+        expect(Date.parse(links.validadeLink)).toBeGreaterThan(Date.now());
+        expect((await t.anon.get(`/api/convites/${codigo(links.link)}`)).corpo).toMatchObject({ escolhePerfil: true, convidadoPor: "Carlos Consultor" });
+        const quer = await cadastrar(links.link, "Quim Consultor", "515626737", "quim@teste.local", { perfilDesejado: "consultor" });
+        expect(quer).toMatchObject({ perfilSolicitado: "consultor", indicadorId: consultorId, origem: "convite" });
+        const inv = await cadastrar(links.link, "Ines Investe", "525636747", "ines@teste.local", { perfilDesejado: "usuario" });
+        expect(inv).toMatchObject({ perfilSolicitado: "usuario", indicadorId: consultorId });
+        // escolha inválida é recusada
+        const r = await t.anon.formulario(`/api/convites/${codigo(links.link)}/cadastro`, { ...dadosPessoais("Xis", gerarCpf("535646757"), "xis@teste.local"), perfilDesejado: "admin" }, documentoTeste());
+        expect(r.status).toBe(422);
+    });
+
+    it("gerar novo link único invalida todos os links anteriores do consultor", async () => {
+        const antes = (await consultor.get("/api/equipe/links")).corpo;
+        const novo = (await consultor.post("/api/equipe/links/unico/renovar")).corpo;
+        expect(novo.link).not.toBe(antes.link);
+        for (const velho of [antes.link, antes.convidarConsultor]) expect((await t.anon.get(`/api/convites/${codigo(velho)}`)).status).toBe(404);
+    });
+
+    it("ELEV também tem um link único; a escolha vale no link geral", async () => {
+        const g = (await adm.get("/api/admin/links-gerais")).corpo;
+        expect(g.unico.link).toMatch(/\/convite\/\w{12}$/);
+        const sol = await cadastrar(g.unico.link, "Rita Geral", "545656767", "rita@teste.local", { perfilDesejado: "consultor" });
+        expect(sol).toMatchObject({ perfilSolicitado: "consultor", origem: "link_geral", indicadorId: null });
+        const novo = (await adm.post("/api/admin/links-gerais/unico/renovar")).corpo;
+        expect(novo.link).not.toBe(g.unico.link);
+        expect((await t.anon.get(`/api/convites/${codigo(g.unico.link)}`)).status).toBe(404);
+        expect((await t.anon.get(`/api/convites/${codigo(g.consultor.link)}`)).status).toBe(404);
+    });
+});
+
 describe("Link geral da ELEV", () => {
     it("só o administrador vê os dois links gerais (consultor e investidor); valem 90 dias", async () => {
         const r = await adm.get("/api/admin/links-gerais");
@@ -67,6 +101,28 @@ describe("Link geral da ELEV", () => {
         // a solicitação passa a registrar o indicador escolhido
         const todas = (await adm.get("/api/admin/solicitacoes?status=todas")).corpo.itens;
         expect(todas.find((s: any) => s.id === sol.id).indicadorNome).toBe("Carlos Consultor");
+    });
+
+    it("investidor do link geral pode ser aprovado sem consultor (direto ELEV); o aporte dele não gera comissão", async () => {
+        const sol = await cadastrar(link, "Sergio Sem Captador", "919293949", "sergio@teste.local");
+        const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, {});
+        expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+        expect(r.corpo.conta).toMatchObject({ perfil: "usuario", indicadorId: null });
+
+        // aporte sem captador é aceito e gera zero comissões
+        const ap = await adm.post("/api/aportes", { investidorId: r.corpo.conta.id, valorCentavos: 10_000_00 });
+        expect(ap.status, JSON.stringify(ap.corpo)).toBe(201);
+        expect(ap.corpo).toMatchObject({ captadorNome: null, comissoes: [], totalRedeCentavos: 0, rendimentoTotalCentavos: 3_600_00, prazoMeses: 12 });
+    });
+
+    it("Nova conta de investidor sem captador é aceita (direto ELEV); com captador, o vínculo fica gravado", async () => {
+        const sem = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Vera Vazia", gerarCpf("929394959"), "vera@teste.local"), perfil: "usuario" }, documentoTeste());
+        expect(sem.status, JSON.stringify(sem.corpo)).toBe(201);
+        const com = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Vitor Vinculado", gerarCpf("939495969"), "vitor@teste.local"), perfil: "usuario", indicadorId: consultorId }, documentoTeste());
+        expect(com.status).toBe(201);
+        const contas = (await adm.get("/api/admin/contas")).corpo.itens;
+        expect(contas.find((c: any) => c.email === "vera@teste.local").indicadorId).toBeNull();
+        expect(contas.find((c: any) => c.email === "vitor@teste.local").indicadorId).toBe(consultorId);
     });
 
     it("também pode aprovar sem indicador (consultor no topo da rede)", async () => {

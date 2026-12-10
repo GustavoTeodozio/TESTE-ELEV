@@ -17,7 +17,7 @@ export const rotasEquipe = (app: FastifyInstance, ctx: Contexto) => {
 
     app.get("/api/equipe/links", { preHandler: exigir("consultor") }, async (req) => linksDoConsultor(ctx, usuarioDe(req).id));
     app.post<{ Params: { tipo: string } }>("/api/equipe/links/:tipo/renovar", { preHandler: exigir("consultor") }, async (req) => {
-        const { tipo } = validar(z.object({ tipo: z.enum(["consultor", "investidor"]) }), req.params);
+        const { tipo } = validar(z.object({ tipo: z.enum(["consultor", "investidor", "unico"]) }), req.params);
         return renovarConvite(ctx, usuarioDe(req), tipo);
     });
 

@@ -5,23 +5,25 @@ import { InputNumber } from "primereact/inputnumber";
 import { brl, PLANO } from "../data";
 import { Card } from "./ui";
 
-const PRESETS = [500, 1000, 5000, 10000, 50000];
-/** Teto do rendimento mensal (contrato: até 3% a.m.). */
-const TAXA_MAX = PLANO.remuneracaoInvestidorMes * 100;
+const MINIMO = PLANO.aporteMinimo;
+const PRESETS = [MINIMO, 5000, 10000, 50000];
+/** Rentabilidade fixa do contrato: 3% a.m. (só exibida, não editável). */
+const TAXA = PLANO.remuneracaoInvestidorMes * 100;
 /** Prazo fixo do contrato. */
 const MESES = PLANO.prazoMeses;
 
 export const Simulador = () => {
     const [aporte, setAporte] = useState<number>(5000);
-    const [taxa, setTaxa] = useState<number>(TAXA_MAX);
     const meses = MESES;
+    const abaixoDoMinimo = aporte < MINIMO;
+    // abaixo do mínimo a projeção usa o mínimo: o contrato não aceita valores menores
+    const base = Math.max(aporte, MINIMO);
 
     // juros simples, sem capitalização: o rendimento incide sempre sobre o aporte original
     const { serie, total } = useMemo(() => {
-        const r = Math.min(Math.max(taxa, 0), TAXA_MAX) / 100;
-        const serie = Array.from({ length: meses + 1 }, (_, i) => aporte * (1 + r * i));
-        return { serie, total: serie[meses] ?? aporte };
-    }, [aporte, meses, taxa]);
+        const serie = Array.from({ length: meses + 1 }, (_, i) => base * (1 + (TAXA / 100) * i));
+        return { serie, total: serie[meses] ?? base };
+    }, [base, meses]);
 
     const chartData = {
         labels: serie.map((_, i) => `${i}m`),
@@ -41,7 +43,20 @@ export const Simulador = () => {
                         <label htmlFor="aporte" style={{ fontWeight: 500 }}>
                             Valor do aporte
                         </label>
-                        <InputNumber inputId="aporte" value={aporte} onValueChange={(e) => setAporte(e.value ?? 0)} mode="currency" currency="BRL" locale="pt-BR" />
+                        <InputNumber
+                            inputId="aporte"
+                            value={aporte}
+                            onValueChange={(e) => setAporte(e.value ?? 0)}
+                            mode="currency"
+                            currency="BRL"
+                            locale="pt-BR"
+                            min={0}
+                            invalid={abaixoDoMinimo}
+                            pt={{ input: { root: { "aria-describedby": "aporte-ajuda", "aria-invalid": abaixoDoMinimo || undefined } } } as object}
+                        />
+                        <small id="aporte-ajuda" className={abaixoDoMinimo ? "elev-erro-campo" : "elev-muted"} role={abaixoDoMinimo ? "alert" : undefined}>
+                            {abaixoDoMinimo ? `O aporte mínimo é de ${brl(MINIMO)}. A projeção abaixo usa o mínimo.` : `Aporte mínimo de ${brl(MINIMO)}.`}
+                        </small>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                             {PRESETS.map((v) => (
                                 <Button
@@ -64,24 +79,14 @@ export const Simulador = () => {
                         </span>
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                        <label htmlFor="taxa" style={{ fontWeight: 500 }}>
-                            Rendimento mensal (até {TAXA_MAX.toLocaleString("pt-BR")}%)
-                        </label>
-                        <InputNumber
-                            inputId="taxa"
-                            value={taxa}
-                            onValueChange={(e) => setTaxa(Math.min(e.value ?? 0, TAXA_MAX))}
-                            min={0}
-                            max={TAXA_MAX}
-                            minFractionDigits={1}
-                            maxFractionDigits={2}
-                            suffix=" %"
-                            locale="pt-BR"
-                            aria-describedby="taxa-ajuda"
-                        />
-                        <small id="taxa-ajuda" className="elev-muted">
-                            Juros simples, sem capitalização. Principal restituído no vencimento.
-                        </small>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                            <span style={{ fontWeight: 500 }}>Rentabilidade</span>
+                            <span className="p-tag elev-pill">
+                                <i className="pi pi-lock" aria-hidden="true" style={{ fontSize: 10, marginRight: 6 }} />
+                                {TAXA.toLocaleString("pt-BR")}% ao mês (fixa)
+                            </span>
+                        </div>
+                        <small className="elev-muted">Juros simples, sem capitalização. Principal restituído no vencimento.</small>
                     </div>
                 </div>
                 <div className="elev-card" style={{ background: "var(--elev-card-2)", display: "flex", flexDirection: "column", gap: 16 }}>
@@ -95,13 +100,13 @@ export const Simulador = () => {
                         <div>
                             <div className="elev-kpi-label">1º mês</div>
                             <div className="elev-kpi-value" style={{ fontSize: 22 }}>
-                                {brl((aporte * taxa) / 100)}
+                                {brl((base * TAXA) / 100)}
                             </div>
                         </div>
                         <div>
                             <div className="elev-kpi-label">Rendimento em {meses} meses</div>
                             <div className="elev-kpi-value" style={{ fontSize: 22 }}>
-                                {brl(total - aporte)}
+                                {brl(total - base)}
                             </div>
                         </div>
                     </div>
@@ -110,12 +115,12 @@ export const Simulador = () => {
                         data={chartData}
                         options={chartOptions}
                         style={{ height: 200 }}
-                        pt={{ canvas: { "aria-label": `Projeção de ${brl(aporte)} por ${meses} meses: chega a ${brl(total)}` } as object }}
+                        pt={{ canvas: { "aria-label": `Projeção de ${brl(base)} por ${meses} meses: chega a ${brl(total)}` } as object }}
                     />
                 </div>
             </div>
             <p className="elev-muted" style={{ fontSize: 13, margin: "16px 0 0" }}>
-                Simulação antes de tributos, com rendimento de até 3% ao mês sobre o valor aportado e contrato de 6 meses. Resultados reais podem ser inferiores.
+                Simulação antes de tributos, com rendimento de 3% ao mês sobre o valor aportado e contrato de 12 meses. Resultados reais podem ser inferiores.
             </p>
         </Card>
     );

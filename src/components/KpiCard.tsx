@@ -1,3 +1,6 @@
+import { type AporteBase, valorEm } from "../carteira";
+import { brl, dataBR, PLANO } from "../data";
+
 interface KpiCardProps {
     label: string;
     value: string;
@@ -35,11 +38,28 @@ export const KpiCard = ({ label, value, icon, tone = "neutral", variacao, contex
     </div>
 );
 
-export const KpiRow = () => (
-    <section aria-label="Indicadores" className="elev-row elev-kpis">
-        <KpiCard label="Patrimônio total" value="R$ 21.500,00" icon="pi pi-wallet" variacao="7,50%" contexto="desde o início" nota="+ R$ 1.500,00 em rendimentos" />
-        <KpiCard label="Capital investido" value="R$ 20.000,00" icon="pi pi-arrow-right-arrow-left" tone="green" contexto="Aporte inicial" nota="em 01/06/2026" />
-        <KpiCard label="Resultado do último mês" value="+2,38%" icon="pi pi-bolt" tone="blue" contexto="Novembro" nota="+ R$ 500,00 no mês" />
-        <KpiCard label="Resultado acumulado" value="+7,50%" icon="pi pi-shield" tone="green" contexto="Jun a Nov" nota="+ R$ 1.500,00 no período" />
-    </section>
-);
+const pctBR = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+
+/** Indicadores do topo, calculados dos aportes (3% a.m. em juros simples, por mês completo). */
+export const KpiRow = ({ aportes, hoje = new Date() }: { aportes: AporteBase[]; hoje?: Date }) => {
+    const capital = aportes.reduce((s, a) => s + a.principalCentavos, 0) / 100;
+    const atual = valorEm(aportes, hoje);
+    const rendido = atual - capital;
+    const mensal = aportes.reduce((s, a) => s + (a.principalCentavos * a.taxaInvestidorMesBps) / 10_000, 0) / 100;
+    const primeiro = aportes.map((a) => a.dataAporte).sort()[0];
+    return (
+        <section aria-label="Indicadores" className="elev-row elev-kpis">
+            <KpiCard label="Patrimônio total" value={brl(atual)} icon="pi pi-wallet" variacao={capital ? pctBR((rendido / capital) * 100) : undefined} contexto="desde o início" nota={`+ ${brl(rendido)} em rendimentos`} />
+            <KpiCard
+                label="Capital investido"
+                value={brl(capital)}
+                icon="pi pi-arrow-right-arrow-left"
+                tone="green"
+                contexto={aportes.length === 1 ? "1 aporte" : `${aportes.length} aportes`}
+                nota={primeiro ? `desde ${dataBR(primeiro)}` : "nenhum aporte ainda"}
+            />
+            <KpiCard label="Rendimento mensal" value={brl(mensal)} icon="pi pi-bolt" tone="blue" contexto="3% ao mês" nota="juros simples sobre o principal" />
+            <KpiCard label="Rendimento acumulado" value={brl(rendido)} icon="pi pi-shield" tone="green" contexto="meses completos" nota={`contrato de ${PLANO.prazoMeses} meses`} />
+        </section>
+    );
+};

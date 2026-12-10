@@ -134,7 +134,7 @@ export interface TabelaAuditoria {
 export interface TabelaAportes {
     id: string;
     investidor_id: string;
-    captador_id: string;
+    captador_id: string | null; // null: investidor direto da ELEV, sem comissões
     plano: string;
     principal_centavos: number;
     data_aporte: string;
@@ -158,6 +158,7 @@ export interface TabelaComissoes {
     parcela_inicial_centavos: number;
     parcela_mensal_centavos: number;
     total_centavos: number;
+    percentual_rendimento_bps: number | null; // Modelo B: % do rendimento mensal; Modelo A: null
 }
 
 export interface BancoDeDados {

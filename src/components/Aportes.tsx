@@ -15,7 +15,7 @@ import { rolavel } from "./Tabelas";
 import { Card } from "./ui";
 
 const toISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-/** Soma meses sem "transbordar": 31/08 + 6 meses = 28/02 (ou 29/02), não 03/03. */
+/** Soma meses sem "transbordar": 31/01 + 1 mês = 28/02 (ou 29/02), não 03/03. */
 const somaMeses = (d: Date, m: number) => {
     const ultimoDia = new Date(d.getFullYear(), d.getMonth() + m + 1, 0).getDate();
     return new Date(d.getFullYear(), d.getMonth() + m, Math.min(d.getDate(), ultimoDia));
@@ -27,7 +27,7 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
     const aportes = lista.dados ?? [];
     const [aberto, setAberto] = useState(false);
 
-    // "Novo aporte" da barra superior pede para abrir o formulário
+    // "Invista aqui" da barra superior pede para abrir o formulário
     useEffect(() => {
         if (!pedidoAbrir) return;
         setAberto(true);
@@ -39,7 +39,7 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
     return (
         <Card
             title="Aportes cadastrados"
-            actions={<Button label="Novo aporte" icon="pi pi-plus" size="small" className="elev-btn-light" onClick={() => setAberto(true)} />}
+            actions={<Button label="Invista aqui" icon="pi pi-plus" size="small" className="elev-btn-light" onClick={() => setAberto(true)} />}
         >
             {lista.erro && <Message severity="error" text={lista.erro} style={{ marginBottom: 12 }} />}
             {aportes.length > 0 && (
@@ -57,12 +57,12 @@ export const AportesCard = ({ pedidoAbrir = false, onPedidoAtendido }: { pedidoA
                 pt={rolavel("Aportes cadastrados")}
                 dataKey="id"
                 size="small"
-                emptyMessage="Nenhum aporte cadastrado. Use “Novo aporte” para registrar o primeiro."
+                emptyMessage="Nenhum aporte cadastrado. Use “Invista aqui” para registrar o primeiro."
             >
                 <Column header="Data" body={(a: AporteApi) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{dataBr(a.dataAporte)}</span>} />
                 <Column header="Vencimento" body={(a: AporteApi) => dataBr(a.vencimento)} />
                 <Column header="Valor" align="right" body={(a: AporteApi) => reais(a.principalCentavos)} />
-                <Column header="Remuneração (18%)" align="right" body={(a: AporteApi) => reais(a.rendimentoTotalCentavos)} />
+                <Column header="Remuneração no contrato" align="right" body={(a: AporteApi) => reais(a.rendimentoTotalCentavos)} />
                 <Column header="Total no vencimento" align="right" body={(a: AporteApi) => reais(a.totalNoVencimentoCentavos)} />
             </DataTable>
             <p className="elev-muted" style={{ fontSize: 13, margin: "12px 0 0" }}>
@@ -92,7 +92,7 @@ const NovoAporteDialog = ({ visible, onHide, onSalvo }: { visible: boolean; onHi
     const vencimento = data ? somaMeses(data, PLANO.prazoMeses) : null;
 
     const erros = {
-        valor: !valor || valor <= 0 ? "Informe um valor maior que zero." : "",
+        valor: !valor || valor <= 0 ? "Informe o valor do aporte." : valor < PLANO.aporteMinimo ? `O aporte mínimo é de ${brl(PLANO.aporteMinimo)}.` : "",
         data: !data ? "Informe a data do aporte." : "",
     };
     const valido = !Object.values(erros).some(Boolean);
@@ -128,11 +128,11 @@ const NovoAporteDialog = ({ visible, onHide, onSalvo }: { visible: boolean; onHi
             </small>
         );
     /** Marca o campo como inválido também para leitores de tela e liga a mensagem de erro a ele. */
-    const a11y = (campo: string, msg: string) => (tentou && msg ? { "aria-invalid": true, "aria-describedby": `${campo}-erro` } : {});
+    const a11y = (campo: string, msg: string, ajuda?: string) => (tentou && msg ? { "aria-invalid": true, "aria-describedby": [ajuda, `${campo}-erro`].filter(Boolean).join(" ") } : {});
 
     return (
         <Dialog
-            header="Novo aporte"
+            header="Invista aqui"
             visible={visible}
             onHide={() => {
                 limpar();
@@ -160,8 +160,11 @@ const NovoAporteDialog = ({ visible, onHide, onSalvo }: { visible: boolean; onHi
                             locale="pt-BR"
                             min={0}
                             invalid={tentou && !!erros.valor}
-                            pt={{ input: { root: a11y("ap-valor", erros.valor) } } as object}
+                            pt={{ input: { root: { "aria-describedby": "ap-valor-ajuda", ...a11y("ap-valor", erros.valor, "ap-valor-ajuda") } } } as object}
                         />
+                        <small id="ap-valor-ajuda" className="elev-muted">
+                            Mínimo de {brl(PLANO.aporteMinimo)}.
+                        </small>
                         {erro("ap-valor", erros.valor)}
                     </div>
                     <div className="elev-field">
@@ -176,7 +179,7 @@ const NovoAporteDialog = ({ visible, onHide, onSalvo }: { visible: boolean; onHi
                     <div className="elev-kpi-label">Prévia do contrato</div>
                     <Linha rotulo="Prazo" valor={`${PLANO.prazoMeses} meses${vencimento ? ` • vence ${vencimento.toLocaleDateString("pt-BR")}` : ""}`} />
                     <Linha rotulo="Remuneração mensal (3% a.m.)" valor={brl(calc.remuneracaoMensal)} />
-                    <Linha rotulo="Remuneração no ciclo (18%)" valor={brl(calc.remuneracaoTotal)} />
+                    <Linha rotulo={`Remuneração no contrato (${PLANO.remuneracaoInvestidorMes * 100 * PLANO.prazoMeses}%)`} valor={brl(calc.remuneracaoTotal)} />
                     <Linha rotulo="Principal a restituir no vencimento" valor={brl(valor ?? 0)} />
 
                     <div style={{ borderTop: "1px solid var(--elev-border)", paddingTop: 10 }}>
@@ -186,8 +189,8 @@ const NovoAporteDialog = ({ visible, onHide, onSalvo }: { visible: boolean; onHi
             </div>
             {erroServidor && <Message severity="error" text={erroServidor} style={{ marginTop: 16, width: "100%" }} />}
             <p className="elev-muted" style={{ fontSize: 12, margin: "16px 0 0" }}>
-                Parâmetros da proposta “Modelo A revisado” (30/11/2026). Hipóteses não validadas: a própria proposta condiciona qualquer captação a parecer
-                jurídico independente (Lei 6.385/1976, art. 2º, IX).
+                Contrato de {PLANO.prazoMeses} meses, 3% a.m. em juros simples e principal restituído no vencimento. Hipóteses não validadas: a própria proposta
+                condiciona qualquer captação a parecer jurídico independente (Lei 6.385/1976, art. 2º, IX).
             </p>
         </Dialog>
     );

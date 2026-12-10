@@ -7,7 +7,7 @@ import { novoId } from "../../shared/ids";
 import { agoraIso, dataValida, hojeIso, somarMeses } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
 import { ascendentes } from "../rede/servico";
-import { type Beneficiario, calcularComissoes, calcularRendimentoInvestidor, MODELO_A_REVISADO } from "./modelo-a";
+import { aplicarBps, APORTE_MINIMO_CENTAVOS, type Beneficiario, calcularComissoes, calcularRendimentoInvestidor, PLANO_VIGENTE } from "./modelo-a";
 
 const MAX_CENTAVOS = 100_000_000_00; // R$ 100 milhões por aporte simulado
 
@@ -16,7 +16,7 @@ const EsquemaAporte = z.object({
     valorCentavos: z
         .number({ error: "Informe o valor do aporte." })
         .int("Valor em centavos inteiros.")
-        .positive("Informe um valor maior que zero.")
+        .min(APORTE_MINIMO_CENTAVOS, "O aporte mínimo é de R$ 1.000,00.")
         .max(MAX_CENTAVOS, "Valor acima do limite da simulação."),
     dataAporte: z
         .string()
@@ -28,7 +28,7 @@ const EsquemaAporte = z.object({
 /** Captador do investidor + até dois ascendentes dele (as três posições remuneradas do aporte). */
 const cadeiaRemunerada = async (ctx: Contexto, captadorId: string): Promise<Beneficiario[]> => {
     const captador = await ctx.db.selectFrom("usuarios").select(["id", "nome"]).where("id", "=", captadorId).executeTakeFirstOrThrow();
-    return [captador, ...(await ascendentes(ctx.db, captadorId, MODELO_A_REVISADO.posicoes.length - 1))];
+    return [captador, ...(await ascendentes(ctx.db, captadorId, PLANO_VIGENTE.posicoes.length - 1))];
 };
 
 /**
@@ -46,25 +46,23 @@ export const criarAporteSimulado = async (ctx: Contexto, ator: UsuarioSessao, co
     const investidor = await ctx.db.selectFrom("usuarios").select(["id", "nome", "perfil", "status", "indicador_id"]).where("id", "=", investidorId).executeTakeFirst();
     if (!investidor || investidor.perfil !== "usuario") throw erroValidacao({ investidorId: "Escolha uma conta de investidor." });
     if (investidor.status !== "ativo") throw erroValidacao({ investidorId: "A conta do investidor não está ativa." });
-    if (!investidor.indicador_id) {
-        throw erroValidacao({ investidorId: "Este investidor não tem consultor captador vinculado. Informe o captador na conta antes de simular." });
-    }
-
-    const cadeia = await cadeiaRemunerada(ctx, investidor.indicador_id);
+    // sem captador (investidor direto da ELEV): o aporte vale normalmente, sem nenhuma comissão
+    const cadeia = investidor.indicador_id ? await cadeiaRemunerada(ctx, investidor.indicador_id) : [];
+    const plano = PLANO_VIGENTE;
     const principal = pedido.valorCentavos;
     const dataAporte = pedido.dataAporte ?? hojeIso();
-    const rendimento = calcularRendimentoInvestidor(principal);
-    const comissoes = calcularComissoes(principal, cadeia);
+    const rendimento = calcularRendimentoInvestidor(principal, plano);
+    const comissoes = calcularComissoes(principal, cadeia, plano);
 
     const aporte: TabelaAportes = {
         id: novoId(),
         investidor_id: investidor.id,
         captador_id: investidor.indicador_id,
-        plano: MODELO_A_REVISADO.codigo,
+        plano: plano.codigo,
         principal_centavos: principal,
         data_aporte: dataAporte,
-        vencimento: somarMeses(dataAporte, MODELO_A_REVISADO.prazoMeses),
-        prazo_meses: MODELO_A_REVISADO.prazoMeses,
+        vencimento: somarMeses(dataAporte, plano.prazoMeses),
+        prazo_meses: plano.prazoMeses,
         taxa_investidor_mes_bps: rendimento.taxaMensalBps,
         rendimento_total_centavos: rendimento.rendimentoTotalCentavos,
         criado_por: ator.id,
@@ -88,6 +86,7 @@ export const criarAporteSimulado = async (ctx: Contexto, ator: UsuarioSessao, co
                         parcela_inicial_centavos: c.parcelaInicialCentavos,
                         parcela_mensal_centavos: c.parcelaMensalCentavos,
                         total_centavos: c.totalCentavos,
+                        percentual_rendimento_bps: c.percentualRendimentoBps,
                     })),
                 )
                 .execute();
@@ -103,6 +102,7 @@ const formatarComissao = (c: TabelaComissoes) => ({
     posicao: c.posicao,
     taxaUnicaBps: c.taxa_unica_bps,
     taxaMensalBps: c.taxa_mensal_bps,
+    percentualRendimentoBps: c.percentual_rendimento_bps,
     meses: c.meses,
     parcelaInicialCentavos: c.parcela_inicial_centavos,
     parcelaMensalCentavos: c.parcela_mensal_centavos,
@@ -117,7 +117,7 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
     const a = await ctx.db
         .selectFrom("aportes_simulados as a")
         .innerJoin("usuarios as inv", "inv.id", "a.investidor_id")
-        .innerJoin("usuarios as cap", "cap.id", "a.captador_id")
+        .leftJoin("usuarios as cap", "cap.id", "a.captador_id")
         .selectAll("a")
         .select(["inv.nome as investidor_nome", "cap.nome as captador_nome"])
         .where("a.id", "=", aporteId)
@@ -126,19 +126,19 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
     if (ator.perfil === "usuario" && a.investidor_id !== ator.id) throw naoEncontrado("Aporte não encontrado.");
     if (ator.perfil === "consultor") throw proibido();
 
-    const rendimento = calcularRendimentoInvestidor(a.principal_centavos);
+    const rendimentoMensal = aplicarBps(a.principal_centavos, a.taxa_investidor_mes_bps); // taxa gravada no aporte
     const base = {
         id: a.id,
         plano: a.plano,
         investidorId: a.investidor_id,
         investidorNome: a.investidor_nome,
-        captadorNome: a.captador_nome,
+        captadorNome: a.captador_nome, // null: direto ELEV, sem comissões
         principalCentavos: a.principal_centavos,
         dataAporte: a.data_aporte,
         vencimento: a.vencimento,
         prazoMeses: a.prazo_meses,
         taxaInvestidorMesBps: a.taxa_investidor_mes_bps,
-        rendimentoMensalCentavos: rendimento.rendimentoMensalCentavos,
+        rendimentoMensalCentavos: rendimentoMensal,
         rendimentoTotalCentavos: a.rendimento_total_centavos,
         principalRestituidoCentavos: a.principal_centavos,
         totalNoVencimentoCentavos: a.principal_centavos + a.rendimento_total_centavos,

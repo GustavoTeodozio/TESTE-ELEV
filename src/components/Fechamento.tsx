@@ -60,7 +60,7 @@ const relatorio = (mes: number) => {
         "Comunicados",
         ...(comunicadosDoMes(mes).length ? comunicadosDoMes(mes).map((c) => `${c.data} — ${c.titulo}: ${c.texto}`) : ["Nenhum comunicado no período."]),
         "",
-        "Dados fictícios. Remuneração do contrato de até 3% a.m., juros simples, prazo fixo de 6 meses.",
+        "Dados fictícios. Remuneração do contrato de até 3% a.m., juros simples, prazo fixo de 12 meses.",
     ].join("\n");
 };
 

@@ -7,8 +7,8 @@ import { InputText } from "primereact/inputtext";
 import { Message } from "primereact/message";
 import { Skeleton } from "primereact/skeleton";
 import { Tag } from "primereact/tag";
-import { api, dataBr, ErroApi, pct, reais } from "../api/cliente";
-import { type ComissaoConsultor, type LinksConvite, NOME_POSICAO, type NoRede, type Rede, type Usuario } from "../api/tipos";
+import { api, dataBr, ErroApi, reais } from "../api/cliente";
+import { type ComissaoConsultor, type LinksConvite, NOME_POSICAO, type NoRede, pctCurto, type Rede, type Usuario } from "../api/tipos";
 import { useApi } from "../api/useApi";
 import { iniciais } from "./IconRail";
 import { KpiCard } from "./KpiCard";
@@ -35,7 +35,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                         label="Comissões simuladas"
                         value={comissoes.dados ? reais(comissoes.dados.totalCicloCentavos) : "…"}
                         icon="pi pi-percentage"
-                        contexto="no ciclo de 6 meses (simulação)"
+                        contexto="no ciclo do contrato (simulação)"
                     />
                 )}
             </section>
@@ -68,7 +68,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                         ))}
                     </ul>
                 ) : (
-                    <p className="elev-vazio">{ehAdmin ? "Nenhum consultor cadastrado ainda." : "Você ainda não tem consultores indicados. Use “Convidar consultor” acima."}</p>
+                    <p className="elev-vazio">{ehAdmin ? "Nenhum consultor cadastrado ainda." : "Você ainda não tem consultores indicados. Compartilhe seu link de indicação acima."}</p>
                 )}
             </Card>
 
@@ -123,7 +123,7 @@ const LinksDeConvite = () => {
         setAviso("Link copiado para a área de transferência.");
         setTimeout(() => setCopiado((c) => (c === rotulo ? null : c)), 2500);
     };
-    const renovar = async (tipo: "consultor" | "investidor", titulo: string) => {
+    const renovar = async (tipo: "unico", titulo: string) => {
         if (!window.confirm(`Gerar um novo link para “${titulo}”? O link atual para de funcionar na hora.`)) return;
         setRenovando(tipo);
         setErro(null);
@@ -137,14 +137,14 @@ const LinksDeConvite = () => {
             setRenovando(null);
         }
     };
-    const linha = (id: "consultor" | "investidor", titulo: string, texto: string, link: string | undefined) => (
+    const linha = (id: "unico", titulo: string, texto: string, link: string | undefined) => (
         <div className="elev-link-convite">
             <div>
                 <label htmlFor={`link-${id}`} className="elev-link-titulo">
                     {titulo}
                 </label>
                 <p className="elev-muted">{texto}</p>
-                {links.dados && <p className="elev-muted elev-link-validade">Válido até {dataBr(links.dados.validade[id])}</p>}
+                {links.dados && <p className="elev-muted elev-link-validade">Válido até {dataBr(links.dados.validadeLink)}</p>}
             </div>
             <div className="elev-link-acao">
                 <InputText id={`link-${id}`} value={link ?? "Carregando…"} readOnly onFocus={(e) => e.currentTarget.select()} />
@@ -170,11 +170,15 @@ const LinksDeConvite = () => {
         </div>
     );
     return (
-        <Card title="Links de indicação">
+        <Card title="Seu link de indicação">
             {links.erro && <Message severity="error" text={links.erro} />}
             {erro && <Message severity="error" text={erro} />}
-            {linha("consultor", "Convidar consultor", "Quem se cadastrar por este link e for aprovado como consultor entra na sua rede, no nível 1.", links.dados?.convidarConsultor)}
-            {linha("investidor", "Indicar investidor", "Quem se cadastrar por este link e for aprovado fica vinculado a você como consultor captador.", links.dados?.indicarInvestidor)}
+            {linha(
+                "unico",
+                "Link de indicação",
+                "Um link só: quem abre escolhe “Quero investir” ou “Quero ser consultor”. Investidor fica com você como consultor captador; consultor entra na sua rede, no nível 1.",
+                links.dados?.link,
+            )}
             <p className="elev-sr" aria-live="polite">
                 {aviso}
             </p>
@@ -185,15 +189,16 @@ const LinksDeConvite = () => {
 const ComissoesDoConsultor = ({ itens }: { itens: ComissaoConsultor[] }) => (
     <Card title="Comissões simuladas">
         <p className="elev-muted" style={{ marginTop: -6 }}>
-            Calculadas sobre o principal de cada aporte simulado (Modelo A revisado). Ambiente de simulação: nada é pago.
+            Captador: 5% do aporte uma vez + 20% do rendimento mensal do investidor. Ascendente imediato: 15% do rendimento. 2º ascendente: 10% do rendimento. Aportes
+            antigos seguem o Modelo A. Ambiente de simulação: nada é pago.
         </p>
         <DataTable value={itens} dataKey="aporteId" size="small" responsiveLayout="stack" breakpoint="760px" pt={rolavel("Comissões simuladas")} emptyMessage="Nenhum aporte simulado na sua rede ainda.">
             <Column header="Aporte" body={(c: ComissaoConsultor) => <span style={{ color: "var(--elev-text)", fontWeight: 500 }}>{dataBr(c.dataAporte)}</span>} />
             <Column header="Valor" align="right" body={(c: ComissaoConsultor) => reais(c.principalCentavos)} />
             <Column header="Captador" body={(c: ComissaoConsultor) => c.captadorNome} />
             <Column header="Sua posição" body={(c: ComissaoConsultor) => NOME_POSICAO[c.posicao]} />
-            <Column header="Inicial" align="right" body={(c: ComissaoConsultor) => (c.parcelaInicialCentavos ? `${reais(c.parcelaInicialCentavos)} (${pct(c.taxaUnicaBps)})` : "—")} />
-            <Column header="Mensal" align="right" body={(c: ComissaoConsultor) => `6 × ${reais(c.parcelaMensalCentavos)} (${pct(c.taxaMensalBps)})`} />
+            <Column header="Inicial" align="right" body={(c: ComissaoConsultor) => (c.parcelaInicialCentavos ? `${reais(c.parcelaInicialCentavos)} (${pctCurto(c.taxaUnicaBps)})` : "—")} />
+            <Column header="Mensal" align="right" body={(c: ComissaoConsultor) => `${c.meses} × ${reais(c.parcelaMensalCentavos)} (${c.percentualRendimentoBps != null ? `${pctCurto(c.percentualRendimentoBps)} do rendimento` : `${pctCurto(c.taxaMensalBps)} a.m.`})`} />
             <Column header="Total do ciclo" align="right" body={(c: ComissaoConsultor) => <strong className="elev-pos">{reais(c.totalCentavos)}</strong>} />
         </DataTable>
     </Card>

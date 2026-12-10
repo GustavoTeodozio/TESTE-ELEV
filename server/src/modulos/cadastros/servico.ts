@@ -43,8 +43,12 @@ export const enviarCadastroPorConvite = async (
         () => validar(EsquemaDadosPessoais.extend(EsquemaConsentimentoTitular.shape), campos),
         arquivo,
     );
-    // o perfil pedido vem do tipo do link (de consultor ou geral da ELEV); o admin confirma na aprovação
-    const perfilSolicitado = convite.tipo === "consultor" ? "consultor" : "usuario";
+    // o perfil pedido é a escolha da pessoa ("Quero investir" / "Quero ser consultor"); sem escolha, vale o tipo do link.
+    // O vínculo não muda com a escolha: vem do link. O admin confirma o perfil na aprovação.
+    const { perfilDesejado } = validar(z.object({ perfilDesejado: z.enum(["consultor", "usuario"], "Escolha se você quer investir ou ser consultor.").optional() }), {
+        perfilDesejado: campos.perfilDesejado || undefined,
+    });
+    const perfilSolicitado = perfilDesejado ?? (convite.tipo === "consultor" ? "consultor" : "usuario");
 
     // limites de cadastros por IP e por link (contam também os duplicados, para a resposta não variar)
     await consumirLimite(ctx.db, `cadastro-ip:${origem.ip}`, ctx.config.LIMITE_CADASTROS_IP_DIA, DIA, LIMITE_EXCEDIDO);

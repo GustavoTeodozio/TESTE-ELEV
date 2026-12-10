@@ -42,6 +42,10 @@ export const garantirConvites = async (db: Kysely<BancoDeDados>, consultorId: st
 const montarLinks = (ctx: Contexto, v: Record<TipoConvite, Vigente>) => {
     const base = ctx.config.APP_URL.replace(/\/$/, "");
     return {
+        /** Link único: quem abre escolhe "Quero investir" ou "Quero ser consultor"; o vínculo com o consultor é automático. */
+        link: `${base}/convite/${v.investidor.codigo}`,
+        validadeLink: v.investidor.expiraEm,
+        // links por público (anteriores ao link único): continuam válidos até vencer, também com a escolha
         convidarConsultor: `${base}/convite/${v.consultor.codigo}`,
         indicarInvestidor: `${base}/convite/${v.investidor.codigo}`,
         validade: { consultor: v.consultor.expiraEm, investidor: v.investidor.expiraEm },
@@ -50,10 +54,15 @@ const montarLinks = (ctx: Contexto, v: Record<TipoConvite, Vigente>) => {
 
 export const linksDoConsultor = async (ctx: Contexto, consultorId: string) => montarLinks(ctx, await garantirConvites(ctx.db, consultorId, ctx.config.CONVITE_DIAS));
 
-/** O consultor troca um dos links (ex.: compartilhou no lugar errado): o código antigo para de funcionar na hora. */
-export const renovarConvite = async (ctx: Contexto, consultor: UsuarioSessao, tipo: TipoConvite) => {
+/**
+ * O consultor troca um link (ex.: compartilhou no lugar errado): o código antigo para de funcionar na hora.
+ * "unico" troca todos os links dele de uma vez (o único e os antigos por público).
+ */
+export const renovarConvite = async (ctx: Contexto, consultor: UsuarioSessao, tipo: TipoConvite | "unico") => {
     await ctx.db.transaction().execute(async (trx) => {
-        await trx.updateTable("convites").set({ ativo: 0 }).where("consultor_id", "=", consultor.id).where("tipo", "=", tipo).execute();
+        let q = trx.updateTable("convites").set({ ativo: 0 }).where("consultor_id", "=", consultor.id);
+        if (tipo !== "unico") q = q.where("tipo", "=", tipo);
+        await q.execute();
         await garantirConvites(trx, consultor.id, ctx.config.CONVITE_DIAS);
         await auditar(trx, { atorId: consultor.id, acao: "convite.renovado", alvoTipo: "usuario", alvoId: consultor.id, detalhes: { tipo } });
     });
@@ -123,16 +132,27 @@ const montarLinkGeral = (ctx: Contexto, l: { codigo: string; expira_em: string }
     validade: l.expira_em,
 });
 
-/** Os dois links gerais da ELEV: "Seja consultor" e "Abra sua conta de investidor". */
-export const linksGerais = async (ctx: Contexto, ator: UsuarioSessao) => ({
-    consultor: montarLinkGeral(ctx, await garantirLinkGeral(ctx, ator.id, "consultor")),
-    investidor: montarLinkGeral(ctx, await garantirLinkGeral(ctx, ator.id, "investidor")),
-});
+/**
+ * Links gerais da ELEV. `unico` é o link a divulgar: quem abre escolhe "Quero investir" ou "Quero ser consultor".
+ * `consultor` e `investidor` são os links por público anteriores, que continuam válidos até vencer.
+ */
+export const linksGerais = async (ctx: Contexto, ator: UsuarioSessao) => {
+    const investidor = montarLinkGeral(ctx, await garantirLinkGeral(ctx, ator.id, "investidor"));
+    return { unico: investidor, consultor: montarLinkGeral(ctx, await garantirLinkGeral(ctx, ator.id, "consultor")), investidor };
+};
 
-/** Troca um link geral (ex.: foi parar onde não devia): o anterior para de funcionar na hora; o outro tipo não muda. */
+/**
+ * Troca um link geral (ex.: foi parar onde não devia): o anterior para de funcionar na hora; o outro tipo não muda.
+ * "unico" troca os dois de uma vez (o link único e o antigo de consultores).
+ */
 export const renovarLinkGeral = async (ctx: Contexto, ator: UsuarioSessao, tipo: string) => {
-    if (tipo !== "consultor" && tipo !== "investidor") throw naoEncontrado("Tipo de link inválido.");
-    const l = await garantirLinkGeral(ctx, ator.id, tipo, true);
-    await auditar(ctx.db, { atorId: ator.id, acao: "convite_geral.renovado", alvoTipo: "convite_geral", alvoId: l.id, detalhes: { tipo } });
-    return montarLinkGeral(ctx, l);
+    if (tipo !== "consultor" && tipo !== "investidor" && tipo !== "unico") throw naoEncontrado("Tipo de link inválido.");
+    const tipos: TipoConvite[] = tipo === "unico" ? ["investidor", "consultor"] : [tipo];
+    let primeiro: Awaited<ReturnType<typeof garantirLinkGeral>> | null = null;
+    for (const t of tipos) {
+        const l = await garantirLinkGeral(ctx, ator.id, t, true);
+        primeiro ??= l;
+        await auditar(ctx.db, { atorId: ator.id, acao: "convite_geral.renovado", alvoTipo: "convite_geral", alvoId: l.id, detalhes: { tipo: t } });
+    }
+    return montarLinkGeral(ctx, primeiro!);
 };

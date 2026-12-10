@@ -266,7 +266,7 @@ describe("Link de definição de senha", () => {
 
     it("gerar um link novo invalida o anterior; só o mais recente funciona", async () => {
         const adm = await t.anon.entrar(ADMIN.email, ADMIN.senha);
-        const r = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Nina Nunes", gerarCpf("505606707"), "nina@teste.local"), perfil: "usuario" }, documentoTeste());
+        const r = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Nina Nunes", gerarCpf("505606707"), "nina@teste.local"), perfil: "consultor" }, documentoTeste());
         expect(r.status).toBe(201);
         const primeiro = tokenDoLink(r.corpo.linkDefinirSenha);
         const novo = await adm.post(`/api/admin/contas/${r.corpo.contaId}/link-senha`);

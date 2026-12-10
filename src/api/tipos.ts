@@ -7,7 +7,8 @@ export type Rede = {
     estatisticas: { indicacoesDiretas: number; totalConsultores: number; profundidade: number };
     arvore: NoRede[];
 };
-export type LinksConvite = { convidarConsultor: string; indicarInvestidor: string; validade: { consultor: string; investidor: string } };
+/** `link` é o link único do consultor (a pessoa escolhe investir ou ser consultor); os outros são os antigos por público. */
+export type LinksConvite = { link: string; validadeLink: string; convidarConsultor: string; indicarInvestidor: string; validade: { consultor: string; investidor: string } };
 
 export type Posicao = "captador" | "ascendente_1" | "ascendente_2";
 export type Comissao = {
@@ -15,7 +16,10 @@ export type Comissao = {
     beneficiarioNome: string;
     posicao: Posicao;
     taxaUnicaBps: number;
+    /** Taxa mensal efetiva sobre o principal (no modelo B: 60, 45 ou 30 bps). */
     taxaMensalBps: number;
+    /** Modelo B: fatia do rendimento mensal do investidor (2000 = 20%). null nos aportes antigos (Modelo A). */
+    percentualRendimentoBps: number | null;
     meses: number;
     parcelaInicialCentavos: number;
     parcelaMensalCentavos: number;
@@ -25,7 +29,8 @@ export type Comissao = {
 export type Aporte = {
     id: string;
     investidorNome: string;
-    captadorNome: string;
+    /** null: investidor direto da ELEV, sem consultor (aporte sem comissão). */
+    captadorNome: string | null;
     principalCentavos: number;
     dataAporte: string;
     vencimento: string;
@@ -81,4 +86,13 @@ export type Conta = {
 };
 
 export const NOME_PERFIL: Record<Perfil, string> = { admin: "Administrador", consultor: "Consultor", usuario: "Investidor" };
+/** "20%", "5%", "0,6%": percentual curto, sem casas decimais sobrando. */
+export const pctCurto = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+/** Como a taxa aparece na tela: "5% + 20% do rendimento" (modelo B) ou "5,00% + 0,50% a.m." (Modelo A, aportes antigos). */
+export const descreverTaxa = (c: Pick<Comissao, "taxaUnicaBps" | "taxaMensalBps" | "percentualRendimentoBps">) => {
+    const unica = c.taxaUnicaBps ? `${pctCurto(c.taxaUnicaBps)} + ` : "";
+    return c.percentualRendimentoBps != null ? `${unica}${pctCurto(c.percentualRendimentoBps)} do rendimento` : `${unica}${pctCurto(c.taxaMensalBps)} a.m.`;
+};
+
 export const NOME_POSICAO: Record<Posicao, string> = { captador: "Captador direto", ascendente_1: "Ascendente imediato", ascendente_2: "2º ascendente" };

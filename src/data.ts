@@ -4,11 +4,18 @@ export const meses = ["Jun", "Jul", "Ago", "Set", "Out", "Nov"];
 export const patrimonio = [20000, 20400, 20750, 20550, 21000, 21500];
 export const resultados = [0, 400, 350, -200, 450, 500];
 
-/** Alocação da carteira coletiva (percentual sobre o patrimônio). */
+/** Nome da carteira em que os aportes são alocados. */
+export const NOME_CARTEIRA = "Crowdfunding";
+
+/**
+ * Lotes da carteira e o percentual de cada um sobre o patrimônio.
+ * PROVISÓRIO: percentuais iguais até a ELEV informar a divisão real; basta trocar `pct` aqui (a soma deve dar 100).
+ */
 export const alocacao = [
-    { label: "Veículos em operação", pct: 65, color: "#55D58D" },
-    { label: "Reserva", pct: 15, color: "#D3B16B" },
-    { label: "Liquidez", pct: 20, color: "#4B8878" },
+    { lote: "LOTE AU 1226", label: "Ouro", pct: 25, color: "#D3B16B" },
+    { lote: "LOTE AUTO 1226", label: "Veículos", pct: 25, color: "#55D58D" },
+    { lote: "LOTE MOBI 1226", label: "Maquinário", pct: 25, color: "#4B8878" },
+    { lote: "LOTE IMB 1226", label: "Imóveis", pct: 25, color: "#7FB6E8" },
 ];
 
 export type StatusOperacao = "Em regularização" | "Em comercialização" | "Vendido";
@@ -36,16 +43,18 @@ export const rede = [
     { id: "C", nome: "Parceiro C", indicados: ["Parceiro C1", "Parceiro C2"] },
 ];
 
-/* ---------- Proposta "Modelo A revisado" (reunião dos sócios, 30/11/2026) ---------- */
+/* ---------- Plano vigente: "modelo_b_rendimento" (comissões sobre o rendimento do investidor) ---------- */
 
-/** Parâmetros do contrato e da rede, conforme o PDF da proposta. Hipóteses, não valores validados. */
+/** Parâmetros do contrato e da rede. Hipóteses, não valores validados. O servidor usa os mesmos (modelo-a.ts). */
 export const PLANO = {
-    prazoMeses: 6,
+    prazoMeses: 12,
     remuneracaoInvestidorMes: 0.03, // 3% a.m., juros simples, sem capitalização
+    aporteMinimo: 1000, // R$ 1.000,00
     indicacaoDireta: 0.05, // pago uma única vez ao captador direto
-    residualProprioMes: 0.005, // 0,50% a.m. ao captador direto
-    residualAscendente1Mes: 0.005, // 0,50% a.m. ao ascendente imediato
-    residualAscendente2Mes: 0.0025, // 0,25% a.m. ao segundo ascendente (não há 4º nível)
+    // fatias do rendimento mensal do investidor (3% a.m. do principal)
+    rendimentoCaptador: 0.2, // 20% do rendimento = 0,60% a.m. do principal
+    rendimentoAscendente1: 0.15, // 15% do rendimento = 0,45% a.m.
+    rendimentoAscendente2: 0.1, // 10% do rendimento = 0,30% a.m. (não há 4º nível)
 };
 
 export type Consultor = { id: string; nome: string; nivel: number; ascendente: string | null };
@@ -68,12 +77,12 @@ export const calcularAporte = (valor: number, captadorId: string | null) => {
     const direto = consultores.find((c) => c.id === captadorId);
     if (direto) {
         comissoes.push({ consultor: direto.nome, tipo: "Indicação direta (5%, única)", valor: valor * PLANO.indicacaoDireta });
-        comissoes.push({ consultor: direto.nome, tipo: "Residual próprio (0,50% a.m.)", valor: valor * PLANO.residualProprioMes * n });
+        comissoes.push({ consultor: direto.nome, tipo: "20% do rendimento", valor: remuneracaoMensal * PLANO.rendimentoCaptador * n });
         const asc1 = consultores.find((c) => c.id === direto.ascendente);
         if (asc1) {
-            comissoes.push({ consultor: asc1.nome, tipo: "Residual ascendente imediato (0,50% a.m.)", valor: valor * PLANO.residualAscendente1Mes * n });
+            comissoes.push({ consultor: asc1.nome, tipo: "15% do rendimento", valor: remuneracaoMensal * PLANO.rendimentoAscendente1 * n });
             const asc2 = consultores.find((c) => c.id === asc1.ascendente);
-            if (asc2) comissoes.push({ consultor: asc2.nome, tipo: "Residual 2º ascendente (0,25% a.m.)", valor: valor * PLANO.residualAscendente2Mes * n });
+            if (asc2) comissoes.push({ consultor: asc2.nome, tipo: "10% do rendimento", valor: remuneracaoMensal * PLANO.rendimentoAscendente2 * n });
         }
     }
     const totalRede = comissoes.reduce((s, c) => s + c.valor, 0);
@@ -90,4 +99,4 @@ export type Aporte = {
 export const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 export const AVISO_LEGAL =
-    "ELEV INVEST • Protótipo com dados fictícios. Rendimento de até 3% ao mês, em juros simples, com contrato fixo de 6 meses e restituição do principal no vencimento. Aportes, retiradas e remuneração da rede não estão habilitados. Sujeito à validação jurídica e operacional.";
+    "ELEV INVEST • Protótipo com dados fictícios. Rendimento de até 3% ao mês, em juros simples, com contrato fixo de 12 meses e restituição do principal no vencimento. Aportes, retiradas e remuneração da rede não estão habilitados. Sujeito à validação jurídica e operacional.";

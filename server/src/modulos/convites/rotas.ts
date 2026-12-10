@@ -9,7 +9,8 @@ import { validarConvite } from "./servico";
 export const rotasConvites = (app: FastifyInstance, ctx: Contexto) => {
     app.get<{ Params: { codigo: string } }>("/api/convites/:codigo", async (req) => {
         const c = await validarConvite(ctx.db, req.params.codigo);
-        return { tipo: c.tipo, linkGeral: c.origem === "geral", convidadoPor: c.consultor_nome ?? "ELEV Investing", avisoPrivacidadeVersao: AVISO_PRIVACIDADE_VERSAO };
+        // escolhePerfil: a pessoa diz se quer investir ou ser consultor (o tipo do link só sugere)
+        return { tipo: c.tipo, escolhePerfil: true, linkGeral: c.origem === "geral", convidadoPor: c.consultor_nome ?? "ELEV Investing", avisoPrivacidadeVersao: AVISO_PRIVACIDADE_VERSAO };
     });
 
     app.post<{ Params: { codigo: string } }>("/api/convites/:codigo/cadastro", async (req, res) => {

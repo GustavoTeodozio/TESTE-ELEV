@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { aplicarBps, calcularComissoes, calcularRendimentoInvestidor } from "../src/modulos/comissoes/modelo-a";
+import { aplicarBps, calcularComissoes as calcularVigente, calcularRendimentoInvestidor, MODELO_A_REVISADO, MODELO_B_RENDIMENTO, PLANO_VIGENTE } from "../src/modulos/comissoes/modelo-a";
+
+// Modelo A: histórico (aportes antigos)
+const calcularComissoes = (p: number, c: { id: string; nome: string }[]) => calcularVigente(p, c, MODELO_A_REVISADO);
 
 const A = { id: "a", nome: "A" };
 const B = { id: "b", nome: "B" };
@@ -47,7 +50,7 @@ describe("Modelo A revisado: comissões sobre o principal original, ciclo de 6 m
 
 describe("Investidor: 3% a.m., juros simples, 6 meses", () => {
     it("R$ 100.000 → rendimento 18.000 e principal 100.000 restituído no vencimento", () => {
-        expect(calcularRendimentoInvestidor(R$100MIL)).toEqual({
+        expect(calcularRendimentoInvestidor(R$100MIL, MODELO_A_REVISADO)).toEqual({
             taxaMensalBps: 300,
             meses: 6,
             rendimentoMensalCentavos: 3_000_00,
@@ -55,5 +58,41 @@ describe("Investidor: 3% a.m., juros simples, 6 meses", () => {
             principalRestituidoCentavos: R$100MIL,
             totalNoVencimentoCentavos: 118_000_00,
         });
+    });
+});
+
+describe("Modelo B (vigente): comissões sobre o rendimento do investidor, 12 meses", () => {
+    it("é o plano dos aportes novos", () => {
+        expect(PLANO_VIGENTE).toBe(MODELO_B_RENDIMENTO);
+        expect(PLANO_VIGENTE.prazoMeses).toBe(12);
+    });
+
+    it("investidor: R$ 100.000 → 3.000/mês, 36.000 em 12 meses, principal restituído", () => {
+        expect(calcularRendimentoInvestidor(R$100MIL)).toEqual({
+            taxaMensalBps: 300,
+            meses: 12,
+            rendimentoMensalCentavos: 3_000_00,
+            rendimentoTotalCentavos: 36_000_00,
+            principalRestituidoCentavos: R$100MIL,
+            totalNoVencimentoCentavos: 136_000_00,
+        });
+    });
+
+    it("captador 5% única + 20% do rendimento; 1º ascendente 15%; 2º ascendente 10%", () => {
+        const [c, b, a] = calcularVigente(R$100MIL, [C, B, A]);
+        expect(c).toMatchObject({ posicao: "captador", parcelaInicialCentavos: 5_000_00, parcelaMensalCentavos: 600_00, percentualRendimentoBps: 2000, taxaMensalBps: 60, totalCentavos: 12_200_00 });
+        expect(b).toMatchObject({ posicao: "ascendente_1", parcelaInicialCentavos: 0, parcelaMensalCentavos: 450_00, percentualRendimentoBps: 1500, taxaMensalBps: 45, totalCentavos: 5_400_00 });
+        expect(a).toMatchObject({ posicao: "ascendente_2", parcelaInicialCentavos: 0, parcelaMensalCentavos: 300_00, percentualRendimentoBps: 1000, taxaMensalBps: 30, totalCentavos: 3_600_00 });
+        expect(c!.parcelasMensaisCentavos).toHaveLength(12);
+    });
+
+    it("a base mensal é o rendimento (arredondado), não o aporte", () => {
+        // R$ 1.234,57 → rendimento 37,04 (3%) → 20% = 7,41 (sobre o principal daria 0,60% = 7,41; aqui confere a ordem do arredondamento)
+        const [c] = calcularVigente(1_234_57, [C]);
+        expect(c!.parcelaMensalCentavos).toBe(aplicarBps(aplicarBps(1_234_57, 300), 2000));
+    });
+
+    it("sem captador (direto ELEV): nenhuma comissão", () => {
+        expect(calcularVigente(R$100MIL, [])).toEqual([]);
     });
 });

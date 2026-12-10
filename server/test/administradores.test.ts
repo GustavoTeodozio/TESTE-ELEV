@@ -32,7 +32,7 @@ describe("Novo administrador (só nome, e-mail e senha)", () => {
     });
 
     it("não repete e-mail de outra conta", async () => {
-        const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Iris Investidora", gerarCpf("123123123"), "iris@teste.local"), perfil: "usuario" }, documentoTeste());
+        const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Iris Consultora", gerarCpf("123123123"), "iris@teste.local"), perfil: "consultor" }, documentoTeste());
         expect(c.status).toBe(201);
         const r = await adm.post("/api/admin/administradores", { nome: "Iris Outra", email: "iris@teste.local", senha: "senha-segura-123" });
         expect(r.status).toBe(409);

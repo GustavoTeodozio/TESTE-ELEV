@@ -13,13 +13,15 @@ import { IconRail } from "./components/IconRail";
 import { KpiRow } from "./components/KpiCard";
 import { PageHeader } from "./components/PageHeader";
 import { PatrimonioChart } from "./components/PatrimonioChart";
+import { RentabilidadeLotes } from "./components/RentabilidadeLotes";
+import { Premiacoes } from "./components/Premiacoes";
 import { Simulador } from "./components/Simulador";
 import { ExtratoTable, OperacoesTable } from "./components/Tabelas";
-import { PeriodToolbar } from "./components/Toolbar";
+import { inicioDoMes, PeriodToolbar } from "./components/Toolbar";
 import { Card } from "./components/ui";
+import { useAportesDoPainel } from "./carteira";
 import { AVISO_LEGAL } from "./data";
 import { EXEMPLOS_ASSISTENTE } from "./assistente";
-import { MESES_LONGOS, resultadoCarteira } from "./operacao";
 import { caminhoDe, inicioDoPerfil, type PageId, paginaDoCaminho, podeVer } from "./navegacao";
 import { AdminCadastros } from "./paginas/AdminCadastros";
 import { AdminComissoes } from "./paginas/AdminComissoes";
@@ -28,8 +30,8 @@ import { navegar, useCaminho } from "./rotas";
 const titulos: Record<PageId, { title: string; description: string }> = {
     overview: { title: "Visão geral", description: "Acompanhe patrimônio, alocação da carteira e movimentações recentes." },
     investimentos: { title: "Meus investimentos", description: "Seu aporte e as operações da carteira coletiva." },
-    rentabilidade: { title: "Rentabilidade", description: "Como seu patrimônio evoluiu, o fechamento de cada mês e o que explica o resultado." },
-    assistente: { title: "Assistente", description: "Pergunte sobre sua carteira e simule cenários de preço, manutenção e tempo parado." },
+    rentabilidade: { title: "Rentabilidade", description: "Como seu patrimônio evoluiu e quanto rende cada lote da carteira." },
+    assistente: { title: "Assistente", description: "Pergunte sobre a operação, veja o fechamento de cada mês e simule cenários (dados de demonstração)." },
     equipe: { title: "Minha equipe", description: "Suas indicações, a rede abaixo de você e os links de convite." },
     cadastros: { title: "Cadastros", description: "Analise solicitações por convite, crie contas e ajuste perfis e indicadores." },
     comissoes: { title: "Comissões", description: "Simule aportes e veja a distribuição do Modelo A revisado por beneficiário." },
@@ -58,16 +60,17 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
     const [pergunta, setPergunta] = useState<PerguntaExterna | null>(null);
     const [mesFechamento, setMesFechamento] = useState(5);
     const [destaque, setDestaque] = useState<string | null>(null);
-    const perguntarMes = (mes: number) => {
-        if (mes < 0) return;
-        const nome = MESES_LONGOS[mes];
-        setPergunta((p) => ({ texto: `Por que ${nome} ${resultadoCarteira(mes) < 0 ? "caiu" : "subiu"}?`, n: (p?.n ?? 0) + 1 }));
-        setMesFechamento(mes);
-        if (page === "overview") setPainel(true);
-    };
+    // aportes que alimentam gráfico e alocação: os reais do investidor; exemplo para admin e consultor
+    const painelAportes = useAportesDoPainel(usuario.perfil);
+    const capitalAportado = painelAportes.aportes.reduce((s, a) => s + a.principalCentavos, 0) / 100;
+    // período do painel: sempre um mês; por padrão, o mês do aporte mais recente (ou o mês atual, sem aportes)
+    const [mesEscolhido, setMesEscolhido] = useState<Date | null>(null);
+    const ultimoAporte = painelAportes.aportes.map((a) => a.dataAporte).sort().at(-1);
+    const mesPadrao = ultimoAporte ? inicioDoMes(new Date(`${ultimoAporte}T12:00:00`)) : inicioDoMes(new Date());
+    const mesExibido = mesEscolhido ?? mesPadrao;
     const abrirFonte = (f: Fonte) => {
         setPainel(false);
-        setPage("rentabilidade");
+        setPage("assistente");
         setMesFechamento(f.mes);
         setDestaque(f.id);
     };
@@ -96,28 +99,29 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     </p>
                 )}
 
-                {(page === "overview" || page === "rentabilidade") && <PeriodToolbar onNovoAporte={usuario.perfil === "usuario" ? novoAporte : undefined} />}
+                {(page === "overview" || page === "rentabilidade") && <PeriodToolbar onNovoAporte={usuario.perfil === "usuario" ? novoAporte : undefined} mes={mesExibido} onMes={setMesEscolhido} />}
 
                 {page === "overview" && (
                     <>
-                        <KpiRow />
+                        <KpiRow aportes={painelAportes.aportes} />
                         <div className="elev-row elev-split">
-                            <PatrimonioChart periodo={6} onMes={perguntarMes} actions={botaoExplica} />
-                            <AlocacaoCard onVerExtrato={() => trocarPagina("extratos")} />
+                            <PatrimonioChart aportes={painelAportes.aportes} exemplo={painelAportes.exemplo} carregando={painelAportes.carregando} mes={mesExibido} actions={botaoExplica} />
+                            <AlocacaoCard total={capitalAportado} onVerExtrato={() => trocarPagina("extratos")} />
                         </div>
+                        <Premiacoes />
                         <ExtratoTable rows={3} />
                     </>
                 )}
 
                 {page === "investimentos" && (
                     <>
-                        <KpiRow />
+                        <KpiRow aportes={painelAportes.aportes} />
                         {usuario.perfil === "usuario" && <AportesCard pedidoAbrir={pedidoAporte} onPedidoAtendido={() => setPedidoAporte(false)} />}
                         <OperacoesTable />
                         <Card title="Meu aporte">
                             <p style={{ margin: 0 }}>01/06/2026 • R$ 20.000,00 • Capital coletivo</p>
                             <p className="elev-muted" style={{ margin: "6px 0 0" }}>
-                                Carência até 01/12/2026. Saída sujeita a contrato e liquidez.
+                                Contrato de 12 meses: vencimento em 01/06/2027, com restituição do principal. Saída antecipada sujeita a contrato e liquidez.
                             </p>
                         </Card>
                     </>
@@ -125,27 +129,9 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                 {page === "rentabilidade" && (
                     <>
-                        <KpiRow />
-                        <div className="elev-row elev-split elev-split-assistente">
-                            <PatrimonioChart periodo={6} onMes={perguntarMes} />
-                            <section className="elev-card elev-card-assistente" aria-labelledby="titulo-assistente">
-                                <div className="elev-card-head">
-                                    <h2 className="elev-card-title" id="titulo-assistente">
-                                        <i className="pi pi-sparkles" aria-hidden="true" style={{ color: "var(--elev-gold)", marginRight: 8 }} />
-                                        Me explica minha carteira
-                                    </h2>
-                                </div>
-                                <Assistente pergunta={pergunta} onPerguntaAtendida={() => setPergunta(null)} onAbrirFonte={abrirFonte} altura={460} />
-                            </section>
-                        </div>
-                        <FechamentoMensal
-                            mes={mesFechamento}
-                            onMes={(m) => {
-                                setDestaque(null);
-                                setMesFechamento(m);
-                            }}
-                            destaque={destaque}
-                        />
+                        <KpiRow aportes={painelAportes.aportes} />
+                        <PatrimonioChart aportes={painelAportes.aportes} exemplo={painelAportes.exemplo} carregando={painelAportes.carregando} mes={mesExibido} />
+                        <RentabilidadeLotes aportes={painelAportes.aportes} />
                     </>
                 )}
 
@@ -181,6 +167,16 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                             </p>
                         </aside>
                     </div>
+                )}
+                {page === "assistente" && (
+                    <FechamentoMensal
+                        mes={mesFechamento}
+                        onMes={(m) => {
+                            setDestaque(null);
+                            setMesFechamento(m);
+                        }}
+                        destaque={destaque}
+                    />
                 )}
 
                 {page === "equipe" && <MinhaEquipe usuario={usuario} />}

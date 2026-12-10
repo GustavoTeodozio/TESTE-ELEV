@@ -61,22 +61,17 @@ const LinkSenha = ({ link }: { link: string }) => {
     );
 };
 
-type LinksGerais = Record<"consultor" | "investidor", { link: string; validade: string }>;
+type LinksGerais = Record<"unico" | "consultor" | "investidor", { link: string; validade: string }>;
 
 const LINKS_GERAIS = [
     {
-        tipo: "consultor",
-        titulo: "Cadastro de consultores",
-        texto: "Para o grupo de consultores. Quem se cadastrar chega como consultor; na aprovação você escolhe, se quiser, em qual rede ele entra.",
-    },
-    {
-        tipo: "investidor",
-        titulo: "Cadastro de investidores",
-        texto: "Para o grupo de investidores. Quem se cadastrar chega como investidor; na aprovação você escolhe o consultor captador.",
+        tipo: "unico",
+        titulo: "Link de cadastro da ELEV",
+        texto: "Um link só, para qualquer grupo. Quem abre escolhe “Quero investir” ou “Quero ser consultor”. Na aprovação você escolhe, se quiser, o consultor (investidor sem consultor fica direto com a ELEV).",
     },
 ] as const;
 
-/** Links gerais da ELEV (sem consultor indicador): um para consultores e outro para investidores, para divulgar em grupos separados. */
+/** Link geral da ELEV (sem consultor indicador): único, a pessoa escolhe se quer investir ou ser consultor. */
 const LinksGeraisElev = () => {
     const links = useApi(() => api<LinksGerais>("GET", "/admin/links-gerais"));
     const [copiado, setCopiado] = useState<string | null>(null);
@@ -108,7 +103,7 @@ const LinksGeraisElev = () => {
         }
     };
     return (
-        <Card title="Links de cadastro da ELEV">
+        <Card title="Link de cadastro da ELEV">
             {(links.erro || erro) && <Message severity="error" text={links.erro ?? erro ?? ""} className="elev-msg-bloco" />}
             {LINKS_GERAIS.map(({ tipo, titulo, texto }) => {
                 const l = links.dados?.[tipo];
@@ -330,9 +325,12 @@ const AnaliseSolicitacao = ({
     const [erro, setErro] = useState<string | null>(null);
     const [resultado, setResultado] = useState<{ link: string | null; jaAprovada: boolean; indicador: string | null } | null>(null);
 
+    const [erroIndicador, setErroIndicador] = useState<string | null>(null);
+
     const aprovar = async () => {
         setEnviando(true);
         setErro(null);
+        setErroIndicador(null);
         try {
             const r = await api<{ jaAprovada: boolean; linkDefinirSenha: string | null; conta: { id: string; indicadorNome: string | null } }>(
                 "POST",
@@ -342,7 +340,8 @@ const AnaliseSolicitacao = ({
             setResultado({ link: r.linkDefinirSenha, jaAprovada: r.jaAprovada, indicador: r.conta.indicadorNome });
             onMudou({ ...sol, status: "aprovada", usuarioId: r.conta.id, indicadorId: sol.indicadorId ?? indicadorId, indicadorNome: r.conta.indicadorNome });
         } catch (e) {
-            setErro(e instanceof ErroApi ? e.message : "Não foi possível aprovar.");
+            if (e instanceof ErroApi && e.campos.indicadorId) setErroIndicador(e.campos.indicadorId);
+            else setErro(e instanceof ErroApi ? e.message : "Não foi possível aprovar.");
         } finally {
             setEnviando(false);
         }
@@ -431,24 +430,41 @@ const AnaliseSolicitacao = ({
                     )}
                     {escolheIndicador && (
                         <div className="elev-field">
-                            <label htmlFor="aprovacao-indicador">Consultor indicador (opcional)</label>
+                            <label htmlFor="aprovacao-indicador">{perfil === "usuario" ? "Consultor captador (opcional)" : "Consultor indicador (opcional)"}</label>
                             <Dropdown
                                 inputId="aprovacao-indicador"
                                 value={indicadorId}
                                 options={consultores}
                                 optionLabel="nome"
                                 optionValue="id"
-                                onChange={(e) => setIndicadorId(e.value ?? null)}
-                                placeholder="Sem indicador"
-                                showClear
+                                onChange={(e) => {
+                                    setIndicadorId(e.value ?? null);
+                                    setErroIndicador(null);
+                                }}
+                                placeholder={campoIndicador(perfil).placeholder}
+                                showClear={campoIndicador(perfil).limpar}
                                 filter
-                                pt={{ select: { "aria-hidden": true }, input: { "aria-describedby": "aprovacao-indicador-ajuda" } } as object}
+                                invalid={!!erroIndicador}
+                                pt={
+                                    {
+                                        select: { "aria-hidden": true },
+                                        input: {
+                                            "aria-describedby": erroIndicador ? "aprovacao-indicador-ajuda aprovacao-indicador-erro" : "aprovacao-indicador-ajuda",
+                                            "aria-invalid": !!erroIndicador || undefined,
+                                        },
+                                    } as object
+                                }
                             />
                             <small id="aprovacao-indicador-ajuda" className="elev-muted">
                                 {perfil === "consultor"
                                     ? "Se escolher, o novo consultor entra na rede de quem você indicar. Sem indicador, ele começa uma rede própria."
-                                    : "Se escolher, o investidor fica vinculado a esse consultor captador. Sem consultor, os aportes só podem ser simulados depois de informar o captador em Contas."}
+                                    : "Com consultor, as comissões dos aportes saem dele e dos dois consultores acima. Sem consultor, o investidor fica direto com a ELEV e os aportes não geram comissão."}
                             </small>
+                            {erroIndicador && (
+                                <small id="aprovacao-indicador-erro" className="elev-erro-campo">
+                                    {erroIndicador}
+                                </small>
+                            )}
                         </div>
                     )}
                     <div className="elev-botoes">
@@ -479,6 +495,14 @@ const AnaliseSolicitacao = ({
         </Dialog>
     );
 };
+
+/** Investidor sem consultor fica direto com a ELEV (aportes sem comissão); consultor sem indicador começa uma rede própria. */
+const campoIndicador = (perfil: Perfil) =>
+    perfil === "usuario"
+        ? { rotulo: "Consultor captador (opcional)", placeholder: SEM_CONSULTOR, limpar: true }
+        : { rotulo: "Indicador (opcional)", placeholder: "Sem indicador", limpar: true };
+
+const SEM_CONSULTOR = "Sem consultor (direto ELEV – sem comissão)";
 
 const OPCOES_PERFIL: { label: string; value: Perfil }[] = [
     { label: "Investidor", value: "usuario" },
@@ -592,21 +616,33 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
                         </div>
                         {perfil !== "admin" && (
                             <div className="elev-field">
-                                <label htmlFor="nova-indicador">{perfil === "usuario" ? "Consultor captador" : "Indicador (opcional)"}</label>
+                                <label htmlFor="nova-indicador">{campoIndicador(perfil).rotulo}</label>
                                 <Dropdown
                                     inputId="nova-indicador"
                                     value={indicadorId}
                                     options={consultores}
                                     optionLabel="nome"
                                     optionValue="id"
-                                    onChange={(e) => setIndicadorId(e.value)}
-                                    placeholder="Sem indicador"
-                                    showClear
+                                    onChange={(e) => setIndicadorId(e.value ?? null)}
+                                    placeholder={campoIndicador(perfil).placeholder}
+                                    showClear={campoIndicador(perfil).limpar}
                                     filter
-                                    pt={{ select: { "aria-hidden": true } } as object}
+                                    pt={
+                                        {
+                                            select: { "aria-hidden": true },
+                                            input: {
+                                                "aria-invalid": !!erros.indicadorId || undefined,
+                                                "aria-describedby": erros.indicadorId ? "nova-indicador-erro" : undefined,
+                                            },
+                                        } as object
+                                    }
                                     invalid={!!erros.indicadorId}
                                 />
-                                {erros.indicadorId && <small className="elev-erro-campo">{erros.indicadorId}</small>}
+                                {erros.indicadorId && (
+                                    <small id="nova-indicador-erro" className="elev-erro-campo">
+                                        {erros.indicadorId}
+                                    </small>
+                                )}
                             </div>
                         )}
                     </div>
@@ -652,17 +688,20 @@ const EditarConta = ({ conta, consultores, onFechar, onSalva }: { conta: Conta; 
     const [perfil, setPerfil] = useState<Perfil>(conta.perfil);
     const [indicadorId, setIndicadorId] = useState<string | null>(conta.indicadorId);
     const [erro, setErro] = useState<string | null>(null);
+    const [erroIndicador, setErroIndicador] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
 
     const salvar = async (e: FormEvent) => {
         e.preventDefault();
         setEnviando(true);
         setErro(null);
+        setErroIndicador(null);
         try {
             await api("PATCH", `/admin/contas/${conta.id}`, { perfil, indicadorId: perfil === "admin" ? null : indicadorId });
             onSalva();
         } catch (err) {
-            setErro(err instanceof ErroApi ? (Object.values(err.campos)[0] ?? err.message) : "Não foi possível salvar.");
+            if (err instanceof ErroApi && err.campos.indicadorId) setErroIndicador(err.campos.indicadorId);
+            else setErro(err instanceof ErroApi ? (Object.values(err.campos)[0] ?? err.message) : "Não foi possível salvar.");
         } finally {
             setEnviando(false);
         }
@@ -680,19 +719,36 @@ const EditarConta = ({ conta, consultores, onFechar, onSalva }: { conta: Conta; 
                 </div>
                 {perfil !== "admin" && (
                     <div className="elev-field">
-                        <label htmlFor="editar-indicador">Indicador</label>
+                        <label htmlFor="editar-indicador">{campoIndicador(perfil).rotulo}</label>
                         <Dropdown
                             inputId="editar-indicador"
                             value={indicadorId}
                             options={consultores.filter((c) => c.id !== conta.id)}
                             optionLabel="nome"
                             optionValue="id"
-                            onChange={(e) => setIndicadorId(e.value ?? null)}
-                            placeholder="Sem indicador"
-                            showClear
+                            onChange={(e) => {
+                                setIndicadorId(e.value ?? null);
+                                setErroIndicador(null);
+                            }}
+                            placeholder={campoIndicador(perfil).placeholder}
+                            showClear={campoIndicador(perfil).limpar}
                             filter
-                            pt={{ select: { "aria-hidden": true } } as object}
+                            invalid={!!erroIndicador}
+                            pt={
+                                {
+                                    select: { "aria-hidden": true },
+                                    input: {
+                                        "aria-invalid": !!erroIndicador || undefined,
+                                        "aria-describedby": erroIndicador ? "editar-indicador-erro" : undefined,
+                                    },
+                                } as object
+                            }
                         />
+                        {erroIndicador && (
+                            <small id="editar-indicador-erro" className="elev-erro-campo">
+                                {erroIndicador}
+                            </small>
+                        )}
                     </div>
                 )}
                 <div className="elev-botoes">
