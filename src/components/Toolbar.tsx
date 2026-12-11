@@ -3,11 +3,11 @@ import { Button } from "primereact/button";
 import { Dialog } from "primereact/dialog";
 
 /** Ações da Visão geral: Invista aqui (investidor) e Saque agora. */
-export const PeriodToolbar = ({ onNovoAporte }: { onNovoAporte?: () => void }) => {
+export const PeriodToolbar = ({ onNovoAporte }: { onNovoAporte: () => void }) => {
     const [saque, setSaque] = useState(false);
     return (
         <div className="elev-barra-acoes" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-            {onNovoAporte && <Button label="Invista aqui" icon="pi pi-plus" className="elev-btn-light elev-btn-invista" onClick={onNovoAporte} />}
+            <Button label="Invista aqui" icon="pi pi-plus" className="elev-btn-light elev-btn-invista" onClick={onNovoAporte} />
             <Button label="Saque agora" icon="pi pi-arrow-down" outlined className="elev-btn-ghost elev-btn-acao" onClick={() => setSaque(true)} />
             <SaqueEmBreve visivel={saque} onFechar={() => setSaque(false)} />
         </div>

@@ -120,7 +120,8 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                         </p>
                     )}
 
-                    {page === "overview" && <PeriodToolbar onNovoAporte={usuario.perfil === "usuario" ? () => novoAporte() : undefined} />}
+                    {/* investidor vai direto ao "Novo aporte"; admin e consultor veem o contrato de exemplo em Meus investimentos */}
+                    {page === "overview" && <PeriodToolbar onNovoAporte={usuario.perfil === "usuario" ? () => novoAporte() : () => setPage("investimentos")} />}
 
                     {page === "overview" && (
                         <>

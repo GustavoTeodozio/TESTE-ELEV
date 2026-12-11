@@ -86,4 +86,12 @@ test.describe("Atalho “Invista aqui” da Visão geral", () => {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meus investimentos");
         await expect(page.getByLabel("Valor do aporte")).toBeFocused();
     });
+    test.describe("admin", () => {
+        test.use({ storageState: estadoDe("admin") });
+        test("o botão verde também aparece e leva a Meus investimentos (contrato de exemplo)", async ({ page }) => {
+            await page.goto("/");
+            await page.getByRole("button", { name: "Invista aqui" }).click();
+            await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meus investimentos");
+        });
+    });
 });
