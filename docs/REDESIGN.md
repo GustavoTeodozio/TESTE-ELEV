@@ -166,6 +166,12 @@ Falta:
   chave Pix, notificações, baixar dados / revogar consentimento / encerrar conta.
 - **Contrato por aporte**: gerar PDF, admin anexa o assinado, investidor baixa.
 - **Envio do acesso** por WhatsApp ou e-mail.
+- **Árvore da Rede completa (admin)**, pedido do dono depois de ver a tela com dados reais:
+  - consultor sem indicados mostra um ponto solto à esquerda (o espaço do botão de abrir/fechar);
+  - os investidores de cada consultor não aparecem na árvore, só a contagem ("1 investidor");
+  - investidores diretos da ELEV (sem consultor) não aparecem em lugar nenhum da rede;
+  - com poucos consultores a tela fica vazia: avaliar árvore em organograma (como a Minha equipe) com linhas ligando os níveis;
+  - pode precisar de API nova: hoje `/api/equipe` devolve só consultores.
 
 Cada item em commit próprio, com testes de API e de tela.
 
