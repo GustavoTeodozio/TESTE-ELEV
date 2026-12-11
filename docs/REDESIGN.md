@@ -185,9 +185,11 @@ Feito:
   O contrato em PDF é gerado no servidor (`server/src/shared/pdf.ts`; minuta de simulação, CPF mascarado, dados da
   empresa a preencher) e sai igual para investidor e admin; o admin anexa o PDF assinado e o investidor baixa em
   Meus contratos. A demonstração confirma os aportes de exemplo.
+- **Envio do acesso**: onde o admin recebe o link de criar senha (aprovação, nova conta, novo link), há
+  "Enviar por WhatsApp" (abre com a mensagem pronta; o cadastro não pede celular, então o admin escolhe o contato)
+  e "Enviar por e-mail" (abre o e-mail endereçado à pessoa). Envio automático depende de um serviço de e-mail/WhatsApp.
 
 Falta:
-- **Envio do acesso** por WhatsApp ou e-mail.
 - **Árvore da Rede completa (admin)**, pedido do dono depois de ver a tela com dados reais:
   - consultor sem indicados mostra um ponto solto à esquerda (o espaço do botão de abrir/fechar);
   - os investidores de cada consultor não aparecem na árvore, só a contagem ("1 investidor");

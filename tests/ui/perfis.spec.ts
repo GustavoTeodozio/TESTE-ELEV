@@ -479,6 +479,13 @@ test.describe("Administrador", () => {
     await expect(
       dialogo.getByLabel(/Link para a pessoa criar a senha/),
     ).toHaveValue(/\/definir-senha\?token=/);
+    // envio do acesso: WhatsApp com a mensagem pronta e e-mail endereçado à pessoa, ambos com o link
+    const envio = dialogo.getByRole("group", { name: "Enviar o acesso" });
+    const whats = await envio.getByRole("link", { name: "Enviar por WhatsApp" }).getAttribute("href");
+    expect(decodeURIComponent(whats!)).toMatch(/^https:\/\/wa\.me\/\?text=Olá, Paula! .*\/definir-senha\?token=/);
+    const mail = await envio.getByRole("link", { name: "Enviar por e-mail" }).getAttribute("href");
+    expect(mail).toMatch(/^mailto:paula%40elev\.demo\?subject=/);
+    expect(decodeURIComponent(mail!)).toContain("/definir-senha?token=");
     await dialogo.getByRole("button", { name: "Aprovar de novo" }).click();
     await expect(dialogo).toContainText(
       "Já estava aprovada: mesma conta e mesmo vínculo",

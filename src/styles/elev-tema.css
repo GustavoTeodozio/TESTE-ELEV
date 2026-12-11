@@ -3013,3 +3013,18 @@ a.p-button.elev-config-link {
         min-height: 44px;
     }
 }
+
+/* ==========================================================================
+   Etapa 4 — Envio do acesso (link de senha: WhatsApp e e-mail)
+   ========================================================================== */
+.elev-envio-acesso {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+a.p-button.elev-envio-link {
+    gap: 8px;
+    min-height: 44px;
+    text-decoration: none;
+}

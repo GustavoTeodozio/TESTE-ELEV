@@ -41,9 +41,17 @@ const abrirDocumento = async (id: string) => {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
 
-/** Link de definição de senha (sem envio de e-mail na simulação: o admin copia e repassa). */
-const LinkSenha = ({ link }: { link: string }) => {
+/** Mensagem pronta do envio do acesso (WhatsApp e e-mail). */
+const mensagemAcesso = (nome: string, link: string) =>
+    `Olá, ${nome.split(/\s+/)[0]}! Sua conta na ELEV Invest foi aprovada. Para entrar, crie sua senha neste link (vale por 72 horas e só pode ser usado uma vez): ${link}`;
+
+/**
+ * Link de definição de senha e o envio do acesso: copiar, abrir o WhatsApp com a mensagem pronta (o admin escolhe
+ * o contato) ou abrir o e-mail já endereçado à pessoa. Ainda não há envio automático (serviço de e-mail/WhatsApp).
+ */
+const LinkSenha = ({ link, nome, email }: { link: string; nome: string; email: string }) => {
     const [copiado, setCopiado] = useState(false);
+    const texto = mensagemAcesso(nome, link);
     return (
         <div className="elev-link-convite">
             <label htmlFor="link-senha" className="elev-link-titulo">
@@ -59,6 +67,20 @@ const LinkSenha = ({ link }: { link: string }) => {
                     onClick={() => navigator.clipboard?.writeText(link).then(() => setCopiado(true))}
                 />
             </div>
+            <div className="elev-envio-acesso" role="group" aria-label="Enviar o acesso">
+                <a className="p-button p-button-outlined elev-btn-acao elev-envio-link" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer">
+                    <i className="pi pi-whatsapp" aria-hidden="true" /> Enviar por WhatsApp
+                </a>
+                <a
+                    className="p-button p-button-outlined elev-btn-acao elev-envio-link"
+                    href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Seu acesso à ELEV Invest")}&body=${encodeURIComponent(texto)}`}
+                >
+                    <i className="pi pi-envelope" aria-hidden="true" /> Enviar por e-mail
+                </a>
+            </div>
+            <p className="elev-muted elev-letra-miuda" style={{ margin: 0 }}>
+                O WhatsApp abre com a mensagem pronta para você escolher o contato; o e-mail abre já endereçado a {email}.
+            </p>
         </div>
     );
 };
@@ -164,7 +186,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
     const contas = useApi(() => api<{ itens: Conta[] }>("GET", "/admin/contas"));
     const [aberta, setAberta] = useState<Solicitacao | null>(null);
     const [editando, setEditando] = useState<Conta | null>(null);
-    const [linkGerado, setLinkGerado] = useState<{ nome: string; link: string } | null>(null);
+    const [linkGerado, setLinkGerado] = useState<{ nome: string; email: string; link: string } | null>(null);
 
     const recarregarTudo = () => {
         void sols.recarregar();
@@ -190,7 +212,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
 
     const gerarLink = async (c: Conta) => {
         const r = await api<{ linkDefinirSenha: string }>("POST", `/admin/contas/${c.id}/link-senha`);
-        setLinkGerado({ nome: c.nome, link: r.linkDefinirSenha });
+        setLinkGerado({ nome: c.nome, email: c.email, link: r.linkDefinirSenha });
     };
 
     return (
@@ -325,7 +347,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                 />
             )}
             <Dialog visible={!!linkGerado} onHide={() => setLinkGerado(null)} header={`Novo link de senha • ${linkGerado?.nome ?? ""}`} className="elev-dialog" style={{ width: "min(560px, 94vw)" }}>
-                {linkGerado && <LinkSenha link={linkGerado.link} />}
+                {linkGerado && <LinkSenha link={linkGerado.link} nome={linkGerado.nome} email={linkGerado.email} />}
                 <p className="elev-muted elev-letra-miuda">Gerar um novo link invalida os anteriores.</p>
             </Dialog>
         </>
@@ -442,7 +464,7 @@ const AnaliseSolicitacao = ({
                                 : `Conta ativada${resultado.indicador ? `, vinculada a ${resultado.indicador}` : ""}.`
                         }
                     />
-                    {resultado.link && <LinkSenha link={resultado.link} />}
+                    {resultado.link && <LinkSenha link={resultado.link} nome={sol.nome} email={sol.email} />}
                 </div>
             )}
 
@@ -641,7 +663,7 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
             ) : link ? (
                 <div role="status">
                     <Message severity="success" text="Conta criada e ativa." className="elev-msg-bloco" />
-                    <LinkSenha link={link} />
+                    <LinkSenha link={link} nome={dados.nome} email={dados.email.trim().toLowerCase()} />
                 </div>
             ) : (
                 <form onSubmit={salvar} noValidate>
