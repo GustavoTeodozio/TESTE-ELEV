@@ -2,7 +2,8 @@ import { Button } from "primereact/button";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
 import type { Aporte } from "../api/tipos";
-import { alocacao, brl, dataBR, NOME_CARTEIRA, PLANO } from "../data";
+import { brl, dataBR, NOME_CARTEIRA, PLANO } from "../data";
+import { cicloBr, pctLote, useCarteira } from "../lotes";
 import { KpiCard } from "./KpiCard";
 import { rolavel } from "./Tabelas";
 
@@ -66,6 +67,7 @@ const baixar = (nome: string, conteudo: string, tipo: string) => {
 type Lancamento = { id: string; data: Date; descricao: string; lote: string; valor: number; tipo: "rendimento" | "aporte" | "vencimento"; futuro: boolean };
 
 export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Aporte[]; mes: number; hoje?: Date }) => {
+    const carteira = useCarteira();
     const todos = creditos(aportes);
     const doMes = (k: number) => todos.filter((c) => chave(c.data) === k);
     const credMes = doMes(mes).reduce((s, c) => s + c.valor, 0);
@@ -144,9 +146,11 @@ export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Ap
         [
             `ELEV INVEST — Relatório da carteira coletiva (${NOME_CARTEIRA})`,
             "",
-            ...alocacao.map((l) => `${l.lote.padEnd(16)} ${l.label.padEnd(12)} ${String(l.pct).padStart(3)}%`),
+            ...(carteira.lotes.length
+                ? [`Ciclo ${cicloBr(carteira.ciclo!)}`, ...carteira.lotes.map((l) => `${l.codigo.padEnd(16)} ${l.rotulo.padEnd(12)} ${pctLote(l.percentualBps).padStart(6)}`)]
+                : ["A carteira do ciclo ainda está sendo montada."]),
             "",
-            "Percentuais de exemplo. Seu rendimento não depende do resultado de cada lote: é fixo pelo contrato.",
+            "Seu rendimento não depende do resultado de cada lote: é fixo pelo contrato.",
         ].join("\n");
     const csv = () =>
         ["Data;Descricao;Lote;Valor", ...lancamentos.map((l) => [dataBR(iso(l.data)), l.descricao, l.lote, (l.valor / 100).toFixed(2).replace(".", ",")].join(";"))].join("\n");
@@ -168,7 +172,12 @@ export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Ap
                     contexto="rendimento fixo do contrato"
                 />
                 <KpiCard label="Acumulado no contrato" value={reais(acumulado)} icon="pi pi-wallet" tone="blue" contexto={primeiro ? `mês ${mesContrato} de ${PLANO.prazoMeses}` : "sem aporte ainda"} />
-                <KpiCard label="Carteira coletiva" value={`${alocacao.length} lotes`} icon="pi pi-th-large" contexto={alocacao.map((l) => l.lote.split(" ")[1]).join(", ").replace(/, ([^,]*)$/, " e $1")} />
+                <KpiCard
+                    label="Carteira coletiva"
+                    value={carteira.lotes.length ? `${carteira.lotes.length} lotes` : "em montagem"}
+                    icon="pi pi-th-large"
+                    contexto={carteira.lotes.length ? carteira.lotes.map((l) => l.tipo).join(", ").replace(/, ([^,]*)$/, " e $1") : "lotes do ciclo"}
+                />
             </section>
 
             <div className="elev-row elev-rent-linha">

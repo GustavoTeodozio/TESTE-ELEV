@@ -25,6 +25,7 @@ import { type AcaoCadastros, AdminCadastros } from "./paginas/AdminCadastros";
 import { AdminRede, BotaoExportarRede } from "./paginas/AdminRede";
 import { AdminSaques, BotaoExportarFila } from "./paginas/AdminSaques";
 import { Configuracoes } from "./paginas/Configuracoes";
+import { AdminLotes } from "./paginas/AdminLotes";
 import { AdminComissoes, BotaoExportarPagamentos } from "./paginas/AdminComissoes";
 import { navegar, useCaminho } from "./rotas";
 
@@ -41,6 +42,7 @@ const titulos: Record<PageId, { title: string; description: string }> = {
     saque: { title: "Saque agora", description: "Resgate seus rendimentos de forma simples." },
     saques: { title: "Saques", description: "Pedidos de saque, vencimentos e pagamentos de comissão." },
     configuracoes: { title: "Configurações", description: "Dados, segurança, recebimento e notificações." },
+    lotes: { title: "Lotes da carteira", description: "Os lotes que o investidor vê na carteira coletiva." },
 };
 
 const PAGINAS_INVESTIDOR: PageId[] = ["overview", "investimentos", "rentabilidade", "assistente", "extratos", "saque"];
@@ -179,6 +181,8 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     {page === "saques" && <AdminSaques />}
 
                     {page === "configuracoes" && <Configuracoes />}
+
+                    {page === "lotes" && <AdminLotes />}
 
                     {page === "saque" && <SaqueAgora previa={usuario.perfil !== "usuario"} />}
 

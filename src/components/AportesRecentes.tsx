@@ -1,3 +1,4 @@
+import { type TipoLote, TIPOS_LOTE } from "../lotes";
 import { siglaDoLote } from "./LoteIcone";
 
 /**
@@ -15,12 +16,11 @@ const APORTES = [
     { valor: 70000, quem: "T. M.", lote: "LOTE MOBI 1226", quando: "há 52 min" },
 ];
 
-const COR: Record<string, string> = { AU: "#FAD26A", AUTO: "#B9773E", MOBI: "#9DAA5C", IMB: "#EFE3C6" };
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
 const Item = ({ a }: { a: (typeof APORTES)[number] }) => (
     <li className="elev-fita-item">
-        <span className="elev-fita-cor" style={{ background: COR[siglaDoLote(a.lote)] }} aria-hidden="true" />
+        <span className="elev-fita-cor" style={{ background: TIPOS_LOTE[siglaDoLote(a.lote) as TipoLote]?.cor }} aria-hidden="true" />
         <span className="elev-fita-texto">
             <strong>{reais(a.valor)}</strong>
             <span className="elev-muted">

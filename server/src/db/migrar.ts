@@ -9,6 +9,7 @@ import * as m0006 from "./migracoes/0006_links_gerais_por_tipo";
 import * as m0007 from "./migracoes/0007_aporte_direto_e_comissao_rendimento";
 import * as m0008 from "./migracoes/0008_saques";
 import * as m0009 from "./migracoes/0009_configuracoes";
+import * as m0010 from "./migracoes/0010_lotes";
 
 /**
  * Lista explícita das migrações, em ordem. Para criar uma nova: adicione o arquivo
@@ -25,6 +26,7 @@ const migracoes: Record<string, Migration> = {
     "0007_aporte_direto_e_comissao_rendimento": m0007,
     "0008_saques": m0008,
     "0009_configuracoes": m0009,
+    "0010_lotes": m0010,
 };
 
 export const migrarParaUltima = async (db: Db): Promise<string[]> => {

@@ -23,6 +23,11 @@
     --elev-green-rgb: 24, 255, 0;
     --elev-red: #ff8a80;
     --elev-azul: #7cc4ff;
+    /* cores dos lotes da carteira (ouro, veículos, maquinário, imóveis) */
+    --elev-lote-au: #fad26a;
+    --elev-lote-auto: #b9773e;
+    --elev-lote-mobi: #9daa5c;
+    --elev-lote-imb: #efe3c6;
     --elev-azul-rgb: 124, 196, 255;
     --elev-gold: #fad26a;
     --elev-gold-strong: #e2ba5c;
@@ -2863,4 +2868,133 @@ a.p-button.elev-config-link {
 }
 .elev-config-grade .p-password .p-icon-field {
     width: 100%;
+}
+
+/* ==========================================================================
+   Etapa 4 — Lotes da carteira (admin, tela 18)
+   ========================================================================== */
+.elev-lotes-linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.elev-lotes-ciclo,
+.elev-lote-novo {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.elev-lotes-head {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.elev-lotes-ciclo-escolha {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.elev-lotes-barra {
+    display: flex;
+    gap: 3px;
+    height: 12px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--elev-border-soft);
+}
+.elev-lotes-barra > span {
+    flex-basis: 0;
+    min-width: 0;
+}
+.elev-lotes-admin {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.elev-lote-admin {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--elev-border-soft);
+    border-radius: 14px;
+    background: var(--elev-border-soft);
+}
+.elev-lote-admin.is-fechado {
+    opacity: 0.7;
+}
+.elev-lote-admin-nome {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.elev-lote-admin-nome strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.elev-lote-admin-nome .elev-muted {
+    font-size: 13px;
+}
+.elev-lote-admin-pct {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--elev-muted);
+    font-size: 13px;
+}
+.elev-lote-admin-pct .p-inputnumber-input {
+    width: 84px;
+    text-align: right;
+    font-weight: 600;
+}
+.elev-lotes-rodape {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
+}
+.elev-lote-novo {
+    border-color: var(--elev-gold-strong);
+}
+.elev-lote-novo .elev-card-title,
+.elev-lote-novo .elev-saque-eyebrow {
+    margin: 0;
+}
+.elev-lote-novo-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.elev-saque-eyebrow.elev-lote-novo-eyebrow {
+    color: var(--elev-gold);
+}
+.p-inputtext.elev-lote-codigo {
+    color: var(--elev-gold-text);
+}
+@media (pointer: coarse), (max-width: 1024px) {
+    .elev-lote-admin .p-button,
+    .elev-lote-admin-pct .p-inputnumber-input {
+        min-height: 44px;
+    }
+}
+@media (max-width: 1024px) {
+    .elev-lotes-linha {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 760px) {
+    .elev-lote-admin {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .elev-lote-admin-pct {
+        grid-column: 1 / -1;
+        justify-content: space-between;
+    }
 }

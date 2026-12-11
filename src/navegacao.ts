@@ -12,7 +12,8 @@ export type PageId =
     | "cadastros"
     | "comissoes"
     | "saques"
-    | "configuracoes";
+    | "configuracoes"
+    | "lotes";
 
 type ItemMenu = {
     id: PageId;
@@ -38,6 +39,7 @@ export const MENU: ItemMenu[] = [
     { id: "equipe", caminho: "/equipe", icon: "pi pi-sitemap", label: "Rede completa", curto: "Rede", perfis: ["admin"] },
     { id: "comissoes", caminho: "/admin/comissoes", icon: "pi pi-percentage", label: "Comissões", curto: "Comissões", perfis: ["admin"] },
     { id: "saques", caminho: "/admin/saques", icon: "pi pi-download", label: "Saques", curto: "Saques", perfis: ["admin"] },
+    { id: "lotes", caminho: "/admin/lotes", icon: "pi pi-box", label: "Lotes da carteira", curto: "Lotes", perfis: ["admin"] },
     // área do investidor
     { id: "overview", caminho: "/", icon: "pi pi-home", label: "Visão geral", curto: "Visão geral", perfis: AREA_INVESTIDOR },
     { id: "investimentos", caminho: "/investimentos", icon: "pi pi-wallet", label: "Meus investimentos", curto: "Investimentos", perfis: AREA_INVESTIDOR },

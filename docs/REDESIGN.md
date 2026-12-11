@@ -102,7 +102,7 @@ Botões: pílula (raio 999px). Ação principal: fundo neon, texto `#02220A`, br
 | Admin — Rede completa | `components/Equipe.tsx` (modo admin) |
 | Admin — Comissões | `paginas/AdminComissoes.tsx` |
 | Admin — Saques | **novo** |
-| Admin — Lotes da carteira | **novo** |
+| Admin — Lotes da carteira | `src/paginas/AdminLotes.tsx` (feito na Etapa 4) |
 | Login / Cadastro / Criar senha / Privacidade | `components/Login.tsx`, `paginas/Convite.tsx`, `DefinirSenha.tsx`, `Privacidade.tsx` |
 
 ## Etapa 2 — componentes compartilhados
@@ -174,9 +174,13 @@ Feito:
   de encerramento e de revogação do consentimento (ficam pendentes em `pedidos_titular`; falta a tela do admin para
   tratá-los). Verificação em duas etapas e "Trocar foto" ficam para depois (2FA com selo "Em breve").
   O botão Configurações do menu e o sino (leva a Notificações) passaram a funcionar.
+- **Lotes da carteira** (admin, `/admin/lotes`, tela 18; migração `0010_lotes`, API `/api/admin/lotes` e `/api/carteira`):
+  um lote por tipo (AU, AUTO, MOBI, IMB) e ciclo, código gerado ("LOTE AU 1226"), descrição, aberto/fechado e
+  percentuais salvos de uma vez (os abertos precisam somar 100%). O cartão "Carteira" do investidor e o relatório da
+  Rentabilidade leem o ciclo vigente (o mais recente já iniciado); enquanto não fecha 100%, mostram "em montagem".
+  A demonstração abre AU 30%, AUTO 35%, MOBI 15% e IMB 20% em 12/2026. A faixa "últimos aportes" continua de exemplo.
 
 Falta:
-- **Lotes da carteira** (admin): CRUD de lotes, percentuais somando 100%.
 - **Contrato por aporte**: gerar PDF, admin anexa o assinado, investidor baixa.
 - **Envio do acesso** por WhatsApp ou e-mail.
 - **Árvore da Rede completa (admin)**, pedido do dono depois de ver a tela com dados reais:

@@ -74,6 +74,21 @@ export interface TabelaPreferenciasNotificacao {
     atualizado_em: string;
 }
 
+export type TipoLote = "AU" | "AUTO" | "MOBI" | "IMB";
+export interface TabelaLotes {
+    id: string;
+    tipo: TipoLote;
+    /** mês do ciclo: AAAA-MM */
+    ciclo: string;
+    codigo: string;
+    descricao: string | null;
+    percentual_bps: number;
+    status: "aberto" | "fechado";
+    criado_por: string | null;
+    criado_em: string;
+    atualizado_em: string;
+}
+
 export type TipoPedidoTitular = "encerramento" | "revogacao";
 export interface TabelaPedidosTitular {
     id: string;
@@ -223,4 +238,5 @@ export interface BancoDeDados {
     saques: TabelaSaques;
     preferencias_notificacao: TabelaPreferenciasNotificacao;
     pedidos_titular: TabelaPedidosTitular;
+    lotes: TabelaLotes;
 }

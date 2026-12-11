@@ -235,7 +235,7 @@ const SecaoPerfil = ({ perfil, onSalvo }: { perfil: PerfilConta; onSalvo: () => 
                         placeholder="Selecione"
                         filter
                         invalid={!!erros.uf}
-                        pt={{ input: a11y("cfg-uf", erros.uf), select: { "aria-hidden": true } } as object}
+                        pt={{ input: a11y("cfg-uf", erros.uf), select: { "aria-hidden": true }, trigger: { "aria-hidden": true } } as object}
                     />
                 </Campo>
                 <p className="elev-muted elev-letra-miuda elev-config-largo">Nome, CPF e data de nascimento vêm do documento enviado no cadastro. Para corrigir, fale com o suporte.</p>

@@ -6,17 +6,6 @@ export const resultados = [0, 400, 350, -200, 450, 500];
 /** Nome da carteira em que os aportes são alocados. */
 export const NOME_CARTEIRA = "Crowdfunding";
 
-/**
- * Lotes da carteira e o percentual de cada um sobre o patrimônio.
- * PROVISÓRIO: percentuais iguais até a ELEV informar a divisão real; basta trocar `pct` aqui (a soma deve dar 100).
- */
-export const alocacao = [
-    { lote: "LOTE AU 1226", label: "Ouro", pct: 25, color: "#FAD26A" },
-    { lote: "LOTE AUTO 1226", label: "Veículos", pct: 25, color: "#B9773E" },
-    { lote: "LOTE MOBI 1226", label: "Maquinário", pct: 25, color: "#9DAA5C" },
-    { lote: "LOTE IMB 1226", label: "Imóveis", pct: 25, color: "#EFE3C6" },
-];
-
 /* ---------- Plano vigente: "modelo_b_rendimento" (comissões sobre o rendimento do investidor) ---------- */
 
 /** Parâmetros do contrato e da rede. Hipóteses, não valores validados. O servidor usa os mesmos (modelo-a.ts). */

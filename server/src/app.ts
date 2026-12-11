@@ -11,6 +11,7 @@ import { MODELO_A_REVISADO } from "./modulos/comissoes/modelo-a";
 import { rotasAportes } from "./modulos/comissoes/rotas";
 import { rotasConta } from "./modulos/conta/rotas";
 import { rotasConvites } from "./modulos/convites/rotas";
+import { rotasLotes } from "./modulos/lotes/rotas";
 import { rotasEquipe } from "./modulos/rede/rotas";
 import { rotasSaques } from "./modulos/saques/rotas";
 import { TAMANHO_MAX_DOCUMENTO } from "./shared/arquivo";
@@ -80,5 +81,6 @@ export const construirApp = async (ctx: Contexto, opcoes: { log?: boolean } = {}
     rotasAdmin(app, ctx);
     rotasSaques(app, ctx);
     rotasConta(app, ctx);
+    rotasLotes(app, ctx);
     return app;
 };

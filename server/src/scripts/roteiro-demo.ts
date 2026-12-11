@@ -10,6 +10,7 @@ const codigoDoLink = (link: string) => link.split("/convite/")[1]!;
  *   admin cria Ana (A) → A convida Bruno (B) → B convida Carla (C)
  *   investidores: Igor (indicado por C), Ivo (por B), Iara (por A)
  *   aporte simulado de R$ 100.000 para cada investidor.
+ *   lotes da carteira de 12/2026: ouro 30%, veículos 35%, maquinário 15% e imóveis 20%.
  * Todas as contas recebem a senha de demonstração.
  */
 export const montarRedeDemo = async (app: FastifyInstance, admin: { email: string; senha: string }) => {
@@ -48,6 +49,19 @@ export const montarRedeDemo = async (app: FastifyInstance, admin: { email: strin
     await viaConvite("carla@elev.demo", "investidor", "Igor Investidor", "444777000", "igor@elev.demo");
     await viaConvite("bruno@elev.demo", "investidor", "Ivo Investidor", "555888111", "ivo@elev.demo");
     await viaConvite("ana@elev.demo", "investidor", "Iara Investidora", "666999222", "iara@elev.demo");
+
+    // lotes da carteira do ciclo 12/2026, abertos pelo administrador
+    const lotes: { id: string; tipo: string }[] = [];
+    for (const [tipo, descricao] of [
+        ["AU", "Ouro físico custodiado."],
+        ["AUTO", "Frota de veículos alugados para empresas."],
+        ["MOBI", "Máquinas pesadas em contratos de locação."],
+        ["IMB", "Imóveis comerciais com aluguel."],
+    ] as const) {
+        lotes.push(exigirOk(await adm.post("/api/admin/lotes", { tipo, ciclo: "2026-12", descricao }), `lote ${tipo}`));
+    }
+    const PCT: Record<string, number> = { AU: 3000, AUTO: 3500, MOBI: 1500, IMB: 2000 };
+    exigirOk(await adm.post("/api/admin/lotes/percentuais", { ciclo: "2026-12", itens: lotes.map((l) => ({ id: l.id, percentualBps: PCT[l.tipo] })) }), "percentuais dos lotes");
 
     for (const email of ["igor@elev.demo", "ivo@elev.demo", "iara@elev.demo"]) {
         const inv = await anon.entrar(email, SENHA_DEMO);
