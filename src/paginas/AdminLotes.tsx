@@ -55,7 +55,7 @@ export const AdminLotes = () => {
                     tone={falta === 0 ? "green" : undefined}
                     contexto={!r ? undefined : falta === 0 ? "fecha certinho" : falta > 0 ? `faltam ${pctLote(falta)}` : `passou ${pctLote(-falta)}`}
                 />
-                <KpiCard label="Capital alocado" value={r ? reais(r.capitalAtivoCentavos) : "…"} icon="pi pi-wallet" contexto="carteira coletiva" />
+                <KpiCard label="Capital alocado" value={r ? reais(r.capitalAtivoCentavos) : "…"} icon="pi pi-wallet" contexto="carteira" />
                 <KpiCard label="Próximo ciclo" value={r ? cicloBr(r.proximoCiclo) : "…"} icon="pi pi-calendar" contexto="novos lotes" />
             </section>
 

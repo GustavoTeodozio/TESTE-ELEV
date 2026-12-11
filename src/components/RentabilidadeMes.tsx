@@ -98,7 +98,7 @@ export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Ap
             id: `r-${c.aporte.id}-${c.n}`,
             data: c.data,
             descricao: `Rendimento do contrato de ${dataBR(c.aporte.dataAporte)} (${c.n}/${c.aporte.prazoMeses})`,
-            lote: "Carteira coletiva",
+            lote: "Carteira",
             valor: c.valor,
             tipo: "rendimento" as const,
             futuro: c.data > hoje,
@@ -112,7 +112,7 @@ export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Ap
                 id: `v-${a.id}`,
                 data: deISO(a.vencimento),
                 descricao: `Vencimento do contrato de ${dataBR(a.dataAporte)}: principal restituído`,
-                lote: "Carteira coletiva",
+                lote: "Carteira",
                 valor: a.principalRestituidoCentavos,
                 tipo: "vencimento" as const,
                 futuro: deISO(a.vencimento) > hoje,
@@ -144,7 +144,7 @@ export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Ap
         ].join("\n");
     const relatorio = () =>
         [
-            `ELEV INVEST — Relatório da carteira coletiva (${NOME_CARTEIRA})`,
+            `ELEV INVEST — Relatório da carteira (${NOME_CARTEIRA})`,
             "",
             ...(carteira.lotes.length
                 ? [`Ciclo ${cicloBr(carteira.ciclo!)}`, ...carteira.lotes.map((l) => `${l.codigo.padEnd(16)} ${l.rotulo.padEnd(12)} ${pctLote(l.percentualBps).padStart(6)}`)]
@@ -173,7 +173,7 @@ export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Ap
                 />
                 <KpiCard label="Acumulado no contrato" value={reais(acumulado)} icon="pi pi-wallet" tone="blue" contexto={primeiro ? `mês ${mesContrato} de ${PLANO.prazoMeses}` : "sem aporte ainda"} />
                 <KpiCard
-                    label="Carteira coletiva"
+                    label="Carteira"
                     value={carteira.lotes.length ? `${carteira.lotes.length} lotes` : "em montagem"}
                     icon="pi pi-th-large"
                     contexto={carteira.lotes.length ? carteira.lotes.map((l) => l.tipo).join(", ").replace(/, ([^,]*)$/, " e $1") : "lotes do ciclo"}
@@ -262,7 +262,7 @@ export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Ap
                         <li>
                             <button type="button" className="elev-doc" onClick={() => baixar("relatorio-carteira-coletiva.txt", relatorio(), "text/plain")}>
                                 <i className="pi pi-file" aria-hidden="true" />
-                                <span>Relatório da carteira coletiva</span>
+                                <span>Relatório da carteira</span>
                             </button>
                         </li>
                         <li>

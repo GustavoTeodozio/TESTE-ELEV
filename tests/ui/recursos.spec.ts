@@ -39,7 +39,7 @@ test.describe("Rentabilidade (Igor)", () => {
         await expect(seletor).toContainText("Dezembro de 2026");
         await expect(seletor.getByRole("button", { name: "Mês anterior" })).toBeDisabled();
         const kpis = page.getByRole("region", { name: "Indicadores" });
-        await expect(kpis).toContainText("Carteira coletiva");
+        await expect(kpis).toContainText("Carteira");
         await expect(kpis).toContainText("4 lotes");
         await expect(kpis).toContainText("AU, AUTO, MOBI e IMB");
         await expect(page.getByRole("region", { name: "O que mudou" })).toContainText("Seu rendimento segue fixo em 3% ao mês.");

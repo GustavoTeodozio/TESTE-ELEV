@@ -40,7 +40,7 @@ export const contratoPdf = async (ctx: Contexto, ator: UsuarioSessao, id: string
         .join(" · ");
     const linhas: LinhaPdf[] = [
         { texto: "ELEV INVEST", tamanho: 18, negrito: true },
-        { texto: "Contrato de participação na carteira coletiva", tamanho: 13, negrito: true, espaco: 4 },
+        { texto: "Contrato de participação na carteira", tamanho: 13, negrito: true, espaco: 4 },
         { texto: `Contrato nº ${a.id.slice(0, 8).toUpperCase()} · emitido em ${dataBr(agoraIso())}`, tamanho: 9 },
         { texto: "MINUTA PARA AMBIENTE DE SIMULAÇÃO: sem valor jurídico, sujeita à validação jurídica e operacional.", tamanho: 9, negrito: true, espaco: 6 },
 
@@ -63,7 +63,7 @@ export const contratoPdf = async (ctx: Contexto, ator: UsuarioSessao, id: string
         { texto: `Rendimento fixo de ${pct(a.taxa_investidor_mes_bps)} ao mês, em juros simples, sobre o valor aportado: ${brl(mensal)} por mês.`, espaco: 4 },
         { texto: `Rendimento total no prazo: ${brl(a.rendimento_total_centavos)}. O rendimento é creditado mensalmente, na data de aniversário do aporte, e pode ser sacado.` },
         { texto: `No vencimento, o valor aportado (${brl(a.principal_centavos)}) é restituído ao investidor. Total previsto: ${brl(a.principal_centavos + a.rendimento_total_centavos)}.` },
-        { texto: "O rendimento do investidor não depende do resultado de cada lote da carteira coletiva." },
+        { texto: "O rendimento do investidor não depende do resultado de cada lote da carteira." },
 
         { texto: "4. Saques", tamanho: 11, negrito: true, espaco: 14 },
         { texto: "Os saques são pagos por Pix, somente para chave em nome do investidor (CPF ou e-mail da conta), em até 2 dias úteis após o pedido.", espaco: 4 },

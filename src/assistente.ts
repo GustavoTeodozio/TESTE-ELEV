@@ -125,7 +125,7 @@ const explicarMes = (mes: number, q: string): Resposta => {
     else if (perguntouAlta && voce < 0) texto.push(`Na verdade ${nome} não subiu: fechou negativo em ${sinal(voce)} para você.`);
 
     texto.push(
-        `${nome[0].toUpperCase()}${nome.slice(1)} fechou em ${sinal(voce)} para você (${sinal(carteira)} na carteira coletiva, da qual você tem ${pct(PARTICIPACAO, 0)})` +
+        `${nome[0].toUpperCase()}${nome.slice(1)} fechou em ${sinal(voce)} para você (${sinal(carteira)} na carteira, da qual você tem ${pct(PARTICIPACAO, 0)})` +
             (anterior !== null ? `, contra ${sinal(anterior)} no mês anterior.` : "."),
     );
 
@@ -176,7 +176,7 @@ const carteira = (): Resposta => {
     const base = simular(CENARIO_BASE);
     return {
         texto: [
-            `Você tem R$ 20.000,00 numa carteira coletiva de R$ 400.000,00 (${pct(PARTICIPACAO, 0)}). O dinheiro compra veículos antes do leilão, prepara e revende.`,
+            `Você tem R$ 20.000,00 numa carteira de R$ 400.000,00 (${pct(PARTICIPACAO, 0)}). O dinheiro compra veículos antes do leilão, prepara e revende.`,
             `A frota atual tem ${frota.length} veículos: ${eletricos.length} elétricos (${eletricos.map((v) => `${v.marca} ${v.modelo}`).join(", ")}) e ${frota.length - eletricos.length} a combustão.`,
             `No cenário-base, a operação projeta margem de ${pct(base.margem)} no ciclo de 6 meses. O custo contratado é ${pct(OBRIGACAO_INVESTIDORES, 0)} para os investidores e ${pct(CUSTO_FINANCEIRO_TOTAL)} somando a rede.`,
         ],
