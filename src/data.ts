@@ -1,7 +1,6 @@
 export const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export const meses = ["Jun", "Jul", "Ago", "Set", "Out", "Nov"];
-export const patrimonio = [20000, 20400, 20750, 20550, 21000, 21500];
 export const resultados = [0, 400, 350, -200, 450, 500];
 
 /** Nome da carteira em que os aportes são alocados. */
@@ -12,35 +11,10 @@ export const NOME_CARTEIRA = "Crowdfunding";
  * PROVISÓRIO: percentuais iguais até a ELEV informar a divisão real; basta trocar `pct` aqui (a soma deve dar 100).
  */
 export const alocacao = [
-    { lote: "LOTE AU 1226", label: "Ouro", pct: 25, color: "#D3B16B" },
-    { lote: "LOTE AUTO 1226", label: "Veículos", pct: 25, color: "#55D58D" },
-    { lote: "LOTE MOBI 1226", label: "Maquinário", pct: 25, color: "#4B8878" },
-    { lote: "LOTE IMB 1226", label: "Imóveis", pct: 25, color: "#7FB6E8" },
-];
-
-export type StatusOperacao = "Em regularização" | "Em comercialização" | "Vendido";
-export const operacoes: { id: string; nome: string; status: StatusOperacao; custo: number }[] = [
-    { id: "#001", nome: "Veículo 001", status: "Em regularização", custo: 48000 },
-    { id: "#002", nome: "Veículo 002", status: "Em comercialização", custo: 62000 },
-    { id: "#003", nome: "Veículo 003", status: "Vendido", custo: 39000 },
-];
-
-export type Movimento = { id: string; data: string; descricao: string; tipo: "Aporte" | "Resultado"; valor: number };
-export const extrato: Movimento[] = [
-    { id: "#1001", data: "01/06/2026", descricao: "Aporte inicial", tipo: "Aporte", valor: 20000 },
-    ...meses.slice(1).map((m, i) => ({
-        id: `#100${i + 2}`,
-        data: `${m}/2026`,
-        descricao: "Resultado retido",
-        tipo: "Resultado" as const,
-        valor: resultados[i + 1] ?? 0,
-    })),
-];
-
-export const rede = [
-    { id: "A", nome: "Parceiro A", indicados: ["Parceiro A1", "Parceiro A2"] },
-    { id: "B", nome: "Parceiro B", indicados: ["Parceiro B1", "Parceiro B2"] },
-    { id: "C", nome: "Parceiro C", indicados: ["Parceiro C1", "Parceiro C2"] },
+    { lote: "LOTE AU 1226", label: "Ouro", pct: 25, color: "#FAD26A" },
+    { lote: "LOTE AUTO 1226", label: "Veículos", pct: 25, color: "#B9773E" },
+    { lote: "LOTE MOBI 1226", label: "Maquinário", pct: 25, color: "#9DAA5C" },
+    { lote: "LOTE IMB 1226", label: "Imóveis", pct: 25, color: "#EFE3C6" },
 ];
 
 /* ---------- Plano vigente: "modelo_b_rendimento" (comissões sobre o rendimento do investidor) ---------- */

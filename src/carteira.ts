@@ -72,9 +72,36 @@ export const serieCarteira = (aportes: AporteBase[], hoje = new Date()): PontoCa
 };
 
 /** Aportes que alimentam o painel: os da conta (investidor) ou o exemplo (administrador e consultor). */
+/** O exemplo no formato completo da API (para a tabela de contratos de quem não é investidor). */
+const CONTRATOS_EXEMPLO: Aporte[] = APORTES_EXEMPLO.map((a, i) => {
+    const mensal = Math.round((a.principalCentavos * a.taxaInvestidorMesBps) / 10_000);
+    const [ano, mes, dia] = a.dataAporte.split("-").map(Number) as [number, number, number];
+    const v = new Date(ano, mes - 1 + a.prazoMeses, dia);
+    return {
+        id: `exemplo-${i}`,
+        investidorNome: "Investidor de exemplo",
+        captadorNome: null,
+        ...a,
+        vencimento: `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}`,
+        rendimentoMensalCentavos: mensal,
+        rendimentoTotalCentavos: mensal * a.prazoMeses,
+        principalRestituidoCentavos: a.principalCentavos,
+        totalNoVencimentoCentavos: a.principalCentavos + mensal * a.prazoMeses,
+    };
+});
+
 export const useAportesDoPainel = (perfil: Perfil) => {
     const real = perfil === "usuario";
-    const r = useApi(() => (real ? api<{ itens: Aporte[] }>("GET", "/aportes").then((x) => x.itens) : Promise.resolve(null)), [real]);
-    const aportes: AporteBase[] = real ? (r.dados ?? []) : APORTES_EXEMPLO;
-    return { aportes, exemplo: !real, carregando: real && r.carregando && !r.dados, erro: r.erro, recarregar: r.recarregar };
+    const r = useApi(() => (real ? api<{ itens: Aporte[]; consultorNome?: string | null }>("GET", "/aportes") : Promise.resolve(null)), [real]);
+    const contratos: Aporte[] = real ? (r.dados?.itens ?? []) : CONTRATOS_EXEMPLO;
+    const aportes: AporteBase[] = contratos;
+    return {
+        aportes,
+        contratos,
+        consultor: r.dados?.consultorNome ?? null,
+        exemplo: !real,
+        carregando: real && r.carregando && !r.dados,
+        erro: r.erro,
+        recarregar: r.recarregar,
+    };
 };

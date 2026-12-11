@@ -42,6 +42,7 @@ for (const p of PAGINAS) {
 test.describe("Navegação", () => {
     test("item ativo do menu acompanha a página", async ({ page }) => {
         await page.goto("/");
+        await menu(page).waitFor(); // o menu só aparece depois de carregar a sessão
         for (const p of PAGINAS) {
             const btn = menu(page).getByRole("button", { name: p.menu, exact: true });
             const naBarra = await btn.isVisible();

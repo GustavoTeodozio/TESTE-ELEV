@@ -1,0 +1,207 @@
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { Button } from "primereact/button";
+import { Column } from "primereact/column";
+import { DataTable } from "primereact/datatable";
+import { InputNumber } from "primereact/inputnumber";
+import { Message } from "primereact/message";
+import { api, dataBr, ErroApi, reais } from "../api/cliente";
+import type { Aporte } from "../api/tipos";
+import { brl, calcularAporte, dataBR, PLANO } from "../data";
+import { KpiCard } from "./KpiCard";
+import { rolavel } from "./Tabelas";
+
+const hojeISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const deISO = (iso: string) => {
+    const [a, m, d] = iso.split("-").map(Number) as [number, number, number];
+    return new Date(a, m - 1, d);
+};
+/** Soma meses sem "transbordar": 31/01 + 1 mês = 28/02 (ou 29/02), não 03/03. */
+const somaMeses = (d: Date, m: number) => {
+    const ultimo = new Date(d.getFullYear(), d.getMonth() + m + 1, 0).getDate();
+    return new Date(d.getFullYear(), d.getMonth() + m, Math.min(d.getDate(), ultimo));
+};
+/** Meses de rendimento já creditados num aporte (meses completos desde o aporte, até o prazo). */
+export const mesesCreditados = (a: Pick<Aporte, "dataAporte" | "prazoMeses">, hoje = new Date()) => {
+    const ini = deISO(a.dataAporte);
+    let m = (hoje.getFullYear() - ini.getFullYear()) * 12 + (hoje.getMonth() - ini.getMonth());
+    if (hoje.getDate() < ini.getDate()) m -= 1;
+    return Math.max(0, Math.min(m, a.prazoMeses));
+};
+const encerrado = (a: Aporte, hoje = new Date()) => deISO(a.vencimento) <= hoje;
+
+/** Indicadores de Meus investimentos, calculados dos contratos (aportes) da conta. */
+export const KpisInvestimentos = ({ aportes, hoje = new Date() }: { aportes: Aporte[]; hoje?: Date }) => {
+    const ativos = aportes.filter((a) => !encerrado(a, hoje));
+    const capital = ativos.reduce((s, a) => s + a.principalCentavos, 0);
+    const creditado = aportes.reduce((s, a) => s + mesesCreditados(a, hoje) * a.rendimentoMensalCentavos, 0);
+    const meses = aportes.reduce((s, a) => s + mesesCreditados(a, hoje), 0);
+    // próximo crédito: o aniversário mensal mais próximo entre os contratos ativos
+    const proximos = ativos.map((a) => ({ data: somaMeses(deISO(a.dataAporte), mesesCreditados(a, hoje) + 1), valor: a.rendimentoMensalCentavos }));
+    const dataProx = proximos.length ? new Date(Math.min(...proximos.map((p) => +p.data))) : null;
+    const valorProx = dataProx ? proximos.filter((p) => +p.data === +dataProx).reduce((s, p) => s + p.valor, 0) : 0;
+    const noVencimento = ativos.reduce((s, a) => s + a.totalNoVencimentoCentavos, 0);
+    const n = ativos.length;
+    return (
+        <section aria-label="Indicadores" className="elev-row elev-kpis elev-kpis-visao elev-kpis-tons">
+            <KpiCard label="Capital investido" value={reais(capital)} icon="pi pi-wallet" contexto={n === 1 ? "1 contrato ativo" : `${n} contratos ativos`} />
+            <KpiCard label="Rendimento acumulado" value={reais(creditado)} icon="pi pi-chart-line" tone="green" contexto={meses === 1 ? "1 mês creditado" : `${meses} meses creditados`} />
+            <KpiCard label="Próximo crédito" value={reais(valorProx)} icon="pi pi-calendar" tone="blue" contexto={dataProx ? `em ${dataBR(hojeISO(dataProx))}` : "sem contrato ativo"} />
+            <KpiCard label="Total no vencimento" value={reais(noVencimento)} icon="pi pi-flag" contexto={`contrato de ${PLANO.prazoMeses} meses`} />
+        </section>
+    );
+};
+
+/** Tabela "Meus contratos": cada aporte gera um contrato de 12 meses. */
+export const ContratosCard = ({ aportes, carregando, erro }: { aportes: Aporte[]; carregando: boolean; erro: string | null }) => {
+    const hoje = new Date();
+    return (
+        <section className="elev-card elev-contratos" aria-labelledby="titulo-contratos">
+            <div className="elev-card-head">
+                <h2 className="elev-card-title" id="titulo-contratos">
+                    Meus contratos
+                </h2>
+                <span className="elev-muted elev-card-sub">Cada aporte gera um contrato de {PLANO.prazoMeses} meses</span>
+            </div>
+            {erro && <Message severity="error" text={erro} style={{ marginBottom: 12 }} />}
+            <DataTable
+                responsiveLayout="stack"
+                breakpoint="760px"
+                value={aportes}
+                loading={carregando}
+                pt={rolavel("Tabela de contratos")}
+                dataKey="id"
+                size="small"
+                emptyMessage="Nenhum contrato ainda. Faça o primeiro aporte em “Novo aporte”."
+            >
+                <Column header="Aporte" body={(a: Aporte) => <strong className="elev-forte">{dataBr(a.dataAporte)}</strong>} />
+                <Column header="Valor" body={(a: Aporte) => reais(a.principalCentavos)} />
+                <Column header="Taxa" body={(a: Aporte) => `${(a.taxaInvestidorMesBps / 100).toLocaleString("pt-BR")}% a.m.`} />
+                <Column header="Vencimento" body={(a: Aporte) => dataBr(a.vencimento)} />
+                <Column header="Rendido" body={(a: Aporte) => <span className="elev-valor-ganho">{reais(mesesCreditados(a, hoje) * a.rendimentoMensalCentavos)}</span>} />
+                <Column
+                    header="Status"
+                    body={(a: Aporte) => (encerrado(a, hoje) ? <span className="elev-pilula">Encerrado</span> : <span className="elev-pilula is-ativo">Ativo</span>)}
+                />
+            </DataTable>
+        </section>
+    );
+};
+
+export type NovoAporteRef = { focar: (valor?: number) => void };
+const SUGESTOES = [1_000, 5_000, 10_000, 50_000];
+
+/** Cartão "Novo aporte" ao lado dos contratos: valor, atalhos, prévia do contrato e confirmação. */
+export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | null; onSalvo: () => void }>(({ consultor, onSalvo }, ref) => {
+    const [valor, setValor] = useState<number | null>(null);
+    const [tentou, setTentou] = useState(false);
+    const [enviando, setEnviando] = useState(false);
+    const [erroServidor, setErroServidor] = useState<string | null>(null);
+    const [feito, setFeito] = useState<string | null>(null);
+    const secao = useRef<HTMLElement>(null);
+    const campo = useRef<HTMLInputElement>(null);
+    useImperativeHandle(ref, () => ({
+        focar: (v?: number) => {
+            if (v) setValor(v);
+            secao.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            campo.current?.focus({ preventScroll: true });
+        },
+    }));
+
+    const calc = useMemo(() => calcularAporte(valor ?? 0, null), [valor]);
+    const erro = !valor || valor <= 0 ? "Informe o valor do aporte." : valor < PLANO.aporteMinimo ? `O aporte mínimo é de ${brl(PLANO.aporteMinimo)}.` : "";
+    const mostrarErro = tentou && !!erro;
+
+    const confirmar = async () => {
+        setTentou(true);
+        setFeito(null);
+        if (erro || !valor) return campo.current?.focus();
+        setEnviando(true);
+        setErroServidor(null);
+        try {
+            await api("POST", "/aportes", { valorCentavos: Math.round(valor * 100), dataAporte: hojeISO() });
+            setFeito(`Aporte de ${brl(valor)} registrado. O contrato já aparece em Meus contratos.`);
+            setValor(null);
+            setTentou(false);
+            onSalvo();
+        } catch (e) {
+            setErroServidor(e instanceof ErroApi ? (Object.values(e.campos)[0] ?? e.message) : "Não foi possível registrar o aporte.");
+        } finally {
+            setEnviando(false);
+        }
+    };
+
+    return (
+        <section ref={secao} className="elev-card elev-novo-aporte" aria-labelledby="titulo-novo-aporte">
+            <p className="elev-novo-aporte-eyebrow">Invista aqui</p>
+            <h2 className="elev-card-title" id="titulo-novo-aporte">
+                Novo aporte
+            </h2>
+            <div className="elev-field">
+                <label htmlFor="ap-valor">Valor do aporte</label>
+                <InputNumber
+                    inputRef={campo}
+                    inputId="ap-valor"
+                    value={valor}
+                    onValueChange={(e) => setValor(e.value ?? null)}
+                    mode="currency"
+                    currency="BRL"
+                    locale="pt-BR"
+                    min={0}
+                    placeholder="R$ 0,00"
+                    invalid={mostrarErro}
+                    className="elev-valor-grande"
+                    pt={{ input: { root: { "aria-describedby": ["ap-valor-ajuda", mostrarErro && "ap-valor-erro"].filter(Boolean).join(" "), ...(mostrarErro ? { "aria-invalid": true } : {}) } } } as object}
+                />
+                <small id="ap-valor-ajuda" className="elev-muted">
+                    Mínimo de {brl(PLANO.aporteMinimo)}
+                </small>
+                {mostrarErro && (
+                    <small id="ap-valor-erro" role="alert" className="elev-erro-campo">
+                        {erro}
+                    </small>
+                )}
+            </div>
+            <div className="elev-sugestoes" role="group" aria-label="Valores sugeridos">
+                {SUGESTOES.map((v) => (
+                    <button key={v} type="button" className={`elev-sugestao${valor === v ? " is-ativa" : ""}`} aria-pressed={valor === v} onClick={() => setValor(v)}>
+                        {brl(v).replace(",00", "")}
+                    </button>
+                ))}
+            </div>
+            <div className="elev-previa">
+                <p className="elev-previa-titulo" id="titulo-previa">Prévia do contrato</p>
+                <dl aria-labelledby="titulo-previa">
+                <div>
+                    <dt>Prazo</dt>
+                    <dd>{PLANO.prazoMeses} meses</dd>
+                </div>
+                <div>
+                    <dt>Rendimento</dt>
+                    <dd>{PLANO.remuneracaoInvestidorMes * 100}% ao mês</dd>
+                </div>
+                <div>
+                    <dt>Crédito mensal</dt>
+                    <dd className="elev-valor-ganho">{brl(calc.remuneracaoMensal)}</dd>
+                </div>
+                <div>
+                    <dt>Total no vencimento</dt>
+                    <dd className="elev-valor-ouro">{brl((valor ?? 0) + calc.remuneracaoTotal)}</dd>
+                </div>
+                <div>
+                    <dt>Consultor</dt>
+                    <dd>{consultor ?? "ELEV (aporte direto)"}</dd>
+                </div>
+                </dl>
+            </div>
+            {erroServidor && <Message severity="error" text={erroServidor} className="elev-msg-bloco" />}
+            {feito && (
+                <p role="status" className="elev-aporte-feito">
+                    <i className="pi pi-check-circle" aria-hidden="true" /> {feito}
+                </p>
+            )}
+            <Button label="Confirmar aporte" loading={enviando} className="elev-btn-light elev-btn-largo" onClick={confirmar} />
+            <p className="elev-muted elev-letra-miuda">O contrato é gerado ao confirmar e fica disponível em Meus contratos. Ambiente de simulação: nenhum valor é cobrado.</p>
+        </section>
+    );
+});
+NovoAporteCard.displayName = "NovoAporteCard";
