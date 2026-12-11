@@ -7,26 +7,89 @@ import { InputNumber } from "primereact/inputnumber";
 import { InputText } from "primereact/inputtext";
 import { Message } from "primereact/message";
 import { api, dataBr, ErroApi, reais } from "../api/cliente";
-import { type Aporte, type Comissao, type Conta, descreverTaxa, NOME_POSICAO } from "../api/tipos";
+import { type Aporte, type Comissao, type Conta, descreverTaxa, NOME_POSICAO, type Posicao } from "../api/tipos";
 import { useApi } from "../api/useApi";
+import { KpiCard } from "../components/KpiCard";
 import { rolavel } from "../components/Tabelas";
-import { Card } from "../components/ui";
+import { baixarArquivo } from "../pdf";
 
-/** Distribuição de um aporte: parcela inicial, uma parcela por mês do contrato e total por beneficiário. */
-const TabelaComissoes = ({ aporte }: { aporte: Aporte }) => {
+const chaveMes = (iso: string) => {
+    const [a, m] = iso.split("-").map(Number) as [number, number];
+    return a * 12 + m - 1;
+};
+const mesAtual = (hoje = new Date()) => hoje.getFullYear() * 12 + hoje.getMonth();
+
+/** O que a comissão paga no mês corrente: a parcela inicial (aporte do mês) ou a parcela mensal do contrato em curso. */
+const devidoNoMes = (a: Aporte, c: Comissao, mes = mesAtual()) => {
+    const ini = chaveMes(a.dataAporte);
+    if (ini === mes) return c.parcelaInicialCentavos;
+    return mes > ini && mes - ini <= a.prazoMeses ? (c.parcelasMensaisCentavos[mes - ini - 1] ?? 0) : 0;
+};
+
+const POSICAO_CLASSE: Record<Posicao, string> = { captador: "elev-valor-ganho", ascendente_1: "elev-valor-ouro", ascendente_2: "elev-forte" };
+
+const csv = (linhas: (string | number)[][]) => linhas.map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+const valorCsv = (centavos: number) => (centavos / 100).toFixed(2).replace(".", ",");
+
+/** Botão do cabeçalho: baixa em CSV o que cada beneficiário recebe neste mês, aporte por aporte. */
+export const BotaoExportarPagamentos = () => {
+    const [gerando, setGerando] = useState(false);
+    const exportar = async () => {
+        setGerando(true);
+        try {
+            const { itens } = await api<{ itens: Aporte[] }>("GET", "/aportes");
+            const linhas = itens.flatMap((a) =>
+                (a.comissoes ?? [])
+                    .map((c) => ({ c, valor: devidoNoMes(a, c) }))
+                    .filter(({ valor }) => valor > 0)
+                    .map(({ c, valor }) => [c.beneficiarioNome, NOME_POSICAO[c.posicao], a.investidorNome, dataBr(a.dataAporte), valorCsv(a.principalCentavos), valorCsv(valor)]),
+            );
+            const conteudo = csv([["Beneficiário", "Posição", "Investidor", "Data do aporte", "Aporte (R$)", "A pagar no mês (R$)"], ...linhas]);
+            baixarArquivo(`pagamentos-comissoes-${new Date().toISOString().slice(0, 7)}.csv`, new Blob(["﻿" + conteudo], { type: "text/csv;charset=utf-8" }));
+        } finally {
+            setGerando(false);
+        }
+    };
+    return <Button label="Exportar pagamentos" icon="pi pi-download" outlined className="elev-btn-ouro elev-btn-acao" loading={gerando} onClick={() => void exportar()} />;
+};
+
+/** Distribuição de um aporte: quem recebe, a parcela inicial, a mensal e o total do contrato. */
+const DistribuicaoAporte = ({ aporte }: { aporte: Aporte }) => {
     const linhas = aporte.comissoes ?? [];
-    const meses = Array.from({ length: aporte.prazoMeses }, (_, i) => i + 1);
+    const titulo = `${aporte.investidorNome} • ${reais(aporte.principalCentavos)}`;
     return (
-        <DataTable value={linhas} dataKey="posicao" className="elev-table" size="small" emptyMessage="Sem beneficiários." pt={rolavel(`Comissões do aporte de ${aporte.investidorNome}`)}>
-            <Column header="Beneficiário" field="beneficiarioNome" />
-            <Column header="Posição" body={(c: Comissao) => NOME_POSICAO[c.posicao]} />
-            <Column header="Taxa" body={(c: Comissao) => descreverTaxa(c)} />
-            <Column header="Inicial" body={(c: Comissao) => reais(c.parcelaInicialCentavos)} />
-            {meses.map((m) => (
-                <Column key={m} header={`Mês ${m}`} body={(c: Comissao) => reais(c.parcelasMensaisCentavos[m - 1] ?? 0)} />
-            ))}
-            <Column header="Total" body={(c: Comissao) => <strong>{reais(c.totalCentavos)}</strong>} />
-        </DataTable>
+        <section className="elev-card elev-distribuicao" aria-label={`Distribuição: ${titulo}`}>
+            <div className="elev-card-head">
+                <div>
+                    <h2 className="elev-card-title">{titulo}</h2>
+                    <p className="elev-muted elev-card-sub">
+                        Aporte em {dataBr(aporte.dataAporte)} · rendimento de {reais(aporte.rendimentoMensalCentavos)} por mês ·{" "}
+                        {aporte.captadorNome ? `captador ${aporte.captadorNome}` : "direto ELEV, sem consultor (sem comissão)"}
+                    </p>
+                </div>
+                <span className="elev-pilula is-ouro">Simulação</span>
+            </div>
+            <DataTable value={linhas} dataKey="posicao" className="elev-table" size="small" emptyMessage="Sem beneficiários: aporte direto com a ELEV." pt={rolavel(`Comissões do aporte de ${aporte.investidorNome}`)}>
+                <Column header="Beneficiário" body={(c: Comissao) => <span className="elev-forte">{c.beneficiarioNome}</span>} />
+                <Column header="Posição" body={(c: Comissao) => <span className={POSICAO_CLASSE[c.posicao]}>{NOME_POSICAO[c.posicao]}</span>} />
+                <Column header="Taxa" body={(c: Comissao) => descreverTaxa(c)} />
+                <Column header="Inicial" body={(c: Comissao) => (c.parcelaInicialCentavos ? reais(c.parcelaInicialCentavos) : "—")} />
+                <Column header="Mensal" body={(c: Comissao) => <span className="elev-valor-ganho">{reais(c.parcelasMensaisCentavos[0] ?? c.parcelaMensalCentavos)}</span>} />
+                <Column header={`Total (${aporte.prazoMeses} meses)`} body={(c: Comissao) => <strong className="elev-forte">{reais(c.totalCentavos)}</strong>} />
+            </DataTable>
+            <p className="elev-distribuicao-totais">
+                <span>
+                    Total da rede: <strong className="elev-forte">{reais(aporte.totalRedeCentavos ?? 0)}</strong>
+                </span>
+                <span>
+                    Rendimento do investidor: <strong className="elev-valor-ouro">{reais(aporte.rendimentoTotalCentavos)}</strong>
+                </span>
+            </p>
+            <p className="elev-muted elev-letra-miuda">
+                No vencimento ({dataBr(aporte.vencimento)}), o investidor recebe {reais(aporte.rendimentoTotalCentavos)} de rendimento + {reais(aporte.principalRestituidoCentavos)} de
+                principal = {reais(aporte.totalNoVencimentoCentavos)}.
+            </p>
+        </section>
     );
 };
 
@@ -41,6 +104,14 @@ export const AdminComissoes = () => {
     const [erros, setErros] = useState<Record<string, string>>({});
     const [erro, setErro] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
+    const [escolhido, setEscolhido] = useState<string | null>(null);
+
+    const itens = aportes.dados?.itens ?? [];
+    const aberto = itens.find((a) => a.id === escolhido) ?? itens[0];
+    const mes = mesAtual();
+    const aPagar = itens.reduce((s, a) => s + (a.comissoes ?? []).reduce((t, c) => t + devidoNoMes(a, c, mes), 0), 0);
+    const doMes = itens.filter((a) => chaveMes(a.dataAporte) === mes);
+    const semComissao = itens.filter((a) => !a.captadorNome).length;
 
     const simular = async (e: FormEvent) => {
         e.preventDefault();
@@ -48,7 +119,8 @@ export const AdminComissoes = () => {
         setErro(null);
         setErros({});
         try {
-            await api("POST", "/aportes", { investidorId, valorCentavos: Math.round((valor ?? 0) * 100), dataAporte: data });
+            const novo = await api<Aporte>("POST", "/aportes", { investidorId, valorCentavos: Math.round((valor ?? 0) * 100), dataAporte: data });
+            setEscolhido(novo.id);
             void aportes.recarregar();
         } catch (err) {
             if (err instanceof ErroApi) {
@@ -62,59 +134,118 @@ export const AdminComissoes = () => {
 
     return (
         <>
-            <Card title="Simular aporte">
-                <p className="elev-muted" style={{ marginTop: -6 }}>
-                    Contrato de 12 meses. Investidor: 3% a.m. de juros simples sobre o principal. Rede, sobre o rendimento mensal do investidor: captador 5% do aporte
-                    uma vez + 20% do rendimento; ascendente imediato 15% do rendimento; 2º ascendente 10% do rendimento. Ascendentes ausentes são omitidos; investidor
-                    sem consultor (direto ELEV) não gera comissão. Aportes antigos seguem o Modelo A.
-                </p>
-                <form onSubmit={simular} noValidate className="elev-form-linha">
-                    <div className="elev-field">
-                        <label htmlFor="sim-investidor">Investidor</label>
-                        <Dropdown
-                            inputId="sim-investidor"
-                            value={investidorId}
-                            options={investidores}
-                            optionLabel="nome"
-                            optionValue="id"
-                            onChange={(e) => setInvestidorId(e.value)}
-                            placeholder="Escolha"
-                            filter
-                            pt={{ select: { "aria-hidden": true } } as object}
-                            invalid={!!erros.investidorId}
-                            itemTemplate={(c: Conta) => `${c.nome} • captador: ${c.indicadorNome ?? "direto ELEV"}`}
-                        />
-                        {erros.investidorId && <small className="elev-erro-campo">{erros.investidorId}</small>}
+            <section aria-label="Indicadores de comissões" className="elev-row elev-kpis elev-kpis-visao elev-kpis-comissoes">
+                <KpiCard label="A pagar este mês" value={aportes.dados ? reais(aPagar) : "…"} icon="pi pi-wallet" tone="green" contexto="comissões de toda a rede" />
+                <KpiCard
+                    label="Aportes no mês"
+                    value={aportes.dados ? String(doMes.length) : "…"}
+                    icon="pi pi-calendar"
+                    contexto={`${reais(doMes.reduce((s, a) => s + a.principalCentavos, 0))} captados`}
+                />
+                <KpiCard label="Aportes sem comissão" value={aportes.dados ? String(semComissao) : "…"} icon="pi pi-building" contexto="direto ELEV" />
+                <KpiCard label="Modelo vigente" value="20 · 15 · 10" icon="pi pi-percentage" contexto="% do rendimento" />
+            </section>
+
+            <div className="elev-row elev-comissoes-linha">
+                <section className="elev-card elev-simular" aria-labelledby="titulo-simular">
+                    <h2 className="elev-card-title" id="titulo-simular">
+                        Simular aporte
+                    </h2>
+                    <form onSubmit={simular} noValidate className="elev-simular-form">
+                        <div className="elev-field">
+                            <label htmlFor="sim-investidor">Investidor</label>
+                            <Dropdown
+                                inputId="sim-investidor"
+                                value={investidorId}
+                                options={investidores}
+                                optionLabel="nome"
+                                optionValue="id"
+                                onChange={(e) => setInvestidorId(e.value)}
+                                placeholder="Escolha"
+                                filter
+                                pt={{ select: { "aria-hidden": true } } as object}
+                                invalid={!!erros.investidorId}
+                                itemTemplate={(c: Conta) => `${c.nome} • captador: ${c.indicadorNome ?? "direto ELEV"}`}
+                            />
+                            {erros.investidorId && <small className="elev-erro-campo">{erros.investidorId}</small>}
+                        </div>
+                        <div className="elev-field">
+                            <label htmlFor="sim-valor">Valor (R$)</label>
+                            <InputNumber inputId="sim-valor" value={valor} onValueChange={(e) => setValor(e.value ?? null)} mode="currency" currency="BRL" locale="pt-BR" min={0} invalid={!!erros.valorCentavos} />
+                            {erros.valorCentavos && <small className="elev-erro-campo">{erros.valorCentavos}</small>}
+                        </div>
+                        <div className="elev-field">
+                            <label htmlFor="sim-data">Data do aporte</label>
+                            <InputText id="sim-data" type="date" value={data} onChange={(e) => setData(e.target.value)} invalid={!!erros.dataAporte} />
+                            {erros.dataAporte && <small className="elev-erro-campo">{erros.dataAporte}</small>}
+                        </div>
+                        <Button type="submit" label="Simular" className="elev-btn-light elev-btn-neon" loading={enviando} />
+                    </form>
+                    {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
+                    <div className="elev-regra-atual">
+                        <p className="elev-eyebrow-ouro elev-regra-titulo">Regra atual</p>
+                        <p>
+                            <strong className="elev-valor-ganho">Captador:</strong> 5% do aporte uma vez + 20% do rendimento mensal
+                        </p>
+                        <p>
+                            <strong className="elev-valor-ouro">1º ascendente:</strong> 15% do rendimento mensal
+                        </p>
+                        <p>
+                            <strong className="elev-forte">2º ascendente:</strong> 10% do rendimento mensal
+                        </p>
+                        <p className="elev-muted">
+                            Rendimento do investidor: 3% ao mês por 12 meses. Ascendentes ausentes são omitidos; investidor direto ELEV não gera comissão. Aportes antigos seguem
+                            o Modelo A.
+                        </p>
                     </div>
-                    <div className="elev-field">
-                        <label htmlFor="sim-valor">Valor (R$)</label>
-                        <InputNumber inputId="sim-valor" value={valor} onValueChange={(e) => setValor(e.value ?? null)} mode="currency" currency="BRL" locale="pt-BR" min={0} invalid={!!erros.valorCentavos} />
-                        {erros.valorCentavos && <small className="elev-erro-campo">{erros.valorCentavos}</small>}
-                    </div>
-                    <div className="elev-field">
-                        <label htmlFor="sim-data">Data do aporte</label>
-                        <InputText id="sim-data" type="date" value={data} onChange={(e) => setData(e.target.value)} invalid={!!erros.dataAporte} />
-                        {erros.dataAporte && <small className="elev-erro-campo">{erros.dataAporte}</small>}
-                    </div>
-                    <Button type="submit" label="Simular" icon="pi pi-calculator" className="elev-btn-light" loading={enviando} />
-                </form>
-                {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
-            </Card>
+                </section>
+
+                {aberto ? (
+                    <DistribuicaoAporte aporte={aberto} />
+                ) : (
+                    <section className="elev-card" aria-label="Distribuição">
+                        <p className="elev-vazio">{aportes.carregando ? "Carregando…" : "Nenhum aporte simulado ainda. Simule um ao lado."}</p>
+                    </section>
+                )}
+            </div>
 
             {aportes.erro && <Message severity="error" text={aportes.erro} />}
-            {aportes.dados?.itens.length === 0 && <p className="elev-muted">Nenhum aporte simulado ainda.</p>}
-            {aportes.dados?.itens.map((a) => (
-                <Card key={a.id} title={`${a.investidorNome} • ${reais(a.principalCentavos)}`}>
-                    <p className="elev-muted" style={{ marginTop: -6 }}>
-                        Aporte em {dataBr(a.dataAporte)}, vencimento {dataBr(a.vencimento)} • {a.captadorNome ? `captador ${a.captadorNome}` : "direto ELEV, sem consultor (sem comissão)"} • investidor recebe {reais(a.rendimentoTotalCentavos)} de rendimento +{" "}
-                        {reais(a.principalRestituidoCentavos)} de principal = <strong>{reais(a.totalNoVencimentoCentavos)}</strong>
-                    </p>
-                    <TabelaComissoes aporte={a} />
-                    <p className="elev-total-rede">
-                        Total da rede: <strong>{reais(a.totalRedeCentavos ?? 0)}</strong>
-                    </p>
-                </Card>
-            ))}
+            <section className="elev-card" aria-labelledby="titulo-aportes-registrados">
+                <h2 className="elev-card-title" id="titulo-aportes-registrados">
+                    Aportes registrados
+                </h2>
+                <DataTable
+                    value={itens}
+                    loading={aportes.carregando}
+                    dataKey="id"
+                    className="elev-table"
+                    size="small"
+                    responsiveLayout="stack"
+                    breakpoint="760px"
+                    emptyMessage="Nenhum aporte simulado ainda."
+                    pt={rolavel("Tabela de aportes registrados")}
+                >
+                    <Column header="Investidor" body={(a: Aporte) => <span className="elev-forte">{a.investidorNome}</span>} />
+                    <Column header="Aporte" body={(a: Aporte) => reais(a.principalCentavos)} />
+                    <Column header="Data" body={(a: Aporte) => dataBr(a.dataAporte)} />
+                    <Column header="Captador" body={(a: Aporte) => a.captadorNome ?? <span className="elev-valor-ouro">Direto ELEV</span>} />
+                    <Column header="Comissão no ciclo" body={(a: Aporte) => <strong className="elev-forte">{a.captadorNome ? reais(a.totalRedeCentavos ?? 0) : "Sem comissão"}</strong>} />
+                    <Column
+                        header={<span className="p-hidden-accessible">Ações</span>}
+                        body={(a: Aporte) => (
+                            <Button
+                                label="Ver"
+                                size="small"
+                                outlined
+                                className="elev-btn-ghost"
+                                aria-label={`Ver distribuição do aporte de ${a.investidorNome} • ${reais(a.principalCentavos)}`}
+                                aria-pressed={aberto?.id === a.id}
+                                onClick={() => setEscolhido(a.id)}
+                            />
+                        )}
+                    />
+                </DataTable>
+            </section>
         </>
     );
 };

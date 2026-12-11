@@ -10,19 +10,21 @@ import { InputTextarea } from "primereact/inputtextarea";
 import { Message } from "primereact/message";
 import { SelectButton } from "primereact/selectbutton";
 import { TabPanel, TabView } from "primereact/tabview";
-import { Tag } from "primereact/tag";
 import { api, cpfFormatado, dataBr, ErroApi } from "../api/cliente";
 import { type Conta, NOME_PERFIL, type Perfil, type Solicitacao, type Usuario } from "../api/tipos";
 import { useApi } from "../api/useApi";
 import { DADOS_VAZIOS, FormDadosPessoais, montarFormulario } from "../components/FormDadosPessoais";
 import { rolavel } from "../components/Tabelas";
-import { Card } from "../components/ui";
+import { KpiCard } from "../components/KpiCard";
 
-const STATUS_SOL: Record<Solicitacao["status"], { rotulo: string; sev: "warning" | "success" | "danger" }> = {
-    pendente: { rotulo: "Pendente", sev: "warning" },
-    aprovada: { rotulo: "Aprovada", sev: "success" },
-    recusada: { rotulo: "Recusada", sev: "danger" },
+const STATUS_SOL: Record<Solicitacao["status"], { rotulo: string; classe: string }> = {
+    pendente: { rotulo: "Pendente", classe: "is-ouro" },
+    aprovada: { rotulo: "Aprovada", classe: "is-ativo" },
+    recusada: { rotulo: "Recusada", classe: "is-erro" },
 };
+
+/** CPF com o meio à mostra (***.482.117-**), como na lista do design. */
+const cpfMascarado = (cpf: string) => cpfFormatado(cpf).replace(/^\d{3}/, "***").replace(/\d{2}$/, "**");
 
 /** Abre o documento (rota só de admin) numa aba nova, sem expor URL pública. */
 const abrirDocumento = async (id: string) => {
@@ -103,7 +105,7 @@ const LinksGeraisElev = () => {
         }
     };
     return (
-        <Card title="Link de cadastro da ELEV">
+        <div className="elev-links-gerais">
             {(links.erro || erro) && <Message severity="error" text={links.erro ?? erro ?? ""} className="elev-msg-bloco" />}
             {LINKS_GERAIS.map(({ tipo, titulo, texto }) => {
                 const l = links.dados?.[tipo];
@@ -145,19 +147,22 @@ const LinksGeraisElev = () => {
             <p className="elev-sr" aria-live="polite">
                 {aviso}
             </p>
-        </Card>
+        </div>
     );
 };
 
 const nomeIndicador = (s: Solicitacao) => s.indicadorNome ?? (s.origem === "link_geral" ? "Link geral da ELEV" : "—");
+const nomeOrigem = (s: Solicitacao) => (s.origem === "link_geral" ? "Link geral da ELEV" : "Link de consultor");
 
-export const AdminCadastros = ({ usuario }: { usuario: Usuario }) => {
+/** Ações do cabeçalho da página (ficam no PageHeader, fora deste componente). */
+export type AcaoCadastros = "links" | "nova" | null;
+
+export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; acao: AcaoCadastros; onAcao: (a: AcaoCadastros) => void }) => {
     const [aba, setAba] = useState(0);
     const [filtro, setFiltro] = useState<"pendente" | "todas">("pendente");
     const sols = useApi(() => api<{ itens: Solicitacao[] }>("GET", `/admin/solicitacoes?status=${filtro}`), [filtro]);
     const contas = useApi(() => api<{ itens: Conta[] }>("GET", "/admin/contas"));
     const [aberta, setAberta] = useState<Solicitacao | null>(null);
-    const [novaConta, setNovaConta] = useState(false);
     const [editando, setEditando] = useState<Conta | null>(null);
     const [linkGerado, setLinkGerado] = useState<{ nome: string; link: string } | null>(null);
 
@@ -167,6 +172,10 @@ export const AdminCadastros = ({ usuario }: { usuario: Usuario }) => {
     };
     const consultores = (contas.dados?.itens ?? []).filter((c) => c.perfil === "consultor" && c.status === "ativo");
     const pendentes = (sols.dados?.itens ?? []).filter((s) => s.status === "pendente").length;
+    const ativas = (contas.dados?.itens ?? []).filter((c) => c.status === "ativo");
+    const investidores = ativas.filter((c) => c.perfil === "usuario");
+    const semConsultor = investidores.filter((c) => !c.indicadorId).length;
+    const kpi = (n: number) => (contas.dados ? String(n) : "…");
 
     const [avisoContas, setAvisoContas] = useState<{ sev: "success" | "error"; texto: string } | null>(null);
     const revogarLinks = async (c: Conta) => {
@@ -186,24 +195,33 @@ export const AdminCadastros = ({ usuario }: { usuario: Usuario }) => {
 
     return (
         <>
-            <TabView activeIndex={aba} onTabChange={(e) => setAba(e.index)} className="elev-abas">
+            <section aria-label="Indicadores" className="elev-row elev-kpis elev-kpis-visao elev-kpis-cadastros">
+                <KpiCard label="Aguardando análise" value={sols.dados ? String(pendentes) : "…"} icon="pi pi-inbox" contexto={pendentes === 1 ? "cadastro para analisar" : "cadastros para analisar"} />
+                <KpiCard label="Investidores ativos" value={kpi(investidores.length)} icon="pi pi-users" />
+                <KpiCard label="Consultores ativos" value={kpi(consultores.length)} icon="pi pi-sitemap" />
+                <KpiCard label="Sem consultor" value={kpi(semConsultor)} icon="pi pi-user" contexto="investidores direto com a ELEV" />
+            </section>
+            <section className="elev-card elev-cadastros" aria-label="Cadastros e contas">
+            {aba === 0 && (
+                <div className="elev-cadastros-filtro">
+                    <span id="filtro-solicitacoes" className="elev-muted">
+                        Mostrar
+                    </span>
+                    <SelectButton
+                        value={filtro}
+                        onChange={(e) => e.value && setFiltro(e.value)}
+                        options={[
+                            { label: "Pendentes", value: "pendente" },
+                            { label: "Todas", value: "todas" },
+                        ]}
+                        aria-label="Filtrar solicitações"
+                        className="elev-select"
+                    />
+                </div>
+            )}
+            <TabView activeIndex={aba} onTabChange={(e) => setAba(e.index)} className="elev-abas elev-abas-pilula">
                 <TabPanel header={`Solicitações${filtro === "pendente" && sols.dados ? ` (${pendentes})` : ""}`}>
-                    <LinksGeraisElev />
-                    <Card
-                        title="Cadastros recebidos"
-                        actions={
-                            <SelectButton
-                                value={filtro}
-                                onChange={(e) => e.value && setFiltro(e.value)}
-                                options={[
-                                    { label: "Pendentes", value: "pendente" },
-                                    { label: "Todas", value: "todas" },
-                                ]}
-                                aria-label="Filtrar solicitações"
-                                className="elev-select"
-                            />
-                        }
-                    >
+                    <div>
                         {sols.erro && <Message severity="error" text={sols.erro} />}
                         <DataTable
                             value={sols.dados?.itens ?? []}
@@ -213,11 +231,23 @@ export const AdminCadastros = ({ usuario }: { usuario: Usuario }) => {
                             className="elev-table" responsiveLayout="stack" breakpoint="760px" size="small"
                             pt={rolavel("Solicitações de cadastro")}
                         >
-                            <Column header="Nome" field="nome" />
+                            <Column
+                                header="Nome"
+                                body={(s: Solicitacao) => (
+                                    <span className="elev-nome-cpf">
+                                        <span className="elev-forte">{s.nome}</span>
+                                        <span className="elev-muted">{cpfMascarado(s.cpf)}</span>
+                                    </span>
+                                )}
+                            />
                             <Column header="Tipo" body={(s: Solicitacao) => (s.perfilSolicitado === "consultor" ? "Consultor" : "Investidor")} />
-                            <Column header="Indicado por" body={nomeIndicador} />
+                            <Column header="Origem" body={nomeOrigem} />
+                            <Column
+                                header="Indicado por"
+                                body={(s: Solicitacao) => (s.indicadorNome ? s.indicadorNome : s.origem === "link_geral" ? <span className="elev-valor-ganho">Direto ELEV</span> : "—")}
+                            />
                             <Column header="Enviado em" body={(s: Solicitacao) => dataBr(s.criadoEm)} />
-                            <Column header="Status" body={(s: Solicitacao) => <Tag value={STATUS_SOL[s.status].rotulo} severity={STATUS_SOL[s.status].sev} />} />
+                            <Column header="Status" body={(s: Solicitacao) => <span className={`elev-pilula ${STATUS_SOL[s.status].classe}`}>{STATUS_SOL[s.status].rotulo}</span>} />
                             <Column
                                 header={<span className="p-hidden-accessible">Ações</span>}
                                 body={(s: Solicitacao) => (
@@ -225,10 +255,10 @@ export const AdminCadastros = ({ usuario }: { usuario: Usuario }) => {
                                 )}
                             />
                         </DataTable>
-                    </Card>
+                    </div>
                 </TabPanel>
                 <TabPanel header="Contas">
-                    <Card title="Contas" actions={<Button label="Nova conta" icon="pi pi-plus" size="small" className="elev-btn-light" onClick={() => setNovaConta(true)} />}>
+                    <div>
                         {contas.erro && <Message severity="error" text={contas.erro} />}
                         {avisoContas && <Message severity={avisoContas.sev} text={avisoContas.texto} className="elev-msg-bloco" role="status" />}
                         <DataTable value={contas.dados?.itens ?? []} loading={contas.carregando} dataKey="id" className="elev-table" responsiveLayout="stack" breakpoint="760px" size="small" pt={rolavel("Contas")}>
@@ -254,9 +284,14 @@ export const AdminCadastros = ({ usuario }: { usuario: Usuario }) => {
                                 )}
                             />
                         </DataTable>
-                    </Card>
+                    </div>
                 </TabPanel>
             </TabView>
+            </section>
+
+            <Dialog visible={acao === "links"} onHide={() => onAcao(null)} header="Links de cadastro" className="elev-dialog" style={{ width: "min(640px, 96vw)" }}>
+                <LinksGeraisElev />
+            </Dialog>
 
             {aberta && (
                 <AnaliseSolicitacao
@@ -269,10 +304,10 @@ export const AdminCadastros = ({ usuario }: { usuario: Usuario }) => {
                     }}
                 />
             )}
-            {novaConta && (
+            {acao === "nova" && (
                 <NovaConta
                     consultores={consultores}
-                    onFechar={() => setNovaConta(false)}
+                    onFechar={() => onAcao(null)}
                     onCriada={() => {
                         void contas.recarregar();
                     }}
@@ -364,7 +399,11 @@ const AnaliseSolicitacao = ({
     const endereco = `${sol.logradouro}, ${sol.numero}${sol.complemento ? ` – ${sol.complemento}` : ""} • ${sol.bairro} • ${sol.cidade}/${sol.uf} • CEP ${sol.cep.replace(/(\d{5})(\d{3})/, "$1-$2")}`;
 
     return (
-        <Dialog visible onHide={onFechar} header={`Cadastro de ${sol.nome}`} className="elev-dialog" style={{ width: "min(640px, 96vw)" }}>
+        <Dialog visible onHide={onFechar} header={`Cadastro de ${sol.nome}`} className="elev-dialog elev-analise" style={{ width: "min(640px, 96vw)" }}>
+            <p className="elev-analise-origem">
+                <span className="elev-eyebrow-ouro">Análise do cadastro</span>
+                {sol.origem === "link_geral" ? "Veio pelo link geral da ELEV" : "Veio pelo link de um consultor"} · {sol.indicadorNome ?? "sem consultor"}
+            </p>
             <dl className="elev-dados">
                 <Dado
                     rotulo="Veio pelo link"
@@ -420,8 +459,8 @@ const AnaliseSolicitacao = ({
                                 value={perfil}
                                 onChange={(e) => e.value && setPerfil(e.value)}
                                 options={[
-                                    { label: "Consultor", value: "consultor" },
                                     { label: "Investidor", value: "usuario" },
+                                    { label: "Consultor", value: "consultor" },
                                 ]}
                                 aria-labelledby="perfil-aprovacao"
                                 className="elev-select"
@@ -472,7 +511,7 @@ const AnaliseSolicitacao = ({
                         <Button
                             label={sol.status === "aprovada" ? "Aprovar de novo" : "Aprovar"}
                             icon="pi pi-check"
-                            className="elev-btn-light"
+                            className="elev-btn-light elev-btn-neon"
                             loading={enviando}
                             onClick={() => void aprovar()}
                         />
