@@ -36,7 +36,7 @@ test.describe("Saque agora — admin vê a prévia", () => {
         page.on("request", (r) => r.method() === "POST" && r.url().includes("/api/saques") && posts.push(r.url()));
         await page.getByRole("button", { name: "Sacar tudo" }).click();
         await page.getByRole("button", { name: "Pedir saque" }).click();
-        await expect(page.getByRole("status").filter({ hasText: "Prévia" })).toContainText("Só investidores pedem saque");
+        await expect(page.getByRole("status").filter({ hasText: "Prévia" })).toContainText("Só investidores e consultores pedem saque");
         expect(posts).toEqual([]);
         await expect(page.getByRole("region", { name: "Tabela de pedidos de saque" })).toContainText("Em análise");
         await conferirLayout(page, "saque-agora", info.project.name);
@@ -125,5 +125,28 @@ test.describe("Saque de verdade: Ivo pede, o admin paga um e recusa outro", () =
         await expect(pedidos).toContainText("Pago");
         await expect(pedidos).toContainText("Recusado");
         await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 3.477,00");
+    });
+});
+
+test.describe("Saque de comissão — consultora Ana", () => {
+    test.use({ storageState: estadoDe("consultor") });
+
+    test("“Sacar comissões” abre o saque com as comissões creditadas; o pedido entra como Comissão", async ({ page }, info) => {
+        await abrirPagina(page, "Minha equipe");
+        await page.getByRole("button", { name: "Sacar comissões" }).click();
+        await expect(page.getByRole("heading", { level: 1, name: "Saque agora" })).toBeVisible();
+        await expect(page.getByText("Resgate suas comissões de forma simples.")).toBeVisible();
+        await expect(page.getByText("Você pode sacar as comissões já creditadas")).toBeVisible();
+        // Ana captou Iara (R$ 100.000 em 01/12/2026): parcela inicial de 5% = R$ 5.000 já creditada
+        const disponivel = await page.locator(".elev-saque-disponivel strong").textContent();
+        expect(Number(disponivel!.replace(/[^\d,]/g, "").replace(",", "."))).toBeGreaterThanOrEqual(5_000);
+        await expect(page.getByRole("status").filter({ hasText: "Prévia" })).toHaveCount(0);
+
+        test.skip(info.project.name !== "desktop", "o pedido muda os dados da API; roda uma vez só");
+        await page.getByLabel("Valor do saque").fill("321");
+        await page.getByLabel("Valor do saque").blur();
+        await page.getByRole("button", { name: "Pedir saque" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "Pedido de saque" })).toContainText("R$ 321,00");
+        await expect(page.getByRole("region", { name: "Tabela de pedidos de saque" })).toContainText("Em análise");
     });
 });

@@ -34,7 +34,10 @@ const PASSOS = [
     { titulo: "O dinheiro cai na sua conta", texto: "Você recebe o comprovante no extrato." },
 ];
 
-/** Tela "Saque agora": o investidor pede o saque dos rendimentos creditados (e do capital dos contratos vencidos). */
+/**
+ * Tela "Saque agora": o investidor pede o saque dos rendimentos creditados (e do capital dos contratos vencidos);
+ * o consultor, das comissões já creditadas. `previa` (admin): dados de exemplo, sem registrar.
+ */
 export const SaqueAgora = ({ previa }: { previa: boolean }) => {
     const real = useApi(() => (previa ? Promise.resolve(EXEMPLO) : api<MeuSaque>("GET", "/saques")), [previa]);
     const dados = real.dados;
@@ -60,7 +63,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
         setErroServidor(null);
         if (erro || !valor) return document.getElementById("saque-valor")?.focus();
         if (previa) {
-            setFeito(`Prévia: um saque de ${reais(Math.round(valor * 100))} entraria na fila do financeiro. Só investidores pedem saque.`);
+            setFeito(`Prévia: um saque de ${reais(Math.round(valor * 100))} entraria na fila do financeiro. Só investidores e consultores pedem saque.`);
             return;
         }
         setEnviando(true);
@@ -155,7 +158,10 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                 )}
                 <Button label="Pedir saque" loading={enviando} className="elev-btn-light elev-btn-largo" onClick={() => void pedir()} />
                 <p className="elev-muted elev-letra-miuda">
-                    Você pode sacar os rendimentos já creditados. O capital de cada contrato fica disponível no vencimento. Ambiente de simulação: nenhum Pix é enviado.
+                    {dados.origem === "comissoes"
+                        ? "Você pode sacar as comissões já creditadas: a parcela inicial na data do aporte e as mensais a cada mês, só de aportes com pagamento confirmado."
+                        : "Você pode sacar os rendimentos já creditados. O capital de cada contrato fica disponível no vencimento."}{" "}
+                    Ambiente de simulação: nenhum Pix é enviado.
                 </p>
             </section>
 

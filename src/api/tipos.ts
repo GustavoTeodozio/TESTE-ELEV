@@ -126,6 +126,8 @@ export type MeuSaque = {
     taxaCentavos: number;
     chaves: { tipo: "cpf" | "email"; mascara: string }[];
     pedidos: PedidoSaque[];
+    /** de onde vem o saldo: rendimentos (investidor) ou comissões (consultor) */
+    origem?: "rendimentos" | "comissoes";
 };
 export type SaqueNaFila = PedidoSaque & { usuarioId: string; usuarioNome: string; analisadoEm: string | null };
 export type FilaSaques = {

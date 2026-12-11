@@ -192,9 +192,11 @@ Feito:
   dentro do ramo do consultor captador (com o capital em contratos ativos) e os diretos da ELEV num grupo
   "Direto ELEV"; a busca acha consultor ou investidor. Ficou em lista de árvore (funciona no celular); o formato
   organograma não foi feito.
+- **Saque de comissão (consultor)**: "Sacar comissões" na Minha equipe abre a mesma tela de saque; o disponível é a
+  parcela inicial (na data do aporte) mais as mensais já creditadas, só de aportes confirmados, menos os saques não
+  recusados. O pedido entra na fila do admin como "Comissão".
 
 Falta:
-- **Saque de comissão (consultor)**: o tipo "Comissão" já existe na fila de saques, mas o consultor ainda não pede.
 - Tela do admin para tratar os pedidos LGPD (encerramento e revogação) gravados em `pedidos_titular`.
 
 Cada item em commit próprio, com testes de API e de tela.

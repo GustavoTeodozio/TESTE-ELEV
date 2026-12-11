@@ -73,8 +73,10 @@ describe("Saque do investidor", () => {
         expect((await inv.get("/api/saques")).corpo.disponivelCentavos).toBe(0);
     });
 
-    it("consultor e admin não pedem saque de investidor; investidor não vê a fila", async () => {
-        expect((await consultor.post("/api/saques", { valorCentavos: 100_00, chavePix: "cpf" })).status).toBe(403);
+    it("admin não pede saque; consultor sem comissão creditada não tem saldo; investidor não vê a fila", async () => {
+        const semSaldo = await consultor.post("/api/saques", { valorCentavos: 100_00, chavePix: "cpf" });
+        expect(semSaldo.status).toBe(422);
+        expect(semSaldo.corpo.erro.campos.valorCentavos).toMatch(/ainda não tem saldo/);
         expect((await adm.post("/api/saques", { valorCentavos: 100_00, chavePix: "cpf" })).status).toBe(403);
         expect((await inv.get("/api/admin/saques")).status).toBe(403);
         expect((await t.anon.get("/api/saques")).status).toBe(401);

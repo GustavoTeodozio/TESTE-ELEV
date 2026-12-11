@@ -106,6 +106,8 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                                 </>
                             ) : page === "equipe" && usuario.perfil === "admin" ? (
                                 <BotaoExportarRede />
+                            ) : page === "equipe" ? (
+                                <Button label="Sacar comissões" icon="pi pi-arrow-down" outlined className="elev-btn-ghost elev-btn-acao" onClick={() => setPage("saque")} />
                             ) : page === "saques" ? (
                                 <BotaoExportarFila />
                             ) : page === "comissoes" ? (
@@ -123,6 +125,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                         }
                         {...titulos[page]}
                         {...(page === "equipe" && usuario.perfil === "admin" ? { title: "Rede completa", description: "Todos os consultores e quem indicou quem." } : {})}
+                        {...(page === "saque" && usuario.perfil === "consultor" ? { description: "Resgate suas comissões de forma simples." } : {})}
                         saudacao={page === "overview" ? `Olá, ${usuario.nome.split(/\s+/)[0]}. Seu patrimônio está crescendo.` : undefined}
                     />
                     {usuario.perfil === "admin" && PAGINAS_INVESTIDOR.includes(page) && (
@@ -184,7 +187,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "lotes" && <AdminLotes />}
 
-                    {page === "saque" && <SaqueAgora previa={usuario.perfil !== "usuario"} />}
+                    {page === "saque" && <SaqueAgora previa={usuario.perfil === "admin"} />}
 
                     {page === "simulador" && <Simulador onInvestir={novoAporte} />}
 

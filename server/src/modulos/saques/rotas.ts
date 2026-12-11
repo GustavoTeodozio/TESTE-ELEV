@@ -7,7 +7,8 @@ import { analisarSaque, filaDeSaques, meuSaque, pedirSaque } from "./servico";
 const STATUS: (StatusSaque | "todos")[] = ["pendente", "aprovado", "pago", "recusado", "todos"];
 
 export const rotasSaques = (app: FastifyInstance, ctx: Contexto) => {
-    const investidor = { preHandler: exigir("usuario") };
+    // investidor saca rendimentos e capital vencido; consultor saca comissões
+    const investidor = { preHandler: exigir("usuario", "consultor") };
     const admin = { preHandler: exigir("admin") };
 
     app.get("/api/saques", investidor, async (req) => meuSaque(ctx, usuarioDe(req)));
