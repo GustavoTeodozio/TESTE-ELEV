@@ -4,7 +4,7 @@ import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
 import { InputNumber } from "primereact/inputnumber";
 import { Message } from "primereact/message";
-import { api, dataBr, ErroApi, reais } from "../api/cliente";
+import { api, baixarDaApi, dataBr, ErroApi, reais } from "../api/cliente";
 import type { Aporte } from "../api/tipos";
 import { brl, calcularAporte, dataBR, PLANO } from "../data";
 import { KpiCard } from "./KpiCard";
@@ -53,7 +53,39 @@ export const KpisInvestimentos = ({ aportes, hoje = new Date() }: { aportes: Apo
 };
 
 /** Tabela "Meus contratos": cada aporte gera um contrato de 12 meses. */
-export const ContratosCard = ({ aportes, carregando, erro }: { aportes: Aporte[]; carregando: boolean; erro: string | null }) => {
+/** Botões do contrato de um aporte: o PDF gerado pelo sistema e, quando anexado, o assinado. */
+export const BotoesContrato = ({ a }: { a: Aporte }) => {
+    const [erro, setErro] = useState<string | null>(null);
+    const baixar = (caminho: string, nome: string) => {
+        setErro(null);
+        baixarDaApi(caminho, nome).catch((e: unknown) => setErro(e instanceof ErroApi ? e.message : "Não foi possível baixar."));
+    };
+    const quando = dataBr(a.dataAporte);
+    return (
+        <span className="elev-contrato-botoes">
+            <Button label="Contrato" icon="pi pi-file-pdf" text size="small" aria-label={`Baixar contrato do aporte de ${quando}, ${reais(a.principalCentavos)}`} onClick={() => baixar(`/aportes/${a.id}/contrato`, "contrato-elev.pdf")} />
+            {a.contratoAssinadoEm && (
+                <Button
+                    label="Assinado"
+                    icon="pi pi-verified"
+                    text
+                    size="small"
+                    aria-label={`Baixar contrato assinado do aporte de ${quando}, ${reais(a.principalCentavos)}`}
+                    onClick={() => baixar(`/aportes/${a.id}/contrato-assinado`, "contrato-elev-assinado.pdf")}
+                />
+            )}
+            {erro && (
+                <small className="elev-erro-campo" role="alert">
+                    {erro}
+                </small>
+            )}
+        </span>
+    );
+};
+
+const aguardando = (a: Aporte) => a.status === "aguardando_pagamento";
+
+export const ContratosCard = ({ aportes, carregando, erro, exemplo = false }: { aportes: Aporte[]; carregando: boolean; erro: string | null; exemplo?: boolean }) => {
     const hoje = new Date();
     return (
         <section className="elev-card elev-contratos" aria-labelledby="titulo-contratos">
@@ -78,11 +110,20 @@ export const ContratosCard = ({ aportes, carregando, erro }: { aportes: Aporte[]
                 <Column header="Valor" body={(a: Aporte) => reais(a.principalCentavos)} />
                 <Column header="Taxa" body={(a: Aporte) => `${(a.taxaInvestidorMesBps / 100).toLocaleString("pt-BR")}% a.m.`} />
                 <Column header="Vencimento" body={(a: Aporte) => dataBr(a.vencimento)} />
-                <Column header="Rendido" body={(a: Aporte) => <span className="elev-valor-ganho">{reais(mesesCreditados(a, hoje) * a.rendimentoMensalCentavos)}</span>} />
+                <Column header="Rendido" body={(a: Aporte) => (aguardando(a) ? <span className="elev-muted">—</span> : <span className="elev-valor-ganho">{reais(mesesCreditados(a, hoje) * a.rendimentoMensalCentavos)}</span>)} />
                 <Column
                     header="Status"
-                    body={(a: Aporte) => (encerrado(a, hoje) ? <span className="elev-pilula">Encerrado</span> : <span className="elev-pilula is-ativo">Ativo</span>)}
+                    body={(a: Aporte) =>
+                        aguardando(a) ? (
+                            <span className="elev-pilula is-ouro">Aguardando pagamento</span>
+                        ) : encerrado(a, hoje) ? (
+                            <span className="elev-pilula">Encerrado</span>
+                        ) : (
+                            <span className="elev-pilula is-ativo">Ativo</span>
+                        )
+                    }
                 />
+                {!exemplo && <Column header="Contrato" body={(a: Aporte) => <BotoesContrato a={a} />} />}
             </DataTable>
         </section>
     );
@@ -125,7 +166,7 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
         setErroServidor(null);
         try {
             await api("POST", "/aportes", { valorCentavos: Math.round(valor * 100), dataAporte: hojeISO() });
-            setFeito(`Aporte de ${brl(valor)} registrado. O contrato já aparece em Meus contratos.`);
+            setFeito(`Aporte de ${brl(valor)} registrado. Ele começa a render quando a ELEV confirmar o pagamento; o contrato já está em Meus contratos.`);
             setValor(null);
             setTentou(false);
             onSalvo();

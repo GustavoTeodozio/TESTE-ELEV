@@ -179,9 +179,14 @@ Feito:
   percentuais salvos de uma vez (os abertos precisam somar 100%). O cartão "Carteira" do investidor e o relatório da
   Rentabilidade leem o ciclo vigente (o mais recente já iniciado); enquanto não fecha 100%, mostram "em montagem".
   A demonstração abre AU 30%, AUTO 35%, MOBI 15% e IMB 20% em 12/2026. A faixa "últimos aportes" continua de exemplo.
+- **Contrato por aporte** (migração `0011_contratos`): o aporte que o investidor registra entra como
+  "Aguardando pagamento" e só rende, entra no saldo de saque, na carteira e gera comissão depois que o admin clica
+  "Confirmar pagamento" (em Comissões › Aportes registrados). Aporte lançado pelo admin já entra ativo.
+  O contrato em PDF é gerado no servidor (`server/src/shared/pdf.ts`; minuta de simulação, CPF mascarado, dados da
+  empresa a preencher) e sai igual para investidor e admin; o admin anexa o PDF assinado e o investidor baixa em
+  Meus contratos. A demonstração confirma os aportes de exemplo.
 
 Falta:
-- **Contrato por aporte**: gerar PDF, admin anexa o assinado, investidor baixa.
 - **Envio do acesso** por WhatsApp ou e-mail.
 - **Árvore da Rede completa (admin)**, pedido do dono depois de ver a tela com dados reais:
   - consultor sem indicados mostra um ponto solto à esquerda (o espaço do botão de abrir/fechar);

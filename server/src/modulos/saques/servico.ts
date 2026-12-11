@@ -31,6 +31,7 @@ export const saldoDoInvestidor = async (db: Db, usuarioId: string, hoje = hojeIs
         .selectFrom("aportes_simulados")
         .select(["principal_centavos", "data_aporte", "vencimento", "prazo_meses", "taxa_investidor_mes_bps"])
         .where("investidor_id", "=", usuarioId)
+        .where("status", "=", "ativo")
         .execute();
     const rendimentos = aportes.reduce((s, a) => s + mesesCreditados(a, hoje) * rendimentoMensal(a), 0);
     const capitalLiberado = aportes.filter((a) => a.vencimento <= hoje).reduce((s, a) => s + a.principal_centavos, 0);
@@ -142,6 +143,7 @@ const comissoesDoMes = async (db: Db, hoje = hojeIso()) => {
         .selectFrom("comissoes_simuladas as c")
         .innerJoin("aportes_simulados as a", "a.id", "c.aporte_id")
         .select(["a.data_aporte", "a.prazo_meses", "c.parcela_inicial_centavos", "c.parcela_mensal_centavos"])
+        .where("a.status", "=", "ativo")
         .execute();
     const chave = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
     const mes = chave(hoje);
@@ -172,6 +174,7 @@ export const filaDeSaques = async (ctx: Contexto, status: StatusSaque | "todos")
         .select(["principal_centavos"])
         .where("vencimento", ">=", hoje)
         .where("vencimento", "<=", em30)
+        .where("status", "=", "ativo")
         .execute();
     const soma = (l: { valor_centavos?: number; principal_centavos?: number }[]) => l.reduce((t, x) => t + (x.valor_centavos ?? x.principal_centavos ?? 0), 0);
 

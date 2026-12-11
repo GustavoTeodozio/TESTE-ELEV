@@ -2998,3 +2998,18 @@ a.p-button.elev-config-link {
         justify-content: space-between;
     }
 }
+
+/* ==========================================================================
+   Etapa 4 — Contrato por aporte (Meus contratos e Aportes registrados)
+   ========================================================================== */
+.elev-contrato-botoes {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+@media (pointer: coarse), (max-width: 1024px) {
+    .elev-contrato-botoes .p-button {
+        min-height: 44px;
+    }
+}

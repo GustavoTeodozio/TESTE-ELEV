@@ -64,9 +64,10 @@ test.describe("Novo aporte em Meus investimentos", () => {
         await page.getByLabel("Valor do aporte").blur();
         await page.getByRole("button", { name: "Confirmar aporte" }).click();
         await expect(cartao(page).getByRole("status")).toContainText("R$ 5.432,00");
+        await expect(cartao(page).getByRole("status")).toContainText("quando a ELEV confirmar o pagamento");
         const tabela = page.getByRole("region", { name: "Meus contratos" });
         await expect(tabela).toContainText("R$ 5.432,00");
-        await expect(tabela).toContainText("Ativo");
+        await expect(tabela).toContainText("Aguardando pagamento");
         await page.reload();
         await irPara(page, "Meus investimentos");
         await expect(page.getByRole("region", { name: "Meus contratos" })).toContainText("R$ 5.432,00");

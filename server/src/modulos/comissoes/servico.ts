@@ -67,6 +67,12 @@ export const criarAporteSimulado = async (ctx: Contexto, ator: UsuarioSessao, co
         rendimento_total_centavos: rendimento.rendimentoTotalCentavos,
         criado_por: ator.id,
         criado_em: agoraIso(),
+        // o investidor registra e aguarda a confirmação do pagamento; o administrador lança já confirmado
+        status: ator.perfil === "admin" ? "ativo" : "aguardando_pagamento",
+        pagamento_confirmado_em: ator.perfil === "admin" ? agoraIso() : null,
+        pagamento_confirmado_por: ator.perfil === "admin" ? ator.id : null,
+        contrato_assinado_id: null,
+        contrato_assinado_em: null,
     };
     await ctx.db.transaction().execute(async (trx) => {
         await trx.insertInto("aportes_simulados").values(aporte).execute();
@@ -143,6 +149,9 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
         principalRestituidoCentavos: a.principal_centavos,
         totalNoVencimentoCentavos: a.principal_centavos + a.rendimento_total_centavos,
         criadoEm: a.criado_em,
+        status: a.status,
+        pagamentoConfirmadoEm: a.pagamento_confirmado_em,
+        contratoAssinadoEm: a.contrato_assinado_em,
     };
     if (ator.perfil !== "admin") return base;
 
@@ -169,6 +178,7 @@ export const comissoesDoConsultor = async (ctx: Contexto, consultorId: string) =
         .selectAll("c")
         .select(["a.principal_centavos", "a.data_aporte", "a.vencimento", "cap.nome as captador_nome"])
         .where("c.beneficiario_id", "=", consultorId)
+        .where("a.status", "=", "ativo") // comissão só depois do pagamento confirmado
         .orderBy("a.data_aporte", "desc")
         .execute();
     const itens = linhas.map((l) => ({

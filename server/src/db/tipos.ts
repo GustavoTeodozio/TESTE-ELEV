@@ -10,6 +10,7 @@ export type Perfil = "admin" | "consultor" | "usuario";
 export type StatusConta = "ativo" | "inativo";
 export type TipoConvite = "consultor" | "investidor";
 export type StatusSolicitacao = "pendente" | "aprovada" | "recusada";
+export type StatusAporte = "aguardando_pagamento" | "ativo";
 export type PosicaoComissao = "captador" | "ascendente_1" | "ascendente_2";
 
 /** Dados pessoais exigidos no cadastro (repetidos em usuarios e solicitacoes_cadastro). */
@@ -188,6 +189,13 @@ export interface TabelaAportes {
     rendimento_total_centavos: number;
     criado_por: string;
     criado_em: string;
+    /** "aguardando_pagamento" não rende nem gera comissão até o administrador confirmar */
+    status: StatusAporte;
+    pagamento_confirmado_em: string | null;
+    pagamento_confirmado_por: string | null;
+    /** PDF do contrato assinado (tabela documentos), anexado pelo administrador */
+    contrato_assinado_id: string | null;
+    contrato_assinado_em: string | null;
 }
 
 export interface TabelaComissoes {

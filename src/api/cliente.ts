@@ -37,6 +37,27 @@ export const api = async <T>(metodo: "GET" | "POST" | "PATCH", caminho: string, 
     return dados as T;
 };
 
+/** Baixa um arquivo da API (PDF do contrato, por exemplo) com o nome que o servidor manda. */
+export const baixarDaApi = async (caminho: string, nomePadrao: string) => {
+    let resposta: Response;
+    try {
+        resposta = await fetch(BASE + caminho, { credentials: "same-origin" });
+    } catch {
+        throw new ErroApi(0, "sem_conexao", "Não foi possível falar com o servidor. Verifique se a API está rodando.");
+    }
+    if (!resposta.ok) {
+        const e = (await resposta.json().catch(() => null))?.erro;
+        throw new ErroApi(resposta.status, e?.codigo ?? "erro", e?.mensagem ?? "Não foi possível baixar o arquivo.");
+    }
+    const nome = /filename="([^"]+)"/.exec(resposta.headers.get("content-disposition") ?? "")?.[1] ?? nomePadrao;
+    const url = URL.createObjectURL(await resposta.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nome;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 /** Centavos → "R$ 1.234,56" */
 export const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 /** Pontos-base → "0,50%" */

@@ -42,6 +42,10 @@ export type Aporte = {
     totalNoVencimentoCentavos: number;
     comissoes?: Comissao[];
     totalRedeCentavos?: number;
+    /** "aguardando_pagamento": registrado pelo investidor, ainda não rende (exemplos sem status contam como ativos) */
+    status?: "aguardando_pagamento" | "ativo";
+    pagamentoConfirmadoEm?: string | null;
+    contratoAssinadoEm?: string | null;
 };
 export type ComissaoConsultor = Comissao & { aporteId: string; dataAporte: string; vencimento: string; principalCentavos: number; captadorNome: string };
 

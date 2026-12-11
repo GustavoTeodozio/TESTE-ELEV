@@ -156,7 +156,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                         <>
                             <KpisInvestimentos aportes={painelAportes.contratos} />
                             <div className="elev-row elev-investimentos-linha">
-                                <ContratosCard aportes={painelAportes.contratos} carregando={painelAportes.carregando} erro={painelAportes.erro} />
+                                <ContratosCard aportes={painelAportes.todos} carregando={painelAportes.carregando} erro={painelAportes.erro} exemplo={painelAportes.exemplo} />
                                 <NovoAporteCard
                                     ref={cartaoAporte}
                                     consultor={painelAportes.consultor}

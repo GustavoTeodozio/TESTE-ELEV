@@ -51,6 +51,9 @@ if (paula.status !== 201) throw new Error(`Cadastro pendente de demonstração f
 const ivo = await new ClienteApi(app).entrar("ivo@elev.demo", SENHA_DEMO);
 const antigo = await ivo.post("/api/aportes", { valorCentavos: 20_000_00, dataAporte: "2026-06-01" });
 if (antigo.status !== 201) throw new Error(`Aporte antigo de demonstração falhou: ${antigo.status} ${JSON.stringify(antigo.corpo)}`);
+const admE2e = await new ClienteApi(app).entrar(config.ADMIN_EMAIL!, config.ADMIN_SENHA!);
+const confirmado = await admE2e.post(`/api/admin/aportes/${antigo.corpo.id}/confirmar-pagamento`);
+if (confirmado.status !== 200) throw new Error(`Confirmação do aporte antigo falhou: ${confirmado.status} ${JSON.stringify(confirmado.corpo)}`);
 
 await app.listen({ port: config.PORT, host: "127.0.0.1" });
 console.log(`API e2e em http://127.0.0.1:${config.PORT}`);

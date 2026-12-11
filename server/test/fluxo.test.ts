@@ -267,6 +267,9 @@ describe("5. Comissões simuladas — Modelo B sobre o rendimento, 12 meses (R$ 
         const inv = await entrar(email);
         const r = await inv.post("/api/aportes", { valorCentavos: 100_000_00, dataAporte: "2026-08-31" });
         expect(r.status, JSON.stringify(r.corpo)).toBe(201);
+        expect(r.corpo.status).toBe("aguardando_pagamento");
+        // a comissão só vale depois que a ELEV confirma o pagamento
+        expect((await adm.post(`/api/admin/aportes/${r.corpo.id}/confirmar-pagamento`)).status).toBe(200);
         return { inv, aporte: r.corpo };
     };
     const porPosicao = (c: any[]) => c.map((x) => [x.beneficiarioNome, x.posicao, x.parcelaInicialCentavos, x.parcelaMensalCentavos, x.totalCentavos]);

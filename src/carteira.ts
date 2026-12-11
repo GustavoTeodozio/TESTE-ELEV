@@ -96,11 +96,14 @@ const CONTRATOS_EXEMPLO: Aporte[] = [...APORTES_EXEMPLO, ENCERRADO_EXEMPLO].map(
 export const useAportesDoPainel = (perfil: Perfil) => {
     const real = perfil === "usuario";
     const r = useApi(() => (real ? api<{ itens: Aporte[]; consultorNome?: string | null }>("GET", "/aportes") : Promise.resolve(null)), [real]);
-    const contratos: Aporte[] = real ? (r.dados?.itens ?? []) : CONTRATOS_EXEMPLO;
+    const todos: Aporte[] = real ? (r.dados?.itens ?? []) : CONTRATOS_EXEMPLO;
+    // só o que teve o pagamento confirmado rende e entra nas contas; os aguardando aparecem só na lista de contratos
+    const contratos = todos.filter((a) => a.status !== "aguardando_pagamento");
     const aportes: AporteBase[] = contratos;
     return {
         aportes,
         contratos,
+        todos,
         consultor: r.dados?.consultorNome ?? null,
         exemplo: !real,
         carregando: real && r.carregando && !r.dados,

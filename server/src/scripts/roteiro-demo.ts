@@ -9,7 +9,7 @@ const codigoDoLink = (link: string) => link.split("/convite/")[1]!;
  * Monta a rede de demonstração pelo fluxo normal da aplicação:
  *   admin cria Ana (A) → A convida Bruno (B) → B convida Carla (C)
  *   investidores: Igor (indicado por C), Ivo (por B), Iara (por A)
- *   aporte simulado de R$ 100.000 para cada investidor.
+ *   aporte simulado de R$ 100.000 para cada investidor, com o pagamento confirmado pelo administrador.
  *   lotes da carteira de 12/2026: ouro 30%, veículos 35%, maquinário 15% e imóveis 20%.
  * Todas as contas recebem a senha de demonstração.
  */
@@ -65,6 +65,8 @@ export const montarRedeDemo = async (app: FastifyInstance, admin: { email: strin
 
     for (const email of ["igor@elev.demo", "ivo@elev.demo", "iara@elev.demo"]) {
         const inv = await anon.entrar(email, SENHA_DEMO);
-        exigirOk(await inv.post("/api/aportes", { valorCentavos: 100_000_00, dataAporte: "2026-12-01" }), `aporte ${email}`);
+        const aporte = exigirOk(await inv.post("/api/aportes", { valorCentavos: 100_000_00, dataAporte: "2026-12-01" }), `aporte ${email}`);
+        // o investidor registra; a ELEV confirma que o dinheiro chegou
+        exigirOk(await adm.post(`/api/admin/aportes/${aporte.id}/confirmar-pagamento`), `confirmar aporte ${email}`);
     }
 };

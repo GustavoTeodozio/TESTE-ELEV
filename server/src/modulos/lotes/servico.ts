@@ -50,7 +50,7 @@ export const carteiraVigente = async (ctx: Contexto) => {
 
 /** Capital em contratos ativos (toda a carteira coletiva). */
 const capitalAtivo = async (db: Db, hoje = hojeIso()) => {
-    const linhas = await db.selectFrom("aportes_simulados").select("principal_centavos").where("data_aporte", "<=", hoje).where("vencimento", ">", hoje).execute();
+    const linhas = await db.selectFrom("aportes_simulados").select("principal_centavos").where("data_aporte", "<=", hoje).where("vencimento", ">", hoje).where("status", "=", "ativo").execute();
     return linhas.reduce((s, a) => s + a.principal_centavos, 0);
 };
 

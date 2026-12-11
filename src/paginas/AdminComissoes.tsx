@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Button } from "primereact/button";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
@@ -10,6 +10,7 @@ import { api, dataBr, ErroApi, reais } from "../api/cliente";
 import { type Aporte, type Comissao, type Conta, descreverTaxa, NOME_POSICAO, type Posicao } from "../api/tipos";
 import { useApi } from "../api/useApi";
 import { KpiCard } from "../components/KpiCard";
+import { BotoesContrato } from "../components/MeusInvestimentos";
 import { rolavel } from "../components/Tabelas";
 import { baixarArquivo } from "../pdf";
 
@@ -21,6 +22,7 @@ const mesAtual = (hoje = new Date()) => hoje.getFullYear() * 12 + hoje.getMonth(
 
 /** O que a comissão paga no mês corrente: a parcela inicial (aporte do mês) ou a parcela mensal do contrato em curso. */
 const devidoNoMes = (a: Aporte, c: Comissao, mes = mesAtual()) => {
+    if (a.status === "aguardando_pagamento") return 0; // sem pagamento confirmado, sem comissão
     const ini = chaveMes(a.dataAporte);
     if (ini === mes) return c.parcelaInicialCentavos;
     return mes > ini && mes - ini <= a.prazoMeses ? (c.parcelasMensaisCentavos[mes - ini - 1] ?? 0) : 0;
@@ -110,7 +112,7 @@ export const AdminComissoes = () => {
     const aberto = itens.find((a) => a.id === escolhido) ?? itens[0];
     const mes = mesAtual();
     const aPagar = itens.reduce((s, a) => s + (a.comissoes ?? []).reduce((t, c) => t + devidoNoMes(a, c, mes), 0), 0);
-    const doMes = itens.filter((a) => chaveMes(a.dataAporte) === mes);
+    const doMes = itens.filter((a) => a.status !== "aguardando_pagamento" && chaveMes(a.dataAporte) === mes);
     const semComissao = itens.filter((a) => !a.captadorNome).length;
 
     const simular = async (e: FormEvent) => {
@@ -230,6 +232,8 @@ export const AdminComissoes = () => {
                     <Column header="Data" body={(a: Aporte) => dataBr(a.dataAporte)} />
                     <Column header="Captador" body={(a: Aporte) => a.captadorNome ?? <span className="elev-valor-ouro">Direto ELEV</span>} />
                     <Column header="Comissão no ciclo" body={(a: Aporte) => <strong className="elev-forte">{a.captadorNome ? reais(a.totalRedeCentavos ?? 0) : "Sem comissão"}</strong>} />
+                    <Column header="Pagamento" body={(a: Aporte) => <PagamentoDoAporte a={a} onMudou={aportes.recarregar} />} />
+                    <Column header="Contrato" body={(a: Aporte) => <ContratoDoAporte a={a} onMudou={aportes.recarregar} />} />
                     <Column
                         header={<span className="p-hidden-accessible">Ações</span>}
                         body={(a: Aporte) => (
@@ -247,5 +251,96 @@ export const AdminComissoes = () => {
                 </DataTable>
             </section>
         </>
+    );
+};
+
+/** Status do pagamento do aporte; "Confirmar pagamento" ativa o aporte (passa a render e a gerar comissão). */
+const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<void> }) => {
+    const [enviando, setEnviando] = useState(false);
+    const [erro, setErro] = useState<string | null>(null);
+    if (a.status !== "aguardando_pagamento") return <span className="elev-pilula is-ativo">Confirmado</span>;
+    const confirmar = async () => {
+        setEnviando(true);
+        setErro(null);
+        try {
+            await api("POST", `/admin/aportes/${a.id}/confirmar-pagamento`);
+            await onMudou();
+        } catch (e) {
+            setErro(e instanceof ErroApi ? e.message : "Não foi possível confirmar.");
+        } finally {
+            setEnviando(false);
+        }
+    };
+    return (
+        <span className="elev-contrato-botoes">
+            <span className="elev-pilula is-ouro">Aguardando</span>
+            <Button
+                label="Confirmar pagamento"
+                size="small"
+                className="elev-btn-neon"
+                loading={enviando}
+                aria-label={`Confirmar pagamento do aporte de ${a.investidorNome} • ${reais(a.principalCentavos)}`}
+                onClick={() => void confirmar()}
+            />
+            {erro && (
+                <small className="elev-erro-campo" role="alert">
+                    {erro}
+                </small>
+            )}
+        </span>
+    );
+};
+
+/** Contrato do aporte: baixar o gerado e o assinado, e anexar o PDF assinado. */
+const ContratoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<void> }) => {
+    const arquivo = useRef<HTMLInputElement>(null);
+    const [enviando, setEnviando] = useState(false);
+    const [erro, setErro] = useState<string | null>(null);
+    const anexar = async (f: File | undefined) => {
+        if (!f) return;
+        setEnviando(true);
+        setErro(null);
+        try {
+            const form = new FormData();
+            form.append("documento", f);
+            await api("POST", `/admin/aportes/${a.id}/contrato-assinado`, form);
+            await onMudou();
+        } catch (e) {
+            setErro(e instanceof ErroApi ? (Object.values(e.campos)[0] ?? e.message) : "Não foi possível anexar.");
+        } finally {
+            setEnviando(false);
+            if (arquivo.current) arquivo.current.value = "";
+        }
+    };
+    const rotulo = `${a.investidorNome} • ${reais(a.principalCentavos)}`;
+    return (
+        <span className="elev-contrato-botoes">
+            <BotoesContrato a={a} />
+            <input
+                ref={arquivo}
+                type="file"
+                accept="application/pdf"
+                className="p-hidden-accessible"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => void anexar(e.target.files?.[0])}
+                data-testid={`anexar-${a.id}`}
+            />
+            <Button
+                label={a.contratoAssinadoEm ? "Trocar assinado" : "Anexar assinado"}
+                icon="pi pi-upload"
+                size="small"
+                outlined
+                className="elev-btn-acao"
+                loading={enviando}
+                aria-label={`${a.contratoAssinadoEm ? "Trocar" : "Anexar"} contrato assinado (PDF) do aporte de ${rotulo}`}
+                onClick={() => arquivo.current?.click()}
+            />
+            {erro && (
+                <small className="elev-erro-campo" role="alert">
+                    {erro}
+                </small>
+            )}
+        </span>
     );
 };

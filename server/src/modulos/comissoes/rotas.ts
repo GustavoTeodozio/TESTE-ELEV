@@ -1,6 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import type { Contexto } from "../../contexto";
+import type { FastifyReply } from "fastify";
+import { lerFormulario } from "../../shared/multipart";
 import { exigir, usuarioDe } from "../auth/guardas";
+import { anexarContratoAssinado, confirmarPagamento, contratoAssinado, contratoPdf } from "./contrato";
 import { criarAporteSimulado, detalharAporte, listarAportes } from "./servico";
 
 export const rotasAportes = (app: FastifyInstance, ctx: Contexto) => {
@@ -20,4 +23,22 @@ export const rotasAportes = (app: FastifyInstance, ctx: Contexto) => {
     });
     app.post("/api/aportes", quem, async (req, res) => res.status(201).send(await criarAporteSimulado(ctx, usuarioDe(req), req.body)));
     app.get<{ Params: { id: string } }>("/api/aportes/:id", quem, async (req) => detalharAporte(ctx, req.params.id, usuarioDe(req)));
+
+    // contrato: PDF gerado pelo sistema e o assinado (anexado pelo administrador)
+    const enviarPdf = (res: FastifyReply, arquivo: { nome: string; conteudo: Buffer }) =>
+        res
+            .header("Content-Type", "application/pdf")
+            .header("Content-Disposition", `attachment; filename="${arquivo.nome}"`)
+            .header("Cache-Control", "no-store, private")
+            .header("X-Content-Type-Options", "nosniff")
+            .send(arquivo.conteudo);
+    app.get<{ Params: { id: string } }>("/api/aportes/:id/contrato", quem, async (req, res) => enviarPdf(res, await contratoPdf(ctx, usuarioDe(req), req.params.id)));
+    app.get<{ Params: { id: string } }>("/api/aportes/:id/contrato-assinado", quem, async (req, res) => enviarPdf(res, await contratoAssinado(ctx, usuarioDe(req), req.params.id)));
+
+    const admin = { preHandler: exigir("admin") };
+    app.post<{ Params: { id: string } }>("/api/admin/aportes/:id/confirmar-pagamento", admin, async (req) => confirmarPagamento(ctx, usuarioDe(req), req.params.id));
+    app.post<{ Params: { id: string } }>("/api/admin/aportes/:id/contrato-assinado", admin, async (req) => {
+        const { arquivo } = await lerFormulario(req);
+        return anexarContratoAssinado(ctx, usuarioDe(req), req.params.id, arquivo);
+    });
 };
