@@ -491,7 +491,7 @@ const AnaliseSolicitacao = ({
                     )}
                     {escolheIndicador && (
                         <div className="elev-field">
-                            <label htmlFor="aprovacao-indicador">{perfil === "usuario" ? "Consultor captador (opcional)" : "Consultor indicador (opcional)"}</label>
+                            <label htmlFor="aprovacao-indicador">{perfil === "usuario" ? "Executivo (opcional)" : "Consultor indicador (opcional)"}</label>
                             <Dropdown
                                 inputId="aprovacao-indicador"
                                 value={indicadorId}
@@ -560,7 +560,7 @@ const AnaliseSolicitacao = ({
 /** Investidor sem consultor fica direto com a ELEV (aportes sem comissão); consultor sem indicador começa uma rede própria. */
 const campoIndicador = (perfil: Perfil) =>
     perfil === "usuario"
-        ? { rotulo: "Consultor captador (opcional)", placeholder: SEM_CONSULTOR, limpar: true }
+        ? { rotulo: "Executivo (opcional)", placeholder: SEM_CONSULTOR, limpar: true }
         : { rotulo: "Indicador (opcional)", placeholder: "Sem indicador", limpar: true };
 
 const SEM_CONSULTOR = "Sem consultor (direto ELEV – sem comissão)";

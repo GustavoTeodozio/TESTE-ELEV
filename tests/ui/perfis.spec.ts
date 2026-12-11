@@ -706,7 +706,7 @@ test.describe("Link geral da ELEV", () => {
       await expect(dialogo).toContainText("Cadastro de investidores (ELEV)");
       // consultor é opcional: sem escolher, o investidor fica direto com a ELEV (sem comissão)
       await expect(
-        dialogo.getByLabel("Consultor captador (opcional)"),
+        dialogo.getByLabel("Executivo (opcional)"),
       ).toBeVisible();
       await expect(dialogo).toContainText(
         "Sem consultor (direto ELEV – sem comissão)",

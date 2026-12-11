@@ -12,6 +12,7 @@ import { type ComissaoConsultor, type LinksConvite, NOME_POSICAO, type NoRede, p
 import { useApi } from "../api/useApi";
 import { iniciais } from "./IconRail";
 import { KpiCard } from "./KpiCard";
+import { Premiacoes } from "./Premiacoes";
 import { rolavel } from "./Tabelas";
 
 /** Tela "Minha equipe" do consultor, com dados da API (o administrador usa a Rede completa, em paginas/AdminRede). */
@@ -82,6 +83,8 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
             </section>
 
             <LinksDeConvite />
+
+            <Premiacoes />
 
             {comissoes.dados && <ComissoesDoConsultor itens={comissoes.dados.itens} />}
         </>
@@ -229,7 +232,7 @@ const ComissoesDoConsultor = ({ itens }: { itens: ComissaoConsultor[] }) => (
         </div>
         <ul className="elev-selos-posicao" aria-label="Regras por posição">
             <li className="is-captador">
-                <strong>Captador</strong> · 5% uma vez + 20% do rendimento
+                <strong>Executivo</strong> · 5% uma vez + 20% do rendimento
             </li>
             <li className="is-asc1">
                 <strong>1º ascendente</strong> · 15% do rendimento
@@ -241,7 +244,7 @@ const ComissoesDoConsultor = ({ itens }: { itens: ComissaoConsultor[] }) => (
         <DataTable value={itens} dataKey="aporteId" size="small" responsiveLayout="stack" breakpoint="760px" pt={rolavel("Comissões simuladas")} emptyMessage="Nenhum aporte simulado na sua rede ainda.">
             <Column header="Aporte" body={(c: ComissaoConsultor) => <span className="elev-forte">{reais(c.principalCentavos)}</span>} />
             <Column header="Data" body={(c: ComissaoConsultor) => dataBr(c.dataAporte)} />
-            <Column header="Captador" body={(c: ComissaoConsultor) => c.captadorNome} />
+            <Column header="Executivo" body={(c: ComissaoConsultor) => c.captadorNome} />
             <Column header="Sua posição" body={(c: ComissaoConsultor) => <span className={POSICAO_CLASSE[c.posicao]}>{NOME_POSICAO[c.posicao]}</span>} />
             <Column header="Inicial" align="right" body={(c: ComissaoConsultor) => (c.parcelaInicialCentavos ? `${reais(c.parcelaInicialCentavos)} (${pctCurto(c.taxaUnicaBps)})` : "—")} />
             <Column header="Mensal" align="right" body={(c: ComissaoConsultor) => `${c.meses} × ${reais(c.parcelaMensalCentavos)} (${c.percentualRendimentoBps != null ? `${pctCurto(c.percentualRendimentoBps)} do rendimento` : `${pctCurto(c.taxaMensalBps)} a.m.`})`} />

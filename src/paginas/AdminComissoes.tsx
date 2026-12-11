@@ -66,7 +66,7 @@ const DistribuicaoAporte = ({ aporte }: { aporte: Aporte }) => {
                     <h2 className="elev-card-title">{titulo}</h2>
                     <p className="elev-muted elev-card-sub">
                         Aporte em {dataBr(aporte.dataAporte)} · rendimento de {reais(aporte.rendimentoMensalCentavos)} por mês ·{" "}
-                        {aporte.captadorNome ? `captador ${aporte.captadorNome}` : "direto ELEV, sem consultor (sem comissão)"}
+                        {aporte.captadorNome ? `executivo ${aporte.captadorNome}` : "direto ELEV, sem consultor (sem comissão)"}
                     </p>
                 </div>
                 <span className="elev-pilula is-ouro">Simulação</span>
@@ -167,7 +167,7 @@ export const AdminComissoes = () => {
                                 filter
                                 pt={{ select: { "aria-hidden": true } } as object}
                                 invalid={!!erros.investidorId}
-                                itemTemplate={(c: Conta) => `${c.nome} • captador: ${c.indicadorNome ?? "direto ELEV"}`}
+                                itemTemplate={(c: Conta) => `${c.nome} • executivo: ${c.indicadorNome ?? "direto ELEV"}`}
                             />
                             {erros.investidorId && <small className="elev-erro-campo">{erros.investidorId}</small>}
                         </div>
@@ -187,7 +187,7 @@ export const AdminComissoes = () => {
                     <div className="elev-regra-atual">
                         <p className="elev-eyebrow-ouro elev-regra-titulo">Regra atual</p>
                         <p>
-                            <strong className="elev-valor-ganho">Captador:</strong> 5% do aporte uma vez + 20% do rendimento mensal
+                            <strong className="elev-valor-ganho">Executivo:</strong> 5% do aporte uma vez + 20% do rendimento mensal
                         </p>
                         <p>
                             <strong className="elev-valor-ouro">1º ascendente:</strong> 15% do rendimento mensal
@@ -230,7 +230,7 @@ export const AdminComissoes = () => {
                     <Column header="Investidor" body={(a: Aporte) => <span className="elev-forte">{a.investidorNome}</span>} />
                     <Column header="Aporte" body={(a: Aporte) => reais(a.principalCentavos)} />
                     <Column header="Data" body={(a: Aporte) => dataBr(a.dataAporte)} />
-                    <Column header="Captador" body={(a: Aporte) => a.captadorNome ?? <span className="elev-valor-ouro">Direto ELEV</span>} />
+                    <Column header="Executivo" body={(a: Aporte) => a.captadorNome ?? <span className="elev-valor-ouro">Direto ELEV</span>} />
                     <Column header="Comissão no ciclo" body={(a: Aporte) => <strong className="elev-forte">{a.captadorNome ? reais(a.totalRedeCentavos ?? 0) : "Sem comissão"}</strong>} />
                     <Column header="Pagamento" body={(a: Aporte) => <PagamentoDoAporte a={a} onMudou={aportes.recarregar} />} />
                     <Column header="Contrato" body={(a: Aporte) => <ContratoDoAporte a={a} onMudou={aportes.recarregar} />} />

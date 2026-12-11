@@ -27,9 +27,16 @@ test.describe("Painel do investidor (Igor)", () => {
         for (const lote of ["LOTE AU 1226", "LOTE AUTO 1226", "LOTE MOBI 1226", "LOTE IMB 1226"]) await expect(cartao).toContainText(lote);
         await expect(cartao).not.toContainText("Veículos em operação");
     });
+});
 
-    test("premiações bloqueadas, com cadeado e selo “Em breve”; o clique não navega", async ({ page }) => {
+/** Premiações ficam na tela de indicação (Minha equipe), não na Visão geral. */
+test.describe("Premiações (Ana, consultora)", () => {
+    test.use({ storageState: estadoDe("consultor") });
+
+    test("ficam em Minha equipe, bloqueadas, com cadeado e selo “Em breve”; o clique não navega", async ({ page }) => {
         await abrirPagina(page, "Visão geral");
+        await expect(page.locator("section.elev-card", { hasText: "Premiações" })).toHaveCount(0);
+        await abrirPagina(page, "Minha equipe");
         const cartao = page.locator("section.elev-card", { hasText: "Premiações" });
         for (const premio of ["Cruzeiro", "Celular"]) {
             const botao = cartao.getByRole("button", { name: new RegExp(premio) });
@@ -37,7 +44,7 @@ test.describe("Painel do investidor (Igor)", () => {
             await expect(botao.locator(".pi-lock")).toHaveCount(1);
         }
         await cartao.getByRole("button", { name: /Cruzeiro/ }).click();
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Visão geral");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Minha equipe");
     });
 });
 

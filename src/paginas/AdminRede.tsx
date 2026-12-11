@@ -148,7 +148,7 @@ export const AdminRede = () => {
         <>
             <section aria-label="Indicadores da rede" className="elev-row elev-kpis elev-kpis-visao elev-kpis-rede">
                 <KpiCard label="Consultores" value={rede.dados ? String(ativos) : "…"} icon="pi pi-users" contexto="ativos na rede" />
-                <KpiCard label="Investidores" value={contas.dados ? String(comCaptador) : "…"} icon="pi pi-user-plus" contexto="com captador" />
+                <KpiCard label="Investidores" value={contas.dados ? String(comCaptador) : "…"} icon="pi pi-user-plus" contexto="com executivo" />
                 <KpiCard label="Direto ELEV" value={contas.dados ? String(investidores.length - comCaptador) : "…"} icon="pi pi-building" contexto="investidores sem consultor" />
                 <KpiCard label="Profundidade máxima" value={e ? plural(e.profundidade, "nível", "níveis") : "…"} icon="pi pi-sitemap" />
             </section>

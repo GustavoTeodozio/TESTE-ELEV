@@ -21,7 +21,7 @@ test.describe("Novo aporte em Meus investimentos", () => {
 
     test("só pede o valor: sem data, investidor nem consultor captador", async ({ page }) => {
         await expect(cartao(page).getByLabel("Valor do aporte", { exact: true })).toBeVisible();
-        for (const removido of ["Data do aporte", "Investidor", "Consultor captador"]) {
+        for (const removido of ["Data do aporte", "Investidor", "Consultor captador", "Executivo"]) {
             await expect(cartao(page).getByLabel(removido, { exact: true }), `campo "${removido}" não deve existir`).toHaveCount(0);
         }
         await expect(cartao(page)).not.toContainText("Comissões");

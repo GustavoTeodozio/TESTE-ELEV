@@ -100,7 +100,7 @@ export const descreverTaxa = (c: Pick<Comissao, "taxaUnicaBps" | "taxaMensalBps"
     return c.percentualRendimentoBps != null ? `${unica}${pctCurto(c.percentualRendimentoBps)} do rendimento` : `${unica}${pctCurto(c.taxaMensalBps)} a.m.`;
 };
 
-export const NOME_POSICAO: Record<Posicao, string> = { captador: "Captador", ascendente_1: "1º ascendente", ascendente_2: "2º ascendente" };
+export const NOME_POSICAO: Record<Posicao, string> = { captador: "Executivo", ascendente_1: "1º ascendente", ascendente_2: "2º ascendente" };
 
 export type StatusSaque = "pendente" | "aprovado" | "pago" | "recusado";
 export type TipoSaque = "rendimento" | "vencimento" | "comissao";

@@ -10,7 +10,6 @@ import { KpiRow } from "./components/KpiCard";
 import { ContratosCard, KpisInvestimentos, NovoAporteCard, type NovoAporteRef } from "./components/MeusInvestimentos";
 import { PageHeader } from "./components/PageHeader";
 import { PatrimonioChart } from "./components/PatrimonioChart";
-import { Premiacoes } from "./components/Premiacoes";
 import { Simulador } from "./components/Simulador";
 import { BotaoBaixarExtrato, Extrato } from "./components/Extrato";
 import { SaqueAgora } from "./components/SaqueAgora";
@@ -35,7 +34,7 @@ const titulos: Record<PageId, { title: string; description: string }> = {
     rentabilidade: { title: "Rentabilidade", description: "Fechamento de cada mês e o que explica o seu resultado." },
     assistente: { title: "Assistente IA", description: "Tire dúvidas sobre sua carteira em linguagem simples." },
     equipe: { title: "Minha equipe", description: "Seu link, sua rede e o que você recebe por ela." },
-    cadastros: { title: "Cadastros", description: "Analise quem chegou pelos links, aprove e vincule ao consultor captador." },
+    cadastros: { title: "Cadastros", description: "Analise quem chegou pelos links, aprove e vincule ao executivo." },
     comissoes: { title: "Comissões", description: "Quanto cada aporte gera para a rede, mês a mês." },
     simulador: { title: "Simulador", description: "Veja quanto um aporte rende em 12 meses." },
     extratos: { title: "Extratos", description: "Todas as movimentações da sua conta." },
@@ -151,7 +150,6 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                                 />
                                 <AlocacaoCard total={capitalAportado} />
                             </div>
-                            <Premiacoes />
                         </>
                     )}
 
