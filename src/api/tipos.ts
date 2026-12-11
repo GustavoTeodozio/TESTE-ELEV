@@ -139,3 +139,39 @@ export const NOME_STATUS_SAQUE: Record<StatusSaque, string> = { pendente: "Em an
 export const CLASSE_STATUS_SAQUE: Record<StatusSaque, string> = { pendente: "is-ouro", aprovado: "is-azul", pago: "is-ativo", recusado: "is-erro" };
 export const NOME_TIPO_SAQUE: Record<TipoSaque, string> = { rendimento: "Rendimento", vencimento: "Vencimento", comissao: "Comissão" };
 export const destinoPix = (tipo: "cpf" | "email") => (tipo === "cpf" ? "Pix — CPF" : "Pix — e-mail");
+
+// ---------- Configurações da conta ----------
+export type Notificacoes = {
+    creditoRendimento: boolean;
+    saquePago: boolean;
+    vencimentoContrato: boolean;
+    novoIndicado: boolean;
+    novidades: boolean;
+    porEmail: boolean;
+    porWhatsapp: boolean;
+};
+export type PerfilConta = {
+    nome: string;
+    perfil: Perfil;
+    /** mascarado: 123.***.***-45 (nulo para o administrador inicial) */
+    cpf: string | null;
+    dataNascimento: string | null;
+    email: string;
+    celular: string | null;
+    cep: string | null;
+    logradouro: string | null;
+    numero: string | null;
+    complemento: string | null;
+    bairro: string | null;
+    cidade: string | null;
+    uf: string | null;
+};
+export type PixConta = { chaves: { tipo: "cpf" | "email"; mascara: string }[]; preferida: "cpf" | "email" };
+/** GET /api/conta */
+export type MinhaConta = {
+    perfil: PerfilConta;
+    pix: PixConta;
+    notificacoes: Notificacoes;
+    aparelhos: { id: string; aparelho: string; entrouEm: string; ultimoUsoEm: string; atual: boolean }[];
+    pedidosPendentes: { id: string; tipo: "encerramento" | "revogacao"; criadoEm: string }[];
+};

@@ -24,6 +24,7 @@ import { AportesRecentes } from "./components/AportesRecentes";
 import { type AcaoCadastros, AdminCadastros } from "./paginas/AdminCadastros";
 import { AdminRede, BotaoExportarRede } from "./paginas/AdminRede";
 import { AdminSaques, BotaoExportarFila } from "./paginas/AdminSaques";
+import { Configuracoes } from "./paginas/Configuracoes";
 import { AdminComissoes, BotaoExportarPagamentos } from "./paginas/AdminComissoes";
 import { navegar, useCaminho } from "./rotas";
 
@@ -39,6 +40,7 @@ const titulos: Record<PageId, { title: string; description: string }> = {
     extratos: { title: "Extratos", description: "Todas as movimentações da sua conta." },
     saque: { title: "Saque agora", description: "Resgate seus rendimentos de forma simples." },
     saques: { title: "Saques", description: "Pedidos de saque, vencimentos e pagamentos de comissão." },
+    configuracoes: { title: "Configurações", description: "Dados, segurança, recebimento e notificações." },
 };
 
 const PAGINAS_INVESTIDOR: PageId[] = ["overview", "investimentos", "rentabilidade", "assistente", "extratos", "saque"];
@@ -93,7 +95,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     ) : (
                     <>
                     <PageHeader
-                        eyebrow={usuario.perfil === "admin" && !PAGINAS_INVESTIDOR.includes(page) ? "Administração" : page === "equipe" ? "Área do consultor" : "Área do investidor"}
+                        eyebrow={page === "configuracoes" ? "Sua conta" : usuario.perfil === "admin" && !PAGINAS_INVESTIDOR.includes(page) ? "Administração" : page === "equipe" ? "Área do consultor" : "Área do investidor"}
                         acoes={
                             page === "investimentos" ? (
                                 <>
@@ -175,6 +177,8 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     {page === "comissoes" && <AdminComissoes />}
 
                     {page === "saques" && <AdminSaques />}
+
+                    {page === "configuracoes" && <Configuracoes />}
 
                     {page === "saque" && <SaqueAgora previa={usuario.perfil !== "usuario"} />}
 

@@ -9,6 +9,7 @@ import { carregarSessao } from "./modulos/auth/guardas";
 import { rotasAuth } from "./modulos/auth/rotas";
 import { MODELO_A_REVISADO } from "./modulos/comissoes/modelo-a";
 import { rotasAportes } from "./modulos/comissoes/rotas";
+import { rotasConta } from "./modulos/conta/rotas";
 import { rotasConvites } from "./modulos/convites/rotas";
 import { rotasEquipe } from "./modulos/rede/rotas";
 import { rotasSaques } from "./modulos/saques/rotas";
@@ -48,6 +49,7 @@ export const construirApp = async (ctx: Contexto, opcoes: { log?: boolean } = {}
     await app.register(multipart, { limits: { fileSize: TAMANHO_MAX_DOCUMENTO, files: 2, fields: 30, fieldSize: 10_000 } });
 
     app.decorateRequest("usuario", null);
+    app.decorateRequest("sessaoId", null);
     app.addHook("onRequest", carregarSessao(ctx));
 
     app.setErrorHandler((erro: FastifyError | ErroApp, req, res) => {
@@ -77,5 +79,6 @@ export const construirApp = async (ctx: Contexto, opcoes: { log?: boolean } = {}
     rotasAportes(app, ctx);
     rotasAdmin(app, ctx);
     rotasSaques(app, ctx);
+    rotasConta(app, ctx);
     return app;
 };

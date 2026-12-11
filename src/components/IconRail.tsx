@@ -93,7 +93,14 @@ export const IconRail = ({ page, onChange, usuario, onSair }: { page: PageId; on
             </div>
             <CartaoIndicacao usuario={usuario} />
             <div className="elev-rail-rodape">
-            <Button icon="pi pi-cog" label="Configurações" text className="elev-rail-btn" />
+            <Button
+                icon="pi pi-cog"
+                label="Configurações"
+                text
+                aria-current={page === "configuracoes" ? "page" : undefined}
+                className={`elev-rail-btn ${page === "configuracoes" ? "is-active" : ""}`}
+                onClick={() => onChange("configuracoes")}
+            />
             <Button icon="pi pi-sign-out" label="Sair" text className="elev-rail-btn elev-rail-sair" onClick={onSair} />
             <div className="elev-rail-usuario" title={`${usuario.nome} • ${NOME_PERFIL[usuario.perfil]}`}>
                 <Avatar label={iniciais(usuario.nome)} shape="circle" size="large" aria-hidden="true" />

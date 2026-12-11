@@ -59,7 +59,7 @@ const chavesDaConta = (u: { cpf: string | null; email: string }) =>
         { tipo: "email" as const, chave: u.email },
     ].filter((c): c is { tipo: "cpf" | "email"; chave: string } => !!c);
 
-const contaDe = async (db: Db, id: string) => db.selectFrom("usuarios").select(["id", "nome", "cpf", "email", "perfil", "status"]).where("id", "=", id).executeTakeFirstOrThrow();
+const contaDe = async (db: Db, id: string) => db.selectFrom("usuarios").select(["id", "nome", "cpf", "email", "perfil", "status", "chave_pix_preferida"]).where("id", "=", id).executeTakeFirstOrThrow();
 
 const paraInvestidor = (s: TabelaSaques) => ({
     id: s.id,
@@ -81,7 +81,10 @@ export const meuSaque = async (ctx: Contexto, eu: UsuarioSessao) => {
     return {
         ...saldo,
         ...REGRAS_SAQUE,
-        chaves: chavesDaConta(conta).map((c) => ({ tipo: c.tipo, mascara: mascararChave(c.tipo, c.chave) })),
+        // a chave preferida (Configurações › Recebimento) vem primeiro: é a que a tela já traz marcada
+        chaves: chavesDaConta(conta)
+            .sort((x, y) => Number(y.tipo === conta.chave_pix_preferida) - Number(x.tipo === conta.chave_pix_preferida))
+            .map((c) => ({ tipo: c.tipo, mascara: mascararChave(c.tipo, c.chave) })),
         pedidos: pedidos.map(paraInvestidor),
     };
 };

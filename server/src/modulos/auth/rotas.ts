@@ -6,7 +6,7 @@ import { COOKIE_SESSAO, definirSenha, entrar, sair } from "./servico";
 
 export const rotasAuth = (app: FastifyInstance, ctx: Contexto) => {
     app.post("/api/auth/login", async (req, res) => {
-        const { token, expiraEm, usuario } = await entrar(ctx, req.body, req.ip);
+        const { token, expiraEm, usuario } = await entrar(ctx, req.body, req.ip, req.headers["user-agent"]);
         res.setCookie(COOKIE_SESSAO, token, {
             httpOnly: true,
             sameSite: "lax",

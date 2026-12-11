@@ -85,7 +85,12 @@ export const BottomNav = ({ page, onChange, usuario, onSair }: { page: PageId; o
                 ))}
                 <ul className="elev-sheet-list">
                     <li>
-                        <button type="button" className="elev-sheet-item">
+                        <button
+                            type="button"
+                            className={`elev-sheet-item ${page === "configuracoes" ? "is-active" : ""}`}
+                            aria-current={page === "configuracoes" ? "page" : undefined}
+                            onClick={() => ir("configuracoes")}
+                        >
                             <i className="pi pi-cog" aria-hidden="true" />
                             Configurações
                             <i className="pi pi-angle-right" aria-hidden="true" />

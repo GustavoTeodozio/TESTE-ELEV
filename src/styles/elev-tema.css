@@ -2583,3 +2583,284 @@ button.elev-rail-embreve-link:focus-visible {
         justify-content: flex-start;
     }
 }
+
+/* ==========================================================================
+   Etapa 4 — Configurações (todos os perfis, tela 13)
+   ========================================================================== */
+.elev-config {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.elev-config-nav {
+    position: sticky;
+    top: 16px;
+    padding: 12px;
+}
+.elev-config-nav ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.elev-config-nav-item {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: none;
+    color: var(--elev-muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.elev-config-nav-item:hover {
+    color: var(--elev-text);
+}
+.elev-config-nav-item.is-ativa {
+    border-color: rgba(var(--elev-green-rgb), 0.45);
+    background: rgba(var(--elev-green-rgb), 0.1);
+    color: var(--elev-green);
+    font-weight: 600;
+}
+.elev-config-nav-item:focus-visible {
+    outline: 2px solid var(--elev-green);
+    outline-offset: 2px;
+}
+.elev-config-secoes {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+.elev-config-secao {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scroll-margin-top: 16px;
+}
+.elev-config-secao:focus {
+    outline: none;
+}
+.elev-config-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+.elev-config-quem {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.elev-config-quem > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.p-avatar.elev-config-avatar {
+    background: var(--elev-gold-grad);
+    color: var(--elev-on-gold);
+    font-weight: 700;
+}
+.elev-config-grade {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+.elev-config-largo {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+.elev-campo-fixo-nota {
+    color: var(--elev-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+.p-inputtext.elev-campo-fixo {
+    border-style: dashed;
+    background: transparent;
+    color: var(--elev-muted);
+}
+.elev-config-senha,
+.elev-config-senha .p-inputtext {
+    width: 100%;
+}
+.elev-config-linha {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    border-top: 1px solid var(--elev-border-soft);
+}
+.elev-config-linha > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.elev-config-linha .elev-muted {
+    font-size: 13px;
+}
+.elev-config-controle {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+.elev-config-subtitulo {
+    margin: 6px 0 0;
+    font-size: 15px;
+}
+.elev-config-aparelhos,
+.elev-config-lista {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.elev-config-este {
+    color: var(--elev-green);
+    font-size: 12px;
+    font-weight: 600;
+}
+.elev-config-pix {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid rgba(var(--elev-green-rgb), 0.35);
+    border-radius: 14px;
+    background: rgba(var(--elev-green-rgb), 0.06);
+}
+.elev-config-pix > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.elev-config-canais {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.elev-config-canal {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    cursor: pointer;
+}
+.elev-config-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+a.p-button.elev-config-link {
+    text-decoration: none;
+}
+.elev-config-perigo strong {
+    color: var(--elev-red);
+}
+@media (pointer: coarse), (max-width: 1024px) {
+    .elev-config-linha .p-button,
+    .elev-config-botoes .p-button {
+        min-height: 44px;
+    }
+}
+@media (max-width: 1024px) {
+    .elev-config {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .elev-config-nav {
+        position: static;
+        padding: 8px;
+        overflow-x: auto;
+    }
+    .elev-config-nav ul {
+        flex-direction: row;
+    }
+    .elev-config-nav-item {
+        white-space: nowrap;
+    }
+}
+@media (max-width: 760px) {
+    .elev-config-grade {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+/* interruptor (Configurações): área de toque 48×44, trilho de 42×24 */
+.elev-interruptor {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+.elev-interruptor:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+.elev-interruptor-trilho {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--elev-input-border);
+    transition: background 0.2s;
+}
+.elev-interruptor-bola {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--elev-text);
+    transition: transform 0.2s;
+}
+.elev-interruptor.is-ligado .elev-interruptor-trilho {
+    background: var(--elev-green);
+}
+.elev-interruptor.is-ligado .elev-interruptor-bola {
+    transform: translateX(18px);
+    background: var(--elev-on-neon);
+}
+.elev-interruptor:focus-visible {
+    outline: 2px solid var(--elev-green);
+    outline-offset: 2px;
+    border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .elev-interruptor-trilho,
+    .elev-interruptor-bola {
+        transition: none;
+    }
+}
+.elev-config-grade .p-password {
+    display: flex;
+    width: 100%;
+}
+.elev-config-grade .p-password .p-inputtext {
+    width: 100%;
+}
+.elev-config-head .elev-card-title,
+.elev-config-head .elev-card-sub {
+    margin: 0;
+}
+.elev-config-grade .p-password .p-icon-field {
+    width: 100%;
+}

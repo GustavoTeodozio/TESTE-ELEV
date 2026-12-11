@@ -11,7 +11,8 @@ export type PageId =
     | "saque"
     | "cadastros"
     | "comissoes"
-    | "saques";
+    | "saques"
+    | "configuracoes";
 
 type ItemMenu = {
     id: PageId;
@@ -45,6 +46,8 @@ export const MENU: ItemMenu[] = [
     { id: "simulador", caminho: "/simulador", icon: "pi pi-calculator", label: "Simulador", curto: "Simulador", perfis: AREA_INVESTIDOR },
     { id: "extratos", caminho: "/extratos", icon: "pi pi-list", label: "Extratos", curto: "Extratos", perfis: AREA_INVESTIDOR },
     { id: "saque", caminho: "/saque", icon: "pi pi-arrow-down", label: "Saque agora", curto: "Saque", perfis: AREA_INVESTIDOR, foraDoMenu: true },
+    // aberto pelo botão "Configurações" do rodapé do menu e pelo sino
+    { id: "configuracoes", caminho: "/configuracoes", icon: "pi pi-cog", label: "Configurações", curto: "Configurações", perfis: AREA_INVESTIDOR, foraDoMenu: true },
     // bloqueados com selo "em breve", no fim da lista (depois de Premiações, que nem abre)
     { id: "assistente", caminho: "/assistente", icon: "pi pi-sparkles", label: "Assistente IA", curto: "Assistente", perfis: AREA_INVESTIDOR, emBreve: true },
 ];

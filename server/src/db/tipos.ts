@@ -45,6 +45,10 @@ export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimen
     origem: "manual" | "convite" | "inicial";
     criado_em: string;
     atualizado_em: string;
+    /** WhatsApp, só dígitos (DDD + número) */
+    celular: string | null;
+    /** chave Pix que o saque já traz marcada; nula = CPF (ou e-mail, para quem não tem CPF) */
+    chave_pix_preferida: "cpf" | "email" | null;
 }
 
 export interface TabelaSessoes {
@@ -53,6 +57,31 @@ export interface TabelaSessoes {
     token_hash: string;
     expira_em: string;
     criado_em: string;
+    /** "Chrome · Windows", lido do User-Agent no login */
+    aparelho: string | null;
+    ultimo_uso_em: string | null;
+}
+
+export interface TabelaPreferenciasNotificacao {
+    usuario_id: string;
+    credito_rendimento: number; // 0 | 1
+    saque_pago: number;
+    vencimento_contrato: number;
+    novo_indicado: number;
+    novidades: number;
+    por_email: number;
+    por_whatsapp: number;
+    atualizado_em: string;
+}
+
+export type TipoPedidoTitular = "encerramento" | "revogacao";
+export interface TabelaPedidosTitular {
+    id: string;
+    usuario_id: string;
+    tipo: TipoPedidoTitular;
+    status: "pendente" | "concluido" | "cancelado";
+    criado_em: string;
+    concluido_em: string | null;
 }
 
 export interface TabelaTokensSenha {
@@ -192,4 +221,6 @@ export interface BancoDeDados {
     aportes_simulados: TabelaAportes;
     comissoes_simuladas: TabelaComissoes;
     saques: TabelaSaques;
+    preferencias_notificacao: TabelaPreferenciasNotificacao;
+    pedidos_titular: TabelaPedidosTitular;
 }

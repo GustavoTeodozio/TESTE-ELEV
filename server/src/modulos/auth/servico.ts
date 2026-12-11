@@ -28,7 +28,15 @@ const JANELA_LOGIN = 15 * MINUTO;
 
 const credencialInvalida = () => new ErroApp(401, "credenciais_invalidas", "E-mail ou senha incorretos.");
 
-export const entrar = async (ctx: Contexto, corpo: unknown, ip: string) => {
+/** "Chrome · Windows" a partir do User-Agent (só para a lista de aparelhos conectados). */
+export const descreverAparelho = (ua: string | undefined) => {
+    if (!ua) return null;
+    const navegador = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Navegador";
+    const sistema = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : null;
+    return sistema ? `${navegador} · ${sistema}` : navegador;
+};
+
+export const entrar = async (ctx: Contexto, corpo: unknown, ip: string, userAgent?: string) => {
     const { email, senha } = validar(EsquemaLogin, corpo);
     // freio contra tentativa e erro: por e-mail+IP (adivinhar uma senha) e por IP (testar muitas contas)
     const chaveConta = `login:${ip}|${email}`;
@@ -51,25 +59,36 @@ export const entrar = async (ctx: Contexto, corpo: unknown, ip: string) => {
 
     const { token, hash } = novoToken();
     const expiraEm = daquiHoras(ctx.config.SESSAO_HORAS);
-    await ctx.db.insertInto("sessoes").values({ id: novoId(), usuario_id: conta.id, token_hash: hash, expira_em: expiraEm, criado_em: agoraIso() }).execute();
+    const agora = agoraIso();
+    await ctx.db
+        .insertInto("sessoes")
+        .values({ id: novoId(), usuario_id: conta.id, token_hash: hash, expira_em: expiraEm, criado_em: agora, aparelho: descreverAparelho(userAgent), ultimo_uso_em: agora })
+        .execute();
     const usuario: UsuarioSessao = { id: conta.id, nome: conta.nome, email: conta.email, perfil: conta.perfil };
     return { token, expiraEm, usuario };
 };
 
 export const sair = (ctx: Contexto, token: string) => ctx.db.deleteFrom("sessoes").where("token_hash", "=", hashToken(token)).execute();
 
-/** Usuário dono do token de sessão (válido e com conta ativa), ou null. */
-export const usuarioDaSessao = async (ctx: Contexto, token: string): Promise<UsuarioSessao | null> => {
+/** Sessão do token (válida e com conta ativa): o usuário e o id da sessão, ou null. Anota o último uso (no máximo a cada 5 min). */
+export const sessaoDoToken = async (ctx: Contexto, token: string): Promise<{ usuario: UsuarioSessao; sessaoId: string } | null> => {
+    const agora = agoraIso();
     const linha = await ctx.db
         .selectFrom("sessoes as s")
         .innerJoin("usuarios as u", "u.id", "s.usuario_id")
-        .select(["u.id", "u.nome", "u.email", "u.perfil", "u.status"])
+        .select(["s.id as sessaoId", "s.ultimo_uso_em", "u.id", "u.nome", "u.email", "u.perfil", "u.status"])
         .where("s.token_hash", "=", hashToken(token))
-        .where("s.expira_em", ">", agoraIso())
+        .where("s.expira_em", ">", agora)
         .executeTakeFirst();
     if (!linha || linha.status !== "ativo") return null;
-    return { id: linha.id, nome: linha.nome, email: linha.email, perfil: linha.perfil };
+    if (!linha.ultimo_uso_em || Date.parse(agora) - Date.parse(linha.ultimo_uso_em) > 5 * MINUTO) {
+        await ctx.db.updateTable("sessoes").set({ ultimo_uso_em: agora }).where("id", "=", linha.sessaoId).execute();
+    }
+    return { usuario: { id: linha.id, nome: linha.nome, email: linha.email, perfil: linha.perfil }, sessaoId: linha.sessaoId };
 };
+
+/** Usuário dono do token de sessão (válido e com conta ativa), ou null. */
+export const usuarioDaSessao = async (ctx: Contexto, token: string): Promise<UsuarioSessao | null> => (await sessaoDoToken(ctx, token))?.usuario ?? null;
 
 /** Define a senha a partir do link (uso único); encerra sessões antigas da conta. */
 export const definirSenha = async (ctx: Contexto, corpo: unknown) => {

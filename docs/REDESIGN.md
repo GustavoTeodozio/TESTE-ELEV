@@ -97,7 +97,7 @@ Botões: pílula (raio 999px). Ação principal: fundo neon, texto `#02220A`, br
 | Investidor — Extratos | `components/Tabelas.tsx` |
 | Investidor — Saque agora | **novo** |
 | Consultor — Minha equipe | `components/Equipe.tsx` |
-| Todos — Configurações | **novo** (hoje o botão do menu não abre tela) |
+| Todos — Configurações | `src/paginas/Configuracoes.tsx` (feito na Etapa 4) |
 | Admin — Cadastros | `paginas/AdminCadastros.tsx` |
 | Admin — Rede completa | `components/Equipe.tsx` (modo admin) |
 | Admin — Comissões | `paginas/AdminComissoes.tsx` |
@@ -167,11 +167,16 @@ Feito:
   recusa com motivo (o valor volta ao disponível), exportar fila em CSV. Migração `0008_saques`.
   Tipo Comissão já existe na tabela, mas o consultor ainda não pede saque de comissão.
 - Na API de testes (`npm --prefix server run e2e`) o Ivo tem também um aporte de jun/2026, com R$ 3.600 para sacar.
+- **Configurações** (todos os perfis, `/configuracoes`, tela 13; migração `0009_configuracoes`, API `/api/conta`):
+  perfil (e-mail, celular e endereço editáveis; nome, CPF e nascimento não), troca de senha (os outros aparelhos saem),
+  aparelhos conectados com "Desconectar", chave Pix preferida (CPF ou e-mail do titular, pede a senha; o saque já
+  vem com ela), preferências de notificação (guardadas; nada é enviado ainda), "Baixar meus dados" (JSON) e pedidos
+  de encerramento e de revogação do consentimento (ficam pendentes em `pedidos_titular`; falta a tela do admin para
+  tratá-los). Verificação em duas etapas e "Trocar foto" ficam para depois (2FA com selo "Em breve").
+  O botão Configurações do menu e o sino (leva a Notificações) passaram a funcionar.
 
 Falta:
 - **Lotes da carteira** (admin): CRUD de lotes, percentuais somando 100%.
-- **Configurações**: perfil (nome, CPF e nascimento não editáveis), senha, aparelhos conectados,
-  chave Pix, notificações, baixar dados / revogar consentimento / encerrar conta.
 - **Contrato por aporte**: gerar PDF, admin anexa o assinado, investidor baixa.
 - **Envio do acesso** por WhatsApp ou e-mail.
 - **Árvore da Rede completa (admin)**, pedido do dono depois de ver a tela com dados reais:
@@ -197,7 +202,6 @@ Cada item em commit próprio, com testes de API e de tela.
    e conferir com os testes `pw` nos três tamanhos.
 8. Acessibilidade: manter os nomes dos botões e papéis (`role`) que os testes usam; animações param com "reduzir movimento".
 9. Telas novas (Saque, Saques do admin, Lotes, Configurações) precisam de API e migração: ver Etapa 4.
-10. Antes de subir: `npm install`, `npm run build` e `npx playwright test`. Hoje só falha "botões de ação fazem alguma coisa",
-    que já falhava antes do redesign.
+10. Antes de subir: `npm install`, `npm run build` e `npx playwright test` (tudo passa desde as Configurações).
 11. A faixa de últimos aportes e o Assistente: decisão pendente do Gustavo sobre como bloquear o Assistente
     (só a IA, a página toda levando o Fechamento mensal para a Rentabilidade, ou tudo).
