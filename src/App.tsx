@@ -13,7 +13,8 @@ import { PatrimonioChart } from "./components/PatrimonioChart";
 import { Premiacoes } from "./components/Premiacoes";
 import { Simulador } from "./components/Simulador";
 import { BotaoBaixarExtrato, Extrato } from "./components/Extrato";
-import { PeriodToolbar, SaqueEmBreve } from "./components/Toolbar";
+import { SaqueAgora } from "./components/SaqueAgora";
+import { PeriodToolbar } from "./components/Toolbar";
 import { mesesDisponiveis, Rentabilidade, SeletorMes } from "./components/RentabilidadeMes";
 import { useAportesDoPainel } from "./carteira";
 import { AVISO_LEGAL } from "./data";
@@ -22,6 +23,7 @@ import { FundoVivo } from "./components/FundoVivo";
 import { AportesRecentes } from "./components/AportesRecentes";
 import { type AcaoCadastros, AdminCadastros } from "./paginas/AdminCadastros";
 import { AdminRede, BotaoExportarRede } from "./paginas/AdminRede";
+import { AdminSaques, BotaoExportarFila } from "./paginas/AdminSaques";
 import { AdminComissoes, BotaoExportarPagamentos } from "./paginas/AdminComissoes";
 import { navegar, useCaminho } from "./rotas";
 
@@ -35,14 +37,18 @@ const titulos: Record<PageId, { title: string; description: string }> = {
     comissoes: { title: "Comissões", description: "Quanto cada aporte gera para a rede, mês a mês." },
     simulador: { title: "Simulador", description: "Veja quanto um aporte rende em 12 meses." },
     extratos: { title: "Extratos", description: "Todas as movimentações da sua conta." },
+    saque: { title: "Saque agora", description: "Resgate seus rendimentos de forma simples." },
+    saques: { title: "Saques", description: "Pedidos de saque, vencimentos e pagamentos de comissão." },
 };
 
-const PAGINAS_INVESTIDOR: PageId[] = ["overview", "investimentos", "rentabilidade", "assistente", "extratos"];
+const PAGINAS_INVESTIDOR: PageId[] = ["overview", "investimentos", "rentabilidade", "assistente", "extratos", "saque"];
 
 export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () => void }) {
     const { caminho } = useCaminho();
     const page = paginaDoCaminho(caminho);
     const setPage = (p: PageId) => navegar(caminhoDe(p));
+    // "Saque agora" não tem item próprio no menu: fica marcado "Meus investimentos", de onde se chega a ele
+    const itemDoMenu: PageId = page === "saque" ? "investimentos" : (page ?? "overview");
     // "/" é a visão geral do investidor/consultor; o administrador começa em Cadastros
     useEffect(() => {
         if (caminho === "/" && !podeVer(usuario.perfil, "overview")) navegar(inicioDoPerfil(usuario.perfil), { substituir: true });
@@ -61,7 +67,6 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
         setPedidoAporte(false);
         setTimeout(() => cartaoAporte.current?.focar(valor), 50);
     }, [pedidoAporte, page]);
-    const [saque, setSaque] = useState(false);
     const [acaoCadastros, setAcaoCadastros] = useState<AcaoCadastros>(null);
 
     // aportes que alimentam gráfico e alocação: os reais do investidor; exemplo para admin e consultor
@@ -77,8 +82,8 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
         <>
             <FundoVivo />
             <div className="elev-shell">
-                <IconRail page={page ?? "overview"} onChange={trocarPagina} usuario={usuario} onSair={onSair} />
-                <BottomNav page={page ?? "overview"} onChange={trocarPagina} usuario={usuario} onSair={onSair} />
+                <IconRail page={itemDoMenu} onChange={trocarPagina} usuario={usuario} onSair={onSair} />
+                <BottomNav page={itemDoMenu} onChange={trocarPagina} usuario={usuario} onSair={onSair} />
                 <main className="elev-main">
                     <p className="elev-faixa-simulacao" role="note">
                         <i className="pi pi-info-circle" aria-hidden="true" /> Modo simulação: captação, pagamentos e saques reais estão desativados.
@@ -92,11 +97,13 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                         acoes={
                             page === "investimentos" ? (
                                 <>
-                                    <Button label="Saque agora" icon="pi pi-arrow-down" outlined className="elev-btn-ghost elev-btn-acao" onClick={() => setSaque(true)} />
+                                    <Button label="Saque agora" icon="pi pi-arrow-down" outlined className="elev-btn-ghost elev-btn-acao" onClick={() => setPage("saque")} />
                                     <Button label="Invista aqui" icon="pi pi-plus" className="elev-btn-light elev-btn-invista" onClick={() => cartaoAporte.current?.focar()} />
                                 </>
                             ) : page === "equipe" && usuario.perfil === "admin" ? (
                                 <BotaoExportarRede />
+                            ) : page === "saques" ? (
+                                <BotaoExportarFila />
                             ) : page === "comissoes" ? (
                                 <BotaoExportarPagamentos />
                             ) : page === "cadastros" ? (
@@ -105,7 +112,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                                     <Button label="Nova conta" icon="pi pi-plus" className="elev-btn-light elev-btn-invista" onClick={() => setAcaoCadastros("nova")} />
                                 </>
                             ) : page === "extratos" ? (
-                                <BotaoBaixarExtrato aportes={painelAportes.contratos} nome={usuario.nome} />
+                                <BotaoBaixarExtrato aportes={painelAportes.contratos} nome={usuario.nome} perfil={usuario.perfil} />
                             ) : page === "rentabilidade" ? (
                                 <SeletorMes mes={mesRent} primeiro={faixaMeses.primeiro} ultimo={faixaMeses.ultimo} onMes={setMesEscolhido} />
                             ) : undefined
@@ -121,7 +128,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     )}
 
                     {/* todos vão ao "Novo aporte"; para admin e consultor o cartão é só uma prévia */}
-                    {page === "overview" && <PeriodToolbar onNovoAporte={() => novoAporte()} />}
+                    {page === "overview" && <PeriodToolbar onNovoAporte={() => novoAporte()} onSaque={() => setPage("saque")} />}
 
                     {page === "overview" && (
                         <>
@@ -167,14 +174,17 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "comissoes" && <AdminComissoes />}
 
+                    {page === "saques" && <AdminSaques />}
+
+                    {page === "saque" && <SaqueAgora previa={usuario.perfil !== "usuario"} />}
+
                     {page === "simulador" && <Simulador onInvestir={novoAporte} />}
 
-                    {page === "extratos" && <Extrato aportes={painelAportes.contratos} carregando={painelAportes.carregando} />}
+                    {page === "extratos" && <Extrato aportes={painelAportes.contratos} carregando={painelAportes.carregando} perfil={usuario.perfil} />}
 
                     </>
                     )}
 
-                    <SaqueEmBreve visivel={saque} onFechar={() => setSaque(false)} />
                     <p className="elev-legal">{AVISO_LEGAL}</p>
 
                 </main>

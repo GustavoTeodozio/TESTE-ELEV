@@ -158,9 +158,17 @@ Seguir o canvas tela a tela. Pontos que mudam texto (atualizar os testes junto):
 Já feito pela outra sessão (conferir): prazo de 12 meses, comissão sobre o rendimento
 (migração `0007_aporte_direto_e_comissao_rendimento`), aporte direto ELEV sem comissão, link único.
 
+Feito:
+- **Saque agora** (investidor, `/saque`, tela 11): disponível = rendimentos creditados + capital de contratos vencidos − saques
+  não recusados; Pix na chave CPF ou e-mail do titular; prazo de até 2 dias úteis, taxa R$ 0 (`REGRAS_SAQUE` em
+  `server/src/modulos/saques/servico.ts`). Admin e consultor veem a tela com dados de exemplo, sem registrar.
+  Os pedidos entram no Extrato (aba Saques).
+- **Saques** (admin, `/admin/saques`, tela 17): fila Pendentes/Aprovados/Pagos/Recusados, "Aprovar e pagar",
+  recusa com motivo (o valor volta ao disponível), exportar fila em CSV. Migração `0008_saques`.
+  Tipo Comissão já existe na tabela, mas o consultor ainda não pede saque de comissão.
+- Na API de testes (`npm --prefix server run e2e`) o Ivo tem também um aporte de jun/2026, com R$ 3.600 para sacar.
+
 Falta:
-- **Saque** (investidor): pedido, saldo disponível só de rendimentos creditados, Pix em nome do titular.
-- **Saques** (admin): fila Pendentes/Aprovados/Pagos/Recusados; tipos Rendimento/Vencimento/Comissão.
 - **Lotes da carteira** (admin): CRUD de lotes, percentuais somando 100%.
 - **Configurações**: perfil (nome, CPF e nascimento não editáveis), senha, aparelhos conectados,
   chave Pix, notificações, baixar dados / revogar consentimento / encerrar conta.

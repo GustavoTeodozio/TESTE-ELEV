@@ -47,5 +47,10 @@ const paula = await new ClienteApi(app).formulario(
 );
 if (paula.status !== 201) throw new Error(`Cadastro pendente de demonstração falhou: ${paula.status} ${JSON.stringify(paula.corpo)}`);
 
+// Ivo tem também um aporte antigo (jun/2026): 6 meses de rendimento creditados (R$ 3.600) para os testes de saque
+const ivo = await new ClienteApi(app).entrar("ivo@elev.demo", SENHA_DEMO);
+const antigo = await ivo.post("/api/aportes", { valorCentavos: 20_000_00, dataAporte: "2026-06-01" });
+if (antigo.status !== 201) throw new Error(`Aporte antigo de demonstração falhou: ${antigo.status} ${JSON.stringify(antigo.corpo)}`);
+
 await app.listen({ port: config.PORT, host: "127.0.0.1" });
 console.log(`API e2e em http://127.0.0.1:${config.PORT}`);

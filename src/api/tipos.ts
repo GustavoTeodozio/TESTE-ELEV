@@ -96,3 +96,46 @@ export const descreverTaxa = (c: Pick<Comissao, "taxaUnicaBps" | "taxaMensalBps"
 };
 
 export const NOME_POSICAO: Record<Posicao, string> = { captador: "Captador", ascendente_1: "1º ascendente", ascendente_2: "2º ascendente" };
+
+export type StatusSaque = "pendente" | "aprovado" | "pago" | "recusado";
+export type TipoSaque = "rendimento" | "vencimento" | "comissao";
+export type PedidoSaque = {
+    id: string;
+    tipo: TipoSaque;
+    valorCentavos: number;
+    chavePixTipo: "cpf" | "email";
+    /** mascarada para o investidor; completa na fila do admin */
+    chavePix: string;
+    status: StatusSaque;
+    motivoRecusa: string | null;
+    criadoEm: string;
+    pagoEm: string | null;
+};
+/** GET /api/saques: o que a tela "Saque agora" precisa. */
+export type MeuSaque = {
+    rendimentosCentavos: number;
+    capitalLiberadoCentavos: number;
+    sacadoCentavos: number;
+    disponivelCentavos: number;
+    prazoDiasUteis: number;
+    taxaCentavos: number;
+    chaves: { tipo: "cpf" | "email"; mascara: string }[];
+    pedidos: PedidoSaque[];
+};
+export type SaqueNaFila = PedidoSaque & { usuarioId: string; usuarioNome: string; analisadoEm: string | null };
+export type FilaSaques = {
+    itens: SaqueNaFila[];
+    resumo: {
+        pendentes: number;
+        pendentesCentavos: number;
+        pagosMes: number;
+        pagosMesCentavos: number;
+        vencimentos30Dias: number;
+        vencimentos30DiasCentavos: number;
+        comissoesMesCentavos: number;
+    };
+};
+export const NOME_STATUS_SAQUE: Record<StatusSaque, string> = { pendente: "Em análise", aprovado: "Aprovado", pago: "Pago", recusado: "Recusado" };
+export const CLASSE_STATUS_SAQUE: Record<StatusSaque, string> = { pendente: "is-ouro", aprovado: "is-azul", pago: "is-ativo", recusado: "is-erro" };
+export const NOME_TIPO_SAQUE: Record<TipoSaque, string> = { rendimento: "Rendimento", vencimento: "Vencimento", comissao: "Comissão" };
+export const destinoPix = (tipo: "cpf" | "email") => (tipo === "cpf" ? "Pix — CPF" : "Pix — e-mail");

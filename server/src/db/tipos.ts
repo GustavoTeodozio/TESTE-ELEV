@@ -161,6 +161,24 @@ export interface TabelaComissoes {
     percentual_rendimento_bps: number | null; // Modelo B: % do rendimento mensal; Modelo A: null
 }
 
+export type TipoSaque = "rendimento" | "vencimento" | "comissao";
+export type StatusSaque = "pendente" | "aprovado" | "pago" | "recusado";
+
+export interface TabelaSaques {
+    id: string;
+    usuario_id: string;
+    tipo: TipoSaque;
+    valor_centavos: number;
+    chave_pix_tipo: "cpf" | "email";
+    chave_pix: string; // retrato da chave no pedido (sempre do próprio titular)
+    status: StatusSaque;
+    motivo_recusa: string | null;
+    criado_em: string;
+    analisado_por: string | null;
+    analisado_em: string | null;
+    pago_em: string | null;
+}
+
 export interface BancoDeDados {
     usuarios: TabelaUsuarios;
     sessoes: TabelaSessoes;
@@ -173,4 +191,5 @@ export interface BancoDeDados {
     auditoria: TabelaAuditoria;
     aportes_simulados: TabelaAportes;
     comissoes_simuladas: TabelaComissoes;
+    saques: TabelaSaques;
 }

@@ -4,6 +4,7 @@ export const PERSONAS = {
     consultor: { email: "ana@elev.demo", senha: "demo12345" }, // Ana (A) → Bruno (B) → Carla (C)
     consultorB: { email: "bruno@elev.demo", senha: "demo12345" },
     usuario: { email: "igor@elev.demo", senha: "demo12345" }, // investidor indicado por Carla
+    usuarioSaque: { email: "ivo@elev.demo", senha: "demo12345" }, // investidor de Bruno, com rendimento creditado para sacar
 } as const;
 export type Persona = keyof typeof PERSONAS;
 

@@ -6,16 +6,17 @@ import { estadoDe } from "./personas";
 test.describe("Painel do investidor (Igor)", () => {
     test.use({ storageState: estadoDe("usuario") });
 
-    test("“Saque agora” avisa que estará disponível em breve", async ({ page }) => {
+    test("“Saque agora” abre a tela de saque; sem rendimento creditado não há o que sacar", async ({ page }) => {
         await abrirPagina(page, "Visão geral");
         await expect(page.getByRole("button", { name: "Invista aqui" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Exportar" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "Novo aporte" })).toHaveCount(0);
         await page.getByRole("button", { name: "Saque agora" }).click();
-        const aviso = page.getByRole("dialog", { name: "Saque em breve" });
-        await expect(aviso).toContainText("disponível em breve");
-        await aviso.getByRole("button", { name: "Entendi" }).click();
-        await expect(aviso).toBeHidden();
+        await expect(page.getByRole("heading", { level: 1, name: "Saque agora" })).toBeVisible();
+        // o aporte de Igor (01/12/2026) ainda não creditou o primeiro rendimento
+        await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 0,00");
+        await expect(page.getByRole("button", { name: "Sacar tudo" })).toBeDisabled();
+        await expect(page.getByRole("region", { name: "Tabela de pedidos de saque" })).toContainText("Nenhum pedido de saque ainda.");
     });
 
     test("alocação em lotes da carteira de crowdfunding", async ({ page }) => {

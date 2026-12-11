@@ -3,8 +3,9 @@ import { Button } from "primereact/button";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
 import { Dropdown } from "primereact/dropdown";
-import { reais } from "../api/cliente";
-import type { Aporte } from "../api/tipos";
+import { api, reais } from "../api/cliente";
+import { type Aporte, type MeuSaque, NOME_STATUS_SAQUE, type PedidoSaque, type Perfil } from "../api/tipos";
+import { useApi } from "../api/useApi";
 import { dataBR } from "../data";
 import { baixarArquivo, gerarPdf } from "../pdf";
 import { KpiCard } from "./KpiCard";
@@ -12,8 +13,8 @@ import { rolavel } from "./Tabelas";
 
 /*
  * Extrato da conta, montado dos contratos: aportes, créditos de rendimento (só os já creditados)
- * e o principal restituído no vencimento. Saldo disponível = rendimentos creditados − saques.
- * Saques ainda não existem (Etapa 4): a aba fica vazia.
+ * e o principal restituído no vencimento, mais os pedidos de saque (os recusados não contam).
+ * Saldo disponível = rendimentos creditados + capital vencido − saques.
  */
 
 type Tipo = "Aporte" | "Rendimento" | "Vencimento" | "Saque";
@@ -30,8 +31,11 @@ const somaMeses = (d: Date, m: number) => {
 };
 
 /** Movimentos até hoje, do mais recente ao mais antigo, com o saldo disponível depois de cada um. */
-export const movimentosDaConta = (aportes: Aporte[], hoje = new Date()): Movimento[] => {
+export const movimentosDaConta = (aportes: Aporte[], hoje = new Date(), saques: PedidoSaque[] = []): Movimento[] => {
     const base: Omit<Movimento, "saldo">[] = [];
+    for (const s of saques)
+        if (s.status !== "recusado")
+            base.push({ id: `s-${s.id}`, data: s.criadoEm.slice(0, 10), descricao: `Saque via Pix — ${NOME_STATUS_SAQUE[s.status].toLowerCase()}`, tipo: "Saque", valor: s.valorCentavos });
     for (const a of aportes) {
         if (deISO(a.dataAporte) <= hoje)
             base.push({ id: `a-${a.id}`, data: a.dataAporte, descricao: `Aporte — contrato de ${a.prazoMeses} meses`, tipo: "Aporte", valor: a.principalCentavos });
@@ -74,7 +78,7 @@ export const baixarExtratoPdf = (movs: Movimento[], nome: string, periodo: strin
         { texto: `${nome} · ${periodo} · emitido em ${new Date().toLocaleDateString("pt-BR")}`, tamanho: 10, espaco: 4 },
         { texto: "Data         Tipo          Valor               Saldo disponível    Descrição", tamanho: 9, negrito: true, espaco: 10 },
         ...movs.map((m) => ({
-            texto: `${dataBR(m.data)}   ${m.tipo.padEnd(12)}  ${(m.tipo === "Rendimento" ? "+ " : "") + reais(m.valor)}`.padEnd(58) + `${m.saldo === null ? "em contrato" : reais(m.saldo)}`.padEnd(20) + m.descricao,
+            texto: `${dataBR(m.data)}   ${m.tipo.padEnd(12)}  ${(m.tipo === "Rendimento" ? "+ " : m.tipo === "Saque" ? "- " : "") + reais(m.valor)}`.padEnd(58) + `${m.saldo === null ? "em contrato" : reais(m.saldo)}`.padEnd(20) + m.descricao,
             tamanho: 9,
         })),
         ...(movs.length ? [] : [{ texto: "Nenhuma movimentação no período.", tamanho: 10 }]),
@@ -83,11 +87,18 @@ export const baixarExtratoPdf = (movs: Movimento[], nome: string, periodo: strin
     baixarArquivo(`extrato-elev-${new Date().toISOString().slice(0, 10)}.pdf`, gerarPdf(linhas));
 };
 
-export const Extrato = ({ aportes, carregando }: { aportes: Aporte[]; carregando: boolean }) => {
+/** Pedidos de saque do investidor (admin e consultor não têm). */
+const useSaques = (perfil: Perfil) => {
+    const r = useApi(() => (perfil === "usuario" ? api<MeuSaque>("GET", "/saques").then((d) => d.pedidos) : Promise.resolve([] as PedidoSaque[])), [perfil]);
+    return { saques: r.dados ?? [], carregando: r.carregando };
+};
+
+export const Extrato = ({ aportes, carregando, perfil }: { aportes: Aporte[]; carregando: boolean; perfil: Perfil }) => {
     const [aba, setAba] = useState(0);
     const [meses, setMeses] = useState(6);
+    const s = useSaques(perfil);
     const hoje = new Date();
-    const todos = movimentosDaConta(aportes, hoje);
+    const todos = movimentosDaConta(aportes, hoje, s.saques);
     const desde = meses ? iso(somaMeses(hoje, -meses)) : "";
     const visiveis = todos.filter((m) => ABAS[aba]!.tipos.includes(m.tipo) && m.data >= desde);
     const saldo = todos.find((m) => m.saldo !== null)?.saldo ?? 0;
@@ -125,7 +136,7 @@ export const Extrato = ({ aportes, carregando }: { aportes: Aporte[]; carregando
                     value={visiveis}
                     dataKey="id"
                     size="small"
-                    loading={carregando}
+                    loading={carregando || s.carregando}
                     responsiveLayout="stack"
                     breakpoint="760px"
                     pt={rolavel("Movimentações")}
@@ -149,12 +160,15 @@ export const Extrato = ({ aportes, carregando }: { aportes: Aporte[]; carregando
     );
 };
 
-export const BotaoBaixarExtrato = ({ aportes, nome }: { aportes: Aporte[]; nome: string }) => (
-    <Button
-        label="Baixar extrato (PDF)"
-        icon="pi pi-download"
-        outlined
-        className="elev-btn-ghost elev-btn-ouro"
-        onClick={() => baixarExtratoPdf(movimentosDaConta(aportes), nome, "todas as movimentações")}
-    />
-);
+export const BotaoBaixarExtrato = ({ aportes, nome, perfil }: { aportes: Aporte[]; nome: string; perfil: Perfil }) => {
+    const { saques } = useSaques(perfil);
+    return (
+        <Button
+            label="Baixar extrato (PDF)"
+            icon="pi pi-download"
+            outlined
+            className="elev-btn-ghost elev-btn-ouro"
+            onClick={() => baixarExtratoPdf(movimentosDaConta(aportes, new Date(), saques), nome, "todas as movimentações")}
+        />
+    );
+};

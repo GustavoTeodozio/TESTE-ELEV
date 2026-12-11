@@ -1,8 +1,30 @@
 import type { Perfil } from "./api/tipos";
 
-export type PageId = "overview" | "investimentos" | "rentabilidade" | "assistente" | "equipe" | "simulador" | "extratos" | "cadastros" | "comissoes";
+export type PageId =
+    | "overview"
+    | "investimentos"
+    | "rentabilidade"
+    | "assistente"
+    | "equipe"
+    | "simulador"
+    | "extratos"
+    | "saque"
+    | "cadastros"
+    | "comissoes"
+    | "saques";
 
-type ItemMenu = { id: PageId; caminho: string; icon: string; label: string; curto: string; perfis: Perfil[]; /** abre, mas mostra a tela "Em breve" */ emBreve?: boolean };
+type ItemMenu = {
+    id: PageId;
+    caminho: string;
+    icon: string;
+    label: string;
+    curto: string;
+    perfis: Perfil[];
+    /** abre, mas mostra a tela "Em breve" */
+    emBreve?: boolean;
+    /** tem rota, mas não aparece no menu (ex.: "Saque agora", aberto pelos botões da página) */
+    foraDoMenu?: boolean;
+};
 
 const PADRAO: Perfil[] = ["consultor", "usuario"];
 /** Telas do investidor: o admin também abre, para ver o que investidores e consultores veem (dados de exemplo). */
@@ -14,6 +36,7 @@ export const MENU: ItemMenu[] = [
     { id: "cadastros", caminho: "/admin/cadastros", icon: "pi pi-id-card", label: "Cadastros", curto: "Cadastros", perfis: ["admin"] },
     { id: "equipe", caminho: "/equipe", icon: "pi pi-sitemap", label: "Rede completa", curto: "Rede", perfis: ["admin"] },
     { id: "comissoes", caminho: "/admin/comissoes", icon: "pi pi-percentage", label: "Comissões", curto: "Comissões", perfis: ["admin"] },
+    { id: "saques", caminho: "/admin/saques", icon: "pi pi-download", label: "Saques", curto: "Saques", perfis: ["admin"] },
     // área do investidor
     { id: "overview", caminho: "/", icon: "pi pi-home", label: "Visão geral", curto: "Visão geral", perfis: AREA_INVESTIDOR },
     { id: "investimentos", caminho: "/investimentos", icon: "pi pi-wallet", label: "Meus investimentos", curto: "Investimentos", perfis: AREA_INVESTIDOR },
@@ -21,6 +44,7 @@ export const MENU: ItemMenu[] = [
     { id: "equipe", caminho: "/equipe", icon: "pi pi-users", label: "Minha equipe", curto: "Equipe", perfis: ["consultor"] },
     { id: "simulador", caminho: "/simulador", icon: "pi pi-calculator", label: "Simulador", curto: "Simulador", perfis: AREA_INVESTIDOR },
     { id: "extratos", caminho: "/extratos", icon: "pi pi-list", label: "Extratos", curto: "Extratos", perfis: AREA_INVESTIDOR },
+    { id: "saque", caminho: "/saque", icon: "pi pi-arrow-down", label: "Saque agora", curto: "Saque", perfis: AREA_INVESTIDOR, foraDoMenu: true },
     // bloqueados com selo "em breve", no fim da lista (depois de Premiações, que nem abre)
     { id: "assistente", caminho: "/assistente", icon: "pi pi-sparkles", label: "Assistente IA", curto: "Assistente", perfis: AREA_INVESTIDOR, emBreve: true },
 ];
@@ -41,12 +65,16 @@ export const gruposDoMenu = (perfil: Perfil): GrupoMenu[] => {
     ];
 };
 
-export const menuDoPerfil = (perfil: Perfil) => MENU.filter((m) => m.perfis.includes(perfil));
+/** Páginas que o perfil pode abrir (inclui as que não ficam no menu). */
+const paginasDoPerfil = (perfil: Perfil) => MENU.filter((m) => m.perfis.includes(perfil));
+
+/** Itens do menu do perfil. */
+export const menuDoPerfil = (perfil: Perfil) => paginasDoPerfil(perfil).filter((m) => !m.foraDoMenu);
 
 /** Página do caminho (independe do perfil) — o bloqueio é decidido depois. */
 export const paginaDoCaminho = (caminho: string): PageId | null => MENU.find((m) => m.caminho === caminho)?.id ?? null;
 
-export const podeVer = (perfil: Perfil, pagina: PageId) => menuDoPerfil(perfil).some((m) => m.id === pagina);
+export const podeVer = (perfil: Perfil, pagina: PageId) => paginasDoPerfil(perfil).some((m) => m.id === pagina);
 
 export const caminhoDe = (pagina: PageId) => MENU.find((m) => m.id === pagina)!.caminho;
 

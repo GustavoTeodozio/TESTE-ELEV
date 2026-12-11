@@ -67,7 +67,7 @@ export const textosCortados = (page: Page) =>
             if (!el.childNodes.length || !Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim())) continue;
             const cs = getComputedStyle(el);
             const esconde = cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.textOverflow === "ellipsis";
-            if (esconde && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
+            if (esconde && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1) { // 1px: escondido de propósito (só leitor de tela)
                 out.push(`<${el.tagName.toLowerCase()}> "${el.textContent!.trim().slice(0, 50)}" (${el.scrollWidth}px em ${el.clientWidth}px)`);
             }
         }
