@@ -277,4 +277,19 @@ describe("Link de definição de senha", () => {
         expect((await t.anon.post("/api/auth/senha", { token: segundo, senha: "senha-nova-123" })).status).toBe(200);
         expect((await t.anon.post("/api/auth/senha", { token: segundo, senha: "outra-senha-123" })).status).toBe(404); // uso único
     });
+
+    it("a nova senha precisa de letra e número e não pode ser o próprio e-mail", async () => {
+        const adm = await t.anon.entrar(ADMIN.email, ADMIN.senha);
+        const r = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Otto Ortiz", gerarCpf("606707808"), "otto1@teste.local"), perfil: "consultor" }, documentoTeste());
+        expect(r.status).toBe(201);
+        const token = tokenDoLink(r.corpo.linkDefinirSenha);
+        const soLetras = await t.anon.post("/api/auth/senha", { token, senha: "somenteletras" });
+        expect(soLetras.status).toBe(422);
+        expect(soLetras.corpo.erro.campos.senha).toBe("A senha precisa ter ao menos uma letra e um número.");
+        expect((await t.anon.post("/api/auth/senha", { token, senha: "1234567890" })).status).toBe(422);
+        const igual = await t.anon.post("/api/auth/senha", { token, senha: "OTTO1@teste.local" });
+        expect(igual.status).toBe(422);
+        expect(igual.corpo.erro.campos.senha).toBe("A senha não pode ser igual ao e-mail.");
+        expect((await t.anon.post("/api/auth/senha", { token, senha: "senha-nova-123" })).status).toBe(200); // o link segue valendo
+    });
 });

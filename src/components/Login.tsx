@@ -1,8 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "primereact/button";
 import { Checkbox } from "primereact/checkbox";
-import { IconField } from "primereact/iconfield";
-import { InputIcon } from "primereact/inputicon";
 import { InputText } from "primereact/inputtext";
 import { Message } from "primereact/message";
 import { Password } from "primereact/password";
@@ -10,6 +8,7 @@ import { ErroApi } from "../api/cliente";
 import { inicioDoPerfil } from "../navegacao";
 import { navegar } from "../rotas";
 import { useSessao } from "../sessao";
+import { MolduraAcesso } from "./PainelAcesso";
 
 type Etapa = "entrar" | "recuperar" | "enviado";
 
@@ -56,21 +55,17 @@ export const Login = () => {
     const campoEmail = (
         <>
             <label htmlFor="login-email">E-mail</label>
-            <IconField iconPosition="left">
-                <InputIcon className="pi pi-envelope" />
-                <InputText
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    placeholder="voce@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                />
-            </IconField>
+            <InputText
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                placeholder="voce@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+            />
         </>
     );
-    const logo = <img className="elev-login-logo" src="/brand/elev-logo.png" alt="ELEV Investing" width={160} height={60} />;
     const voltar = (
         <button type="button" className="elev-login-voltar" onClick={() => setEtapa("entrar")}>
             <i className="pi pi-arrow-left" aria-hidden="true" /> Voltar para o login
@@ -78,44 +73,18 @@ export const Login = () => {
     );
 
     return (
-        <div className="elev-login">
-            <section className="elev-login-marca" aria-label="ELEV Investing">
-                <img src="/brand/elev-logo.png" alt="ELEV Investing" width={280} height={105} />
-                <p className="elev-login-slogan">Seu patrimônio, acompanhado de perto.</p>
-                <ul className="elev-login-pontos">
-                    <li>
-                        <i className="pi pi-chart-line" aria-hidden="true" />
-                        Rendimento e fechamento de cada mês
-                    </li>
-                    <li>
-                        <i className="pi pi-sparkles" aria-hidden="true" />
-                        Assistente que explica sua carteira
-                    </li>
-                    <li>
-                        <i className="pi pi-shield" aria-hidden="true" />
-                        Contrato de 12 meses, com tudo registrado
-                    </li>
-                </ul>
-            </section>
-
-            <main className="elev-login-area">
+        <MolduraAcesso>
                 {etapa === "entrar" && (
                     <form className="elev-login-card" onSubmit={entrar} aria-labelledby="login-titulo">
-                        {logo}
                         <h1 id="login-titulo" ref={titulo} tabIndex={-1}>
-                            Entrar na sua conta
+                            Entrar
                         </h1>
                         <p className="elev-muted">Acesse sua carteira e acompanhe seus resultados.</p>
                         {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
 
                         {campoEmail}
 
-                        <div className="elev-login-linha">
-                            <label htmlFor="login-senha">Senha</label>
-                            <button type="button" className="elev-login-link" onClick={() => setEtapa("recuperar")}>
-                                Esqueci minha senha
-                            </button>
-                        </div>
+                        <label htmlFor="login-senha">Senha</label>
                         <Password
                             inputId="login-senha"
                             value={senha}
@@ -127,25 +96,24 @@ export const Login = () => {
                             className="elev-login-senha"
                         />
 
-                        <div className="elev-login-lembrar">
-                            <Checkbox inputId="login-lembrar" checked={lembrar} onChange={(e) => setLembrar(!!e.checked)} />
-                            <label htmlFor="login-lembrar">Manter conectado neste aparelho</label>
+                        <div className="elev-login-linha">
+                            <div className="elev-login-lembrar">
+                                <Checkbox inputId="login-lembrar" checked={lembrar} onChange={(e) => setLembrar(!!e.checked)} />
+                                <label htmlFor="login-lembrar">Manter conectado neste aparelho</label>
+                            </div>
+                            <button type="button" className="elev-login-link" onClick={() => setEtapa("recuperar")}>
+                                Esqueci minha senha
+                            </button>
                         </div>
 
-                        <Button type="submit" label="Entrar" icon="pi pi-arrow-right" iconPos="right" loading={entrando} className="elev-btn-light elev-login-entrar" />
+                        <Button type="submit" label="Entrar" loading={entrando} className="elev-btn-light elev-login-entrar" />
 
-                        <p className="elev-login-rodape">
-                            Ainda não é investidor?{" "}
-                            <a href="#" className="elev-login-link" onClick={(e) => e.preventDefault()}>
-                                Fale com um consultor
-                            </a>
-                        </p>
+                        <p className="elev-login-rodape">Ainda não tem conta? Peça o link de cadastro a um consultor ELEV.</p>
                     </form>
                 )}
 
                 {etapa === "recuperar" && (
                     <form className="elev-login-card" onSubmit={enviarLink} aria-labelledby="login-titulo">
-                        {logo}
                         <h1 id="login-titulo" ref={titulo} tabIndex={-1}>
                             Recuperar senha
                         </h1>
@@ -160,7 +128,6 @@ export const Login = () => {
 
                 {etapa === "enviado" && (
                     <div className="elev-login-card" role="region" aria-labelledby="login-titulo">
-                        {logo}
                         <span className="elev-login-icone" aria-hidden="true">
                             <i className="pi pi-envelope" />
                         </span>
@@ -176,10 +143,6 @@ export const Login = () => {
                         {voltar}
                     </div>
                 )}
-                <p className="elev-login-seguro">
-                    <i className="pi pi-lock" aria-hidden="true" /> Conexão segura
-                </p>
-            </main>
-        </div>
+        </MolduraAcesso>
     );
 };

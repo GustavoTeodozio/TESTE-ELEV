@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Contexto, UsuarioSessao } from "../../contexto";
 import { auditar } from "../../shared/auditoria";
-import { ErroApp } from "../../shared/erros";
+import { ErroApp, erroValidacao } from "../../shared/erros";
 import { hashToken, novoId, novoToken } from "../../shared/ids";
 import { MINUTO, muitasTentativas, registrarTentativa, tentativasNaJanela, zerarTentativas } from "../../shared/limites";
 import { conferirSenha, gerarHashSenha } from "../../shared/senha";
@@ -17,7 +17,11 @@ const EsquemaLogin = z.object({
 });
 const EsquemaNovaSenha = z.object({
     token: z.string().min(10),
-    senha: z.string({ error: "Informe a nova senha." }).min(8, "A senha precisa de ao menos 8 caracteres.").max(128, "Senha muito longa."),
+    senha: z
+        .string({ error: "Informe a nova senha." })
+        .min(8, "A senha precisa de ao menos 8 caracteres.")
+        .max(128, "Senha muito longa.")
+        .refine((s) => /\p{L}/u.test(s) && /\d/.test(s), "A senha precisa ter ao menos uma letra e um número."),
 });
 
 const JANELA_LOGIN = 15 * MINUTO;
@@ -71,6 +75,7 @@ export const usuarioDaSessao = async (ctx: Contexto, token: string): Promise<Usu
 export const definirSenha = async (ctx: Contexto, corpo: unknown) => {
     const { token, senha } = validar(EsquemaNovaSenha, corpo);
     const alvo = await tokenSenhaValido(ctx.db, token);
+    if (senha.trim().toLowerCase() === alvo.email.toLowerCase()) throw erroValidacao({ senha: "A senha não pode ser igual ao e-mail." });
     const hash = await gerarHashSenha(senha);
     const agora = agoraIso();
     await ctx.db.transaction().execute(async (trx) => {

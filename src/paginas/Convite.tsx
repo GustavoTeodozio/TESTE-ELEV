@@ -2,17 +2,17 @@ import { type FormEvent, useState } from "react";
 import { Button } from "primereact/button";
 import { Checkbox } from "primereact/checkbox";
 import { Message } from "primereact/message";
-import { SelectButton } from "primereact/selectbutton";
 import { api, ErroApi } from "../api/cliente";
 import { useApi } from "../api/useApi";
 import { DADOS_VAZIOS, FormDadosPessoais, montarFormulario } from "../components/FormDadosPessoais";
+import { MolduraAcesso } from "../components/PainelAcesso";
 
 type InfoConvite = { tipo: "consultor" | "investidor"; linkGeral: boolean; convidadoPor: string };
 type Escolha = "usuario" | "consultor";
 
-const OPCOES: { label: string; value: Escolha; icon: string }[] = [
-    { label: "Quero investir", value: "usuario", icon: "pi pi-wallet" },
-    { label: "Quero ser consultor", value: "consultor", icon: "pi pi-users" },
+const OPCOES: { label: string; value: Escolha; descricao: string }[] = [
+    { label: "Quero investir", value: "usuario", descricao: "Aplicar e acompanhar meu rendimento mensal." },
+    { label: "Quero ser consultor", value: "consultor", descricao: "Indicar pessoas e ganhar sobre o rendimento delas." },
 ];
 
 /** Página pública aberta pelo link de convite: cadastro + envio do documento → solicitação pendente. */
@@ -63,9 +63,8 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
     const ehGeral = !!convite.dados?.linkGeral;
 
     return (
-        <div className="elev-publica">
-            <img className="elev-publica-logo" src="/brand/elev-logo.png" alt="ELEV Investing" width={170} height={64} />
-            <main className="elev-publica-card">
+        <MolduraAcesso largo>
+            <div className="elev-publica-card">
                 {convite.carregando && !convite.dados && <p className="elev-muted">Conferindo o convite…</p>}
                 {convite.erro && (
                     <>
@@ -92,39 +91,36 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
                 )}
                 {convite.dados && !protocolo && (
                     <form onSubmit={enviar} noValidate aria-labelledby="convite-titulo">
-                        <p className="elev-eyebrow">{ehGeral ? "Cadastro na ELEV" : "Convite"}</p>
-                        <h1 id="convite-titulo">{escolha === null ? "Faça seu cadastro na ELEV" : ehConsultor ? "Seja consultor ELEV" : "Abra sua conta de investidor"}</h1>
-                        {ehGeral ? (
-                            <p className="elev-muted">Preencha seus dados e envie um documento com foto. O cadastro passa por análise da equipe da ELEV antes de ser ativado.</p>
-                        ) : (
-                            <p className="elev-muted">
-                                Você foi convidado(a) por <strong className="elev-destaque">{convite.dados.convidadoPor}</strong>. Preencha seus dados e envie um documento com foto. O
-                                cadastro passa por análise antes de ser ativado.
-                            </p>
-                        )}
+                        <p className="elev-acesso-selo">{ehGeral ? "Cadastro na ELEV" : `Você foi indicado(a) por ${convite.dados.convidadoPor}`}</p>
+                        <h1 id="convite-titulo">Crie sua conta ELEV</h1>
+                        <p className="elev-muted">Leva poucos minutos. Seu cadastro passa por uma análise antes de ser liberado.</p>
                         {erroGeral && <Message severity="error" text={erroGeral} className="elev-msg-bloco" />}
                         <div className="elev-field" id="convite-escolha">
-                            <span id="convite-escolha-rotulo" className="elev-rotulo">
-                                O que você quer fazer?
-                            </span>
-                            <SelectButton
-                                value={escolha}
-                                onChange={(e) => {
-                                    if (!e.value) return;
-                                    setEscolha(e.value);
-                                    setErros((er) => ({ ...er, perfilDesejado: "" }));
-                                }}
-                                options={OPCOES}
-                                itemTemplate={(o: (typeof OPCOES)[number]) => (
-                                    <span>
-                                        <i className={o.icon} aria-hidden="true" style={{ marginRight: 8 }} />
-                                        {o.label}
-                                    </span>
-                                )}
-                                aria-labelledby="convite-escolha-rotulo"
-                                className="elev-select elev-escolha-perfil"
-                                invalid={!!erros.perfilDesejado}
-                            />
+                            <fieldset
+                                className={`elev-escolha${erros.perfilDesejado ? " is-invalida" : ""}`}
+                                aria-describedby={erros.perfilDesejado ? "convite-escolha-erro" : undefined}
+                            >
+                                <legend>Como você quer participar?</legend>
+                                {OPCOES.map((o) => (
+                                    <label key={o.value} className={`elev-escolha-opcao${escolha === o.value ? " is-marcada" : ""}`}>
+                                        <input
+                                            type="radio"
+                                            name="convite-perfil"
+                                            value={o.value}
+                                            checked={escolha === o.value}
+                                            onChange={() => {
+                                                setEscolha(o.value);
+                                                setErros((er) => ({ ...er, perfilDesejado: "" }));
+                                            }}
+                                        />
+                                        <span className="elev-escolha-ponto" aria-hidden="true" />
+                                        <span>
+                                            <strong>{o.label}</strong>
+                                            {o.descricao}
+                                        </span>
+                                    </label>
+                                ))}
+                            </fieldset>
                             {erros.perfilDesejado && (
                                 <small id="convite-escolha-erro" className="elev-erro-campo">
                                     {erros.perfilDesejado}
@@ -148,7 +144,7 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
                                 pt={{ input: erros.aceitePrivacidade ? { "aria-invalid": true, "aria-describedby": "convite-aceite-erro" } : {} } as object}
                             />
                             <label htmlFor="convite-aceite">
-                                Li o{" "}
+                                Li e concordo com o{" "}
                                 <a href="/privacidade" target="_blank" rel="noopener" className="elev-login-link">
                                     aviso de privacidade
                                 </a>{" "}
@@ -160,13 +156,13 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
                                 {erros.aceitePrivacidade}
                             </small>
                         )}
-                        <Button type="submit" label="Enviar cadastro" icon="pi pi-send" iconPos="right" loading={enviando} className="elev-btn-light elev-btn-largo" />
+                        <Button type="submit" label="Enviar cadastro" loading={enviando} className="elev-btn-light elev-btn-largo" />
                         <p className="elev-muted elev-letra-miuda">
                             Seus dados e o documento ficam visíveis só para a administração da ELEV. Ambiente de simulação: nenhuma captação, pagamento ou saque real.
                         </p>
                     </form>
                 )}
-            </main>
-        </div>
+            </div>
+        </MolduraAcesso>
     );
 };
