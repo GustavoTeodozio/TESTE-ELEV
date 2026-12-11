@@ -3028,3 +3028,32 @@ a.p-button.elev-envio-link {
     min-height: 44px;
     text-decoration: none;
 }
+
+/* ==========================================================================
+   Etapa 4 — Árvore da Rede completa: sem ponto solto, investidores e "Direto ELEV"
+   ========================================================================== */
+/* quem não tem indicados guarda só o espaço do botão de abrir, sem o ponto */
+.elev-rede-item .elev-no-folha::before {
+    content: none;
+}
+.elev-rede-grupo {
+    cursor: default;
+}
+.elev-rede-icone {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--elev-border);
+    border-radius: 50%;
+    color: var(--elev-muted);
+}
+.elev-rede-item.elev-rede-investidor {
+    border-style: dashed;
+    background: transparent;
+}
+.elev-rede-item.elev-rede-direto .elev-rede-icone {
+    border-color: var(--elev-gold-strong);
+    color: var(--elev-gold);
+}

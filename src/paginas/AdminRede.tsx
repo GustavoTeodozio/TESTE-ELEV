@@ -42,17 +42,32 @@ const numerosPorConsultor = (contas: Conta[], aportes: Aporte[], hoje = new Date
 };
 
 const VAZIO: Numeros = { investidores: 0, capital: 0, comissaoMes: 0 };
+
+/** Investidor na árvore: a conta e o capital em contratos ativos. */
+type InvestidorRede = { id: string; nome: string; status: Conta["status"]; capital: number };
+/** Investidores por consultor captador (chave "" = direto ELEV, sem consultor). */
+const investidoresPorConsultor = (contas: Conta[], aportes: Aporte[]) => {
+    const capital = new Map<string, number>();
+    for (const a of aportes) if (a.investidorId && a.status !== "aguardando_pagamento") capital.set(a.investidorId, (capital.get(a.investidorId) ?? 0) + a.principalCentavos);
+    const mapa = new Map<string, InvestidorRede[]>();
+    for (const c of contas.filter((x) => x.perfil === "usuario").sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"))) {
+        const chave = c.indicadorId ?? "";
+        mapa.set(chave, [...(mapa.get(chave) ?? []), { id: c.id, nome: c.nome, status: c.status, capital: capital.get(c.id) ?? 0 }]);
+    }
+    return mapa;
+};
+const bate = (nome: string, termo: string) => nome.toLocaleLowerCase("pt-BR").includes(termo);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** Lista achatada (com quem indicou), para a busca, o painel de detalhes e a exportação. */
 type Linha = { no: NoRede; pai: NoRede | null };
 const achatar = (nos: NoRede[], pai: NoRede | null = null): Linha[] => nos.flatMap((no) => [{ no, pai }, ...achatar(no.filhos, no)]);
 
-/** Só os ramos que levam a um nome que bate com a busca. */
-const filtrar = (nos: NoRede[], termo: string): NoRede[] =>
+/** Só os ramos que levam a um nome (de consultor ou de investidor) que bate com a busca. */
+const filtrar = (nos: NoRede[], termo: string, invs: Map<string, InvestidorRede[]>): NoRede[] =>
     nos.flatMap((no) => {
-        const filhos = filtrar(no.filhos, termo);
-        return no.nome.toLocaleLowerCase("pt-BR").includes(termo) || filhos.length ? [{ ...no, filhos }] : [];
+        const filhos = filtrar(no.filhos, termo, invs);
+        return bate(no.nome, termo) || filhos.length || (invs.get(no.id) ?? []).some((i) => bate(i.nome, termo)) ? [{ ...no, filhos }] : [];
     });
 
 const useDadosDaRede = () => {
@@ -60,7 +75,8 @@ const useDadosDaRede = () => {
     const contas = useApi(() => api<{ itens: Conta[] }>("GET", "/admin/contas"));
     const aportes = useApi(() => api<{ itens: Aporte[] }>("GET", "/aportes"));
     const numeros = useMemo(() => numerosPorConsultor(contas.dados?.itens ?? [], aportes.dados?.itens ?? []), [contas.dados, aportes.dados]);
-    return { rede, contas, aportes, numeros };
+    const investidores = useMemo(() => investidoresPorConsultor(contas.dados?.itens ?? [], aportes.dados?.itens ?? []), [contas.dados, aportes.dados]);
+    return { rede, contas, aportes, numeros, investidores };
 };
 
 const csv = (linhas: (string | number)[][]) => linhas.map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
@@ -92,24 +108,32 @@ export const BotaoExportarRede = () => {
 
 /** Rede completa (administrador): todos os consultores, quem indicou quem e os números de cada um. */
 export const AdminRede = () => {
-    const { rede, contas, numeros } = useDadosDaRede();
+    const { rede, contas, numeros, investidores: invs } = useDadosDaRede();
     const [busca, setBusca] = useState("");
     const [abertos, setAbertos] = useState<Set<string> | "todos" | null>(null);
     const [selecionado, setSelecionado] = useState<string | null>(null);
 
     const arvore = rede.dados?.arvore ?? [];
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
-    const visiveis = termo ? filtrar(arvore, termo) : arvore;
+    const visiveis = termo ? filtrar(arvore, termo, invs) : arvore;
+    // na busca, só os investidores com o nome procurado (ou todos, se o consultor bateu)
+    const investidoresDe = (consultor: NoRede | null) => {
+        const lista = invs.get(consultor?.id ?? "") ?? [];
+        return !termo || (consultor && bate(consultor.nome, termo)) ? lista : lista.filter((i) => bate(i.nome, termo));
+    };
+    const diretos = investidoresDe(null);
+    const diretoAberto = !!termo || abertos === "todos" || (abertos !== null && abertos.has("direto"));
     const todas = useMemo(() => achatar(arvore), [arvore]);
     // por padrão, o primeiro nível vem aberto; na busca, tudo que sobrou fica aberto
     const estaAberto = (no: NoRede) => !!termo || abertos === "todos" || (abertos === null ? no.nivel === 1 : abertos.has(no.id));
-    const alternar = (no: NoRede) =>
+    const alternarId = (id: string) =>
         setAbertos((atual) => {
-            const base = atual === "todos" ? new Set(todas.map((l) => l.no.id)) : atual === null ? new Set(todas.filter((l) => l.no.nivel === 1).map((l) => l.no.id)) : new Set(atual);
-            if (base.has(no.id)) base.delete(no.id);
-            else base.add(no.id);
+            const base = atual === "todos" ? new Set([...todas.map((l) => l.no.id), "direto"]) : atual === null ? new Set(todas.filter((l) => l.no.nivel === 1).map((l) => l.no.id)) : new Set(atual);
+            if (base.has(id)) base.delete(id);
+            else base.add(id);
             return base;
         });
+    const alternar = (no: NoRede) => alternarId(no.id);
     const tudoAberto = abertos === "todos";
 
     const escolhido = todas.find((l) => l.no.id === (selecionado ?? todas[0]?.no.id));
@@ -141,9 +165,9 @@ export const AdminRede = () => {
                         <span className="elev-rede-busca-campo">
                             <i className="pi pi-search" aria-hidden="true" />
                             <label htmlFor="busca-rede" className="p-hidden-accessible">
-                                Buscar consultor por nome
+                                Buscar consultor ou investidor por nome
                             </label>
-                            <InputText id="busca-rede" type="search" placeholder="Buscar consultor por nome" value={busca} onChange={(ev) => setBusca(ev.target.value)} />
+                            <InputText id="busca-rede" type="search" placeholder="Buscar consultor ou investidor" value={busca} onChange={(ev) => setBusca(ev.target.value)} />
                         </span>
                         <Button
                             type="button"
@@ -155,14 +179,48 @@ export const AdminRede = () => {
                     </div>
                     {rede.carregando && !rede.dados ? (
                         <Skeleton height="160px" />
-                    ) : visiveis.length ? (
+                    ) : visiveis.length || diretos.length ? (
                         <ul className="elev-rede-lista" role="tree" aria-label="Rede completa">
                             {visiveis.map((no) => (
-                                <ItemRede key={no.id} no={no} numeros={numeros} aberto={estaAberto} onAlternar={alternar} selecionado={escolhido?.no.id ?? null} onSelecionar={setSelecionado} />
+                                <ItemRede
+                                    key={no.id}
+                                    no={no}
+                                    numeros={numeros}
+                                    investidoresDe={investidoresDe}
+                                    aberto={estaAberto}
+                                    onAlternar={alternar}
+                                    selecionado={escolhido?.no.id ?? null}
+                                    onSelecionar={setSelecionado}
+                                />
                             ))}
+                            {diretos.length > 0 && (
+                                <li role="treeitem" aria-expanded={diretoAberto} aria-level={1} aria-selected={false} aria-label={`Direto ELEV, ${plural(diretos.length, "investidor", "investidores")}`}>
+                                    <div className="elev-rede-item elev-rede-direto">
+                                        <button type="button" className="elev-no-alternar" aria-label={`${diretoAberto ? "Fechar" : "Abrir"} investidores diretos da ELEV`} onClick={() => alternarId("direto")}>
+                                            <i className={`pi ${diretoAberto ? "pi-chevron-down" : "pi-chevron-right"}`} aria-hidden="true" />
+                                        </button>
+                                        <span className="elev-rede-escolher elev-rede-grupo">
+                                            <span className="elev-rede-icone" aria-hidden="true">
+                                                <i className="pi pi-building" />
+                                            </span>
+                                            <span className="elev-rede-texto">
+                                                <span className="elev-forte">Direto ELEV</span>
+                                                <span className="elev-muted">{plural(diretos.length, "investidor sem consultor", "investidores sem consultor")}</span>
+                                            </span>
+                                        </span>
+                                    </div>
+                                    {diretoAberto && (
+                                        <ul role="group">
+                                            {diretos.map((i) => (
+                                                <ItemInvestidor key={i.id} i={i} nivel={2} />
+                                            ))}
+                                        </ul>
+                                    )}
+                                </li>
+                            )}
                         </ul>
                     ) : (
-                        <p className="elev-vazio">{termo ? "Nenhum consultor com esse nome." : "Nenhum consultor cadastrado ainda."}</p>
+                        <p className="elev-vazio">{termo ? "Ninguém com esse nome na rede." : "Nenhum consultor cadastrado ainda."}</p>
                     )}
                     <p className="elev-sr" aria-live="polite">
                         {termo ? plural(achatar(visiveis).length, "consultor encontrado", "consultores encontrados") : ""}
@@ -178,6 +236,7 @@ export const AdminRede = () => {
 const ItemRede = ({
     no,
     numeros,
+    investidoresDe,
     aberto,
     onAlternar,
     selecionado,
@@ -185,12 +244,14 @@ const ItemRede = ({
 }: {
     no: NoRede;
     numeros: Map<string, Numeros>;
+    investidoresDe: (no: NoRede) => InvestidorRede[];
     aberto: (no: NoRede) => boolean;
     onAlternar: (no: NoRede) => void;
     selecionado: string | null;
     onSelecionar: (id: string) => void;
 }) => {
-    const temFilhos = no.filhos.length > 0;
+    const invs = investidoresDe(no);
+    const temFilhos = no.filhos.length > 0 || invs.length > 0;
     const abre = temFilhos && aberto(no);
     const n = numeros.get(no.id) ?? VAZIO;
     const meta = [`Nível ${no.nivel}`, no.indicacoesDiretas ? plural(no.indicacoesDiretas, "consultor", "consultores") : null, plural(n.investidores, "investidor", "investidores")]
@@ -220,13 +281,36 @@ const ItemRede = ({
             {abre && (
                 <ul role="group">
                     {no.filhos.map((f) => (
-                        <ItemRede key={f.id} no={f} numeros={numeros} aberto={aberto} onAlternar={onAlternar} selecionado={selecionado} onSelecionar={onSelecionar} />
+                        <ItemRede key={f.id} no={f} numeros={numeros} investidoresDe={investidoresDe} aberto={aberto} onAlternar={onAlternar} selecionado={selecionado} onSelecionar={onSelecionar} />
+                    ))}
+                    {invs.map((i) => (
+                        <ItemInvestidor key={i.id} i={i} nivel={no.nivel + 1} />
                     ))}
                 </ul>
             )}
         </li>
     );
 };
+
+/** Investidor na árvore (folha): nome, capital em contratos ativos e status da conta. */
+const ItemInvestidor = ({ i, nivel }: { i: InvestidorRede; nivel: number }) => (
+    <li role="treeitem" aria-level={nivel} aria-selected={false}>
+        <div className="elev-rede-item elev-rede-investidor">
+            <span className="elev-no-folha" aria-hidden="true" />
+            <span className="elev-rede-escolher elev-rede-grupo">
+                <span className="elev-rede-icone" aria-hidden="true">
+                    <i className="pi pi-user" />
+                </span>
+                <span className="elev-rede-texto">
+                    <span className="elev-forte">{i.nome}</span>
+                    <span className="elev-muted">Investidor · {i.capital ? `${reais(i.capital)} em contrato` : "sem aporte ativo"}</span>
+                </span>
+            </span>
+            <span className={`elev-ponto-status${i.status === "ativo" ? " is-ativo" : ""}`} aria-hidden="true" />
+            <span className="p-hidden-accessible">{i.status === "ativo" ? "Conta ativa" : "Conta inativa"}</span>
+        </div>
+    </li>
+);
 
 const DetalheConsultor = ({ linha: { no, pai }, numeros }: { linha: Linha; numeros: Numeros }) => (
     <section className="elev-card elev-rede-detalhe" aria-labelledby="titulo-detalhe-rede" aria-live="polite">

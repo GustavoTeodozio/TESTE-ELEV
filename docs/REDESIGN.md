@@ -188,14 +188,14 @@ Feito:
 - **Envio do acesso**: onde o admin recebe o link de criar senha (aprovação, nova conta, novo link), há
   "Enviar por WhatsApp" (abre com a mensagem pronta; o cadastro não pede celular, então o admin escolhe o contato)
   e "Enviar por e-mail" (abre o e-mail endereçado à pessoa). Envio automático depende de um serviço de e-mail/WhatsApp.
+- **Árvore da Rede completa (admin)**: sem o ponto solto de quem não tem indicados; os investidores aparecem
+  dentro do ramo do consultor captador (com o capital em contratos ativos) e os diretos da ELEV num grupo
+  "Direto ELEV"; a busca acha consultor ou investidor. Ficou em lista de árvore (funciona no celular); o formato
+  organograma não foi feito.
 
 Falta:
-- **Árvore da Rede completa (admin)**, pedido do dono depois de ver a tela com dados reais:
-  - consultor sem indicados mostra um ponto solto à esquerda (o espaço do botão de abrir/fechar);
-  - os investidores de cada consultor não aparecem na árvore, só a contagem ("1 investidor");
-  - investidores diretos da ELEV (sem consultor) não aparecem em lugar nenhum da rede;
-  - com poucos consultores a tela fica vazia: avaliar árvore em organograma (como a Minha equipe) com linhas ligando os níveis;
-  - pode precisar de API nova: hoje `/api/equipe` devolve só consultores.
+- **Saque de comissão (consultor)**: o tipo "Comissão" já existe na fila de saques, mas o consultor ainda não pede.
+- Tela do admin para tratar os pedidos LGPD (encerramento e revogação) gravados em `pedidos_titular`.
 
 Cada item em commit próprio, com testes de API e de tela.
 

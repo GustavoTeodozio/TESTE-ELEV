@@ -28,6 +28,7 @@ export type Comissao = {
 };
 export type Aporte = {
     id: string;
+    investidorId?: string;
     investidorNome: string;
     /** null: investidor direto da ELEV, sem consultor (aporte sem comissão). */
     captadorNome: string | null;
