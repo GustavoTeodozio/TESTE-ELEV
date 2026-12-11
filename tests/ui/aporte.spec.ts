@@ -88,10 +88,23 @@ test.describe("Atalho “Invista aqui” da Visão geral", () => {
     });
     test.describe("admin", () => {
         test.use({ storageState: estadoDe("admin") });
-        test("o botão verde também aparece e leva a Meus investimentos (contrato de exemplo)", async ({ page }) => {
+        test("o botão verde leva ao Novo aporte em modo prévia: nada é registrado", async ({ page }) => {
             await page.goto("/");
-            await page.getByRole("button", { name: "Invista aqui" }).click();
+            await page.getByRole("button", { name: "Invista aqui" }).first().click();
             await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meus investimentos");
+            await expect(page.getByLabel("Valor do aporte")).toBeFocused();
+            // contratos de exemplo: um ativo e um encerrado
+            const contratos = page.getByRole("region", { name: "Tabela de contratos" });
+            await expect(contratos.getByText("Ativo", { exact: true })).toBeVisible();
+            await expect(contratos.getByText("Encerrado", { exact: true })).toBeVisible();
+            let postou = false;
+            page.on("request", (r) => {
+                if (r.method() === "POST" && r.url().includes("/api/aportes")) postou = true;
+            });
+            await page.getByRole("button", { name: /R\$\s*5\.000/ }).click();
+            await page.getByRole("button", { name: "Confirmar aporte" }).click();
+            await expect(page.getByRole("status").filter({ hasText: "Prévia" })).toContainText("Só investidores registram aportes");
+            expect(postou).toBe(false);
         });
     });
 });

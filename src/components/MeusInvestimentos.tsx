@@ -33,8 +33,9 @@ const encerrado = (a: Aporte, hoje = new Date()) => deISO(a.vencimento) <= hoje;
 export const KpisInvestimentos = ({ aportes, hoje = new Date() }: { aportes: Aporte[]; hoje?: Date }) => {
     const ativos = aportes.filter((a) => !encerrado(a, hoje));
     const capital = ativos.reduce((s, a) => s + a.principalCentavos, 0);
-    const creditado = aportes.reduce((s, a) => s + mesesCreditados(a, hoje) * a.rendimentoMensalCentavos, 0);
-    const meses = aportes.reduce((s, a) => s + mesesCreditados(a, hoje), 0);
+    // acumulado dos contratos em curso (o que os encerrados renderam aparece na tabela)
+    const creditado = ativos.reduce((s, a) => s + mesesCreditados(a, hoje) * a.rendimentoMensalCentavos, 0);
+    const meses = ativos.reduce((s, a) => s + mesesCreditados(a, hoje), 0);
     // próximo crédito: o aniversário mensal mais próximo entre os contratos ativos
     const proximos = ativos.map((a) => ({ data: somaMeses(deISO(a.dataAporte), mesesCreditados(a, hoje) + 1), valor: a.rendimentoMensalCentavos }));
     const dataProx = proximos.length ? new Date(Math.min(...proximos.map((p) => +p.data))) : null;
@@ -91,7 +92,8 @@ export type NovoAporteRef = { focar: (valor?: number) => void };
 const SUGESTOES = [1_000, 5_000, 10_000, 50_000];
 
 /** Cartão "Novo aporte" ao lado dos contratos: valor, atalhos, prévia do contrato e confirmação. */
-export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | null; onSalvo: () => void }>(({ consultor, onSalvo }, ref) => {
+/** `previa`: admin e consultor veem o cartão como o investidor vê, mas o aporte não é registrado. */
+export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | null; onSalvo: () => void; previa?: boolean }>(({ consultor, onSalvo, previa = false }, ref) => {
     const [valor, setValor] = useState<number | null>(null);
     const [tentou, setTentou] = useState(false);
     const [enviando, setEnviando] = useState(false);
@@ -115,6 +117,10 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
         setTentou(true);
         setFeito(null);
         if (erro || !valor) return campo.current?.focus();
+        if (previa) {
+            setFeito(`Prévia: um aporte de ${brl(valor)} geraria o contrato acima. Só investidores registram aportes.`);
+            return;
+        }
         setEnviando(true);
         setErroServidor(null);
         try {
@@ -189,14 +195,14 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
                 </div>
                 <div>
                     <dt>Consultor</dt>
-                    <dd>{consultor ?? "ELEV (aporte direto)"}</dd>
+                    <dd>{previa ? "Consultor do investidor" : (consultor ?? "ELEV (aporte direto)")}</dd>
                 </div>
                 </dl>
             </div>
             {erroServidor && <Message severity="error" text={erroServidor} className="elev-msg-bloco" />}
             {feito && (
                 <p role="status" className="elev-aporte-feito">
-                    <i className="pi pi-check-circle" aria-hidden="true" /> {feito}
+                    <i className={`pi ${previa ? "pi-eye" : "pi-check-circle"}`} aria-hidden="true" /> {feito}
                 </p>
             )}
             <Button label="Confirmar aporte" loading={enviando} className="elev-btn-light elev-btn-largo" onClick={confirmar} />

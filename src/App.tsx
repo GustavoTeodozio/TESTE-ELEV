@@ -93,7 +93,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                             page === "investimentos" ? (
                                 <>
                                     <Button label="Saque agora" icon="pi pi-arrow-down" outlined className="elev-btn-ghost elev-btn-acao" onClick={() => setSaque(true)} />
-                                    {usuario.perfil === "usuario" && <Button label="Invista aqui" icon="pi pi-plus" className="elev-btn-light elev-btn-invista" onClick={() => cartaoAporte.current?.focar()} />}
+                                    <Button label="Invista aqui" icon="pi pi-plus" className="elev-btn-light elev-btn-invista" onClick={() => cartaoAporte.current?.focar()} />
                                 </>
                             ) : page === "equipe" && usuario.perfil === "admin" ? (
                                 <BotaoExportarRede />
@@ -120,8 +120,8 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                         </p>
                     )}
 
-                    {/* investidor vai direto ao "Novo aporte"; admin e consultor veem o contrato de exemplo em Meus investimentos */}
-                    {page === "overview" && <PeriodToolbar onNovoAporte={usuario.perfil === "usuario" ? () => novoAporte() : () => setPage("investimentos")} />}
+                    {/* todos vão ao "Novo aporte"; para admin e consultor o cartão é só uma prévia */}
+                    {page === "overview" && <PeriodToolbar onNovoAporte={() => novoAporte()} />}
 
                     {page === "overview" && (
                         <>
@@ -146,11 +146,14 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                             <KpisInvestimentos aportes={painelAportes.contratos} />
                             <div className="elev-row elev-investimentos-linha">
                                 <ContratosCard aportes={painelAportes.contratos} carregando={painelAportes.carregando} erro={painelAportes.erro} />
-                                {usuario.perfil === "usuario" && (
-                                    <NovoAporteCard ref={cartaoAporte} consultor={painelAportes.consultor} onSalvo={() => void painelAportes.recarregar()} />
-                                )}
+                                <NovoAporteCard
+                                    ref={cartaoAporte}
+                                    consultor={painelAportes.consultor}
+                                    previa={usuario.perfil !== "usuario"}
+                                    onSalvo={() => void painelAportes.recarregar()}
+                                />
                             </div>
-                            {painelAportes.exemplo && <p className="elev-muted elev-letra-miuda">Contrato de exemplo: só investidores registram aportes.</p>}
+                            {painelAportes.exemplo && <p className="elev-muted elev-letra-miuda">Contratos de exemplo: só investidores registram aportes.</p>}
                         </>
                     )}
 
@@ -164,7 +167,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "comissoes" && <AdminComissoes />}
 
-                    {page === "simulador" && <Simulador onInvestir={usuario.perfil === "usuario" ? novoAporte : undefined} />}
+                    {page === "simulador" && <Simulador onInvestir={novoAporte} />}
 
                     {page === "extratos" && <Extrato aportes={painelAportes.contratos} carregando={painelAportes.carregando} />}
 

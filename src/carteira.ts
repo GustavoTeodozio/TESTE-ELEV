@@ -73,7 +73,10 @@ export const serieCarteira = (aportes: AporteBase[], hoje = new Date()): PontoCa
 
 /** Aportes que alimentam o painel: os da conta (investidor) ou o exemplo (administrador e consultor). */
 /** O exemplo no formato completo da API (para a tabela de contratos de quem não é investidor). */
-const CONTRATOS_EXEMPLO: Aporte[] = APORTES_EXEMPLO.map((a, i) => {
+/** Contrato já encerrado, só na lista de contratos do exemplo (não entra no patrimônio da Visão geral). */
+const ENCERRADO_EXEMPLO: AporteBase = { principalCentavos: 10_000_00, dataAporte: "2025-03-01", prazoMeses: PLANO.prazoMeses, taxaInvestidorMesBps: PLANO.remuneracaoInvestidorMes * 10_000 };
+
+const CONTRATOS_EXEMPLO: Aporte[] = [...APORTES_EXEMPLO, ENCERRADO_EXEMPLO].map((a, i) => {
     const mensal = Math.round((a.principalCentavos * a.taxaInvestidorMesBps) / 10_000);
     const [ano, mes, dia] = a.dataAporte.split("-").map(Number) as [number, number, number];
     const v = new Date(ano, mes - 1 + a.prazoMeses, dia);
