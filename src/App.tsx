@@ -89,9 +89,9 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                 <IconRail page={itemDoMenu} onChange={trocarPagina} usuario={usuario} onSair={onSair} />
                 <BottomNav page={itemDoMenu} onChange={trocarPagina} usuario={usuario} onSair={onSair} />
                 <main className="elev-main">
-                    <p className="elev-faixa-simulacao" role="note">
+                    {/* <p className="elev-faixa-simulacao" role="note">
                         <i className="pi pi-info-circle" aria-hidden="true" /> Modo simulação: captação, pagamentos e saques reais estão desativados.
-                    </p>
+                    </p> */}
                     {!page || !podeVer(usuario.perfil, page) ? (
                         caminho !== "/" && <SemAcesso existe={!!page} inicio={inicioDoPerfil(usuario.perfil)} />
                     ) : (
