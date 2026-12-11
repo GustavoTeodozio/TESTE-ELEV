@@ -3,7 +3,11 @@ import { createRoot } from "react-dom/client";
 import { PrimeReactProvider, addLocale, locale } from "primereact/api";
 import "primereact/resources/themes/lara-dark-green/theme.css";
 import "primeicons/primeicons.css";
+import "@fontsource/poppins/500.css";
+import "@fontsource/poppins/600.css";
+import "@fontsource/poppins/700.css";
 import "./styles/elev-prime.css";
+import "./styles/elev-tema.css";
 import { Raiz } from "./Raiz";
 import { SessaoProvider } from "./sessao";
 

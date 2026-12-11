@@ -4,10 +4,11 @@ import { Skeleton } from "primereact/skeleton";
 import { Tag } from "primereact/tag";
 import type { ScriptableContext } from "chart.js";
 import { type AporteBase, serieCarteira, valorEm } from "../carteira";
-import { brl } from "../data";
+import { brl, PLANO } from "../data";
 import { Card } from "./ui";
 
-const VERDE = "#65E5A0";
+const VERDE = "#18FF00";
+const OURO = "#FAD26A";
 
 /** "R$ 21,5 mil": padrão brasileiro, sem "21.5k". */
 const milBR = (v: number) => `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
@@ -26,6 +27,9 @@ export const PatrimonioChart = ({
     carregando = false,
     actions,
     mes,
+    titulo = "Evolução patrimonial",
+    compacto = false,
+    rodape,
     hoje = new Date(),
 }: {
     aportes: AporteBase[];
@@ -34,6 +38,12 @@ export const PatrimonioChart = ({
     exemplo?: boolean;
     carregando?: boolean;
     actions?: ReactNode;
+    /** Título do cartão (a Visão geral usa "Evolução do investimento", como no design). */
+    titulo?: string;
+    /** Como no design da Visão geral: sem o valor grande, o resumo do mês e a nota de rodapé. */
+    compacto?: boolean;
+    /** Conteúdo extra no pé do cartão (a faixa dos últimos aportes, na Visão geral). */
+    rodape?: ReactNode;
     hoje?: Date;
 }) => {
     const dia = hoje.toDateString();
@@ -54,8 +64,8 @@ export const PatrimonioChart = ({
             borderWidth: 2,
             tension: 0,
             pointRadius: 3.5,
-            pointBackgroundColor: "#92FFC1",
-            pointBorderColor: "#0C241C",
+            pointBackgroundColor: VERDE,
+            pointBorderColor: "#050504",
             pointBorderWidth: 1.5,
             pointHitRadius: 20,
             pointHoverRadius: 6,
@@ -78,12 +88,23 @@ export const PatrimonioChart = ({
                             const area = ctx.chart.chartArea;
                             if (!area) return "rgba(70, 213, 135, 0.18)";
                             const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-                            g.addColorStop(0.05, "rgba(70, 213, 135, 0.28)");
-                            g.addColorStop(0.95, "rgba(70, 213, 135, 0)");
+                            g.addColorStop(0.05, "rgba(24, 255, 0, 0.24)");
+                            g.addColorStop(0.6, "rgba(250, 210, 106, 0.06)");
+                            g.addColorStop(0.95, "rgba(24, 255, 0, 0)");
                             return g;
                         },
                     },
-                    { ...comum, label: "Projeção", data: projecao, fill: false, borderDash: [6, 5], pointBackgroundColor: "#0C241C", pointBorderColor: VERDE },
+                    {
+                        ...comum,
+                        label: "Projeção",
+                        data: projecao,
+                        fill: false,
+                        borderDash: [6, 6],
+                        borderColor: "rgba(24, 255, 0, 0.6)",
+                        pointBackgroundColor: projecao.map((_, i) => (i === projecao.length - 1 ? OURO : "#050504")),
+                        pointBorderColor: projecao.map((_, i) => (i === projecao.length - 1 ? OURO : "rgba(24, 255, 0, 0.6)")),
+                        pointRadius: projecao.map((_, i) => (i === projecao.length - 1 ? 5 : 3)),
+                    },
                 ],
             },
             options: {
@@ -99,13 +120,13 @@ export const PatrimonioChart = ({
                     },
                 },
                 scales: {
-                    x: { grid: { display: false }, border: { display: false }, ticks: { color: "#A4BDB0", autoSkip: true, maxRotation: 0 }, offset: true },
+                    x: { grid: { display: false }, border: { display: false }, ticks: { color: "rgba(247, 240, 220, 0.62)", autoSkip: true, maxRotation: 0 }, offset: true },
                     y: {
                         min: Math.floor((min - passo / 2) / passo) * passo,
                         max: Math.ceil(max / passo) * passo,
-                        grid: { color: "rgba(53, 80, 68, 0.8)" },
+                        grid: { color: "rgba(247, 240, 220, 0.08)" },
                         border: { display: false, dash: [3, 4] },
-                        ticks: { color: "#A4BDB0", stepSize: passo, maxTicksLimit: 6, callback: (v: string | number) => milBR(Number(v)) },
+                        ticks: { color: "rgba(247, 240, 220, 0.62)", stepSize: passo, maxTicksLimit: 6, callback: (v: string | number) => milBR(Number(v)) },
                     },
                 },
             },
@@ -131,13 +152,14 @@ export const PatrimonioChart = ({
     const vencimento = pontos[pontos.length - 1];
 
     return (
-        <Card title="Evolução patrimonial" actions={actions}>
+        <Card title={titulo} actions={compacto ? <span className="elev-muted elev-card-sub">Projeção dos {PLANO.prazoMeses} meses do contrato</span> : actions} className="elev-card-evolucao">
             {carregando ? (
                 <Skeleton height="300px" />
             ) : pontos.length === 0 ? (
                 <p className="elev-vazio">Você ainda não tem aportes. Use “Invista aqui” para fazer o primeiro e acompanhar a evolução mês a mês.</p>
             ) : (
                 <>
+                    {!compacto && (
                     <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "-6px 0 14px", flexWrap: "wrap" }}>
                         <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.01em" }}>{brl(atual)}</span>
                         <Tag severity="success" value={`+${ganho.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`} />
@@ -145,6 +167,7 @@ export const PatrimonioChart = ({
                             sobre {brl(principal)} aportados
                         </span>
                     </div>
+                    )}
                     {resumo && (
                         <p className="elev-resumo-mes" role="status">
                             <strong style={{ textTransform: "capitalize" }}>{resumo.nome}</strong>
@@ -166,12 +189,28 @@ export const PatrimonioChart = ({
                         // rótulo direto no canvas: a prop ariaLabel do PrimeReact vaza para a <div> e gera aviso do React
                         pt={{ canvas: { "aria-label": `Patrimônio mês a mês: ${pontos.map((p) => `${p.rotulo} ${brl(p.valor)}${p.projetado ? " (projeção)" : ""}`).join(", ")}` } as object }}
                     />
+                    <div className="elev-legenda-evolucao">
+                        <span>
+                            <strong>{brl(principal)}</strong> aportado
+                        </span>
+                        <span>
+                            <strong className="elev-verde">{brl(atual)}</strong> hoje
+                        </span>
+                        {vencimento && (
+                            <span>
+                                <strong className="elev-ouro">{brl(vencimento.valor)}</strong> no vencimento
+                            </span>
+                        )}
+                    </div>
+                    {!compacto && (
                     <p style={{ margin: "12px 0 0", color: "var(--elev-muted)", fontSize: "0.85rem" }}>
                         {exemplo ? "Exemplo com um aporte de R$ 20.000,00. " : ""}3% ao mês em juros simples sobre o valor aportado. Linha cheia: até hoje; tracejada: projeção até o
                         vencimento{vencimento ? ` (${brl(vencimento.valor)})` : ""}.
                     </p>
+                    )}
                 </>
             )}
+            {rodape}
         </Card>
     );
 };

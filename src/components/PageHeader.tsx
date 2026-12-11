@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Badge } from "primereact/badge";
 import { Button } from "primereact/button";
 import { IconField } from "primereact/iconfield";
@@ -10,7 +11,11 @@ const Sino = ({ className }: { className: string }) => (
     </Button>
 );
 
-export const PageHeader = ({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) => (
+/**
+ * Cabeçalho da página. Com `saudacao` (Visão geral), o nome da página vira a linha dourada de cima
+ * e a saudação aparece grande, como no design; o título da página continua sendo o h1.
+ */
+export const PageHeader = ({ eyebrow, title, description, saudacao, acoes }: { eyebrow: string; title: string; description: string; saudacao?: string; acoes?: ReactNode }) => (
     <header className="elev-header">
         {/* celular: barra de topo fixa, como em app nativo (logo à esquerda, notificações à direita) */}
         <div className="elev-appbar">
@@ -18,14 +23,26 @@ export const PageHeader = ({ eyebrow, title, description }: { eyebrow: string; t
             <Sino className="elev-appbar-sino" />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span className="elev-muted elev-header-eyebrow" style={{ fontSize: 14 }}>
-                {eyebrow}
-            </span>
-            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>{title}</h1>
+            {saudacao ? (
+                <>
+                    <h1 className="elev-h1-eyebrow">{title}</h1>
+                    <p className="elev-titulo elev-saudacao">{saudacao}</p>
+                </>
+            ) : (
+                <>
+                    <span className="elev-muted elev-header-eyebrow" style={{ fontSize: 14 }}>
+                        {eyebrow}
+                    </span>
+                    <h1 className="elev-titulo" style={{ margin: 0, fontSize: 30, fontWeight: 600 }}>{title}</h1>
+                </>
+            )}
             <p className="elev-muted" style={{ margin: 0 }}>
                 {description}
             </p>
         </div>
+        {acoes ? (
+            <div className="elev-header-actions elev-header-acoes-pagina">{acoes}</div>
+        ) : (
         <div className="elev-header-actions">
             <IconField iconPosition="left" className="elev-search">
                 <InputIcon className="pi pi-search" />
@@ -33,5 +50,6 @@ export const PageHeader = ({ eyebrow, title, description }: { eyebrow: string; t
             </IconField>
             <Sino className="elev-header-sino" />
         </div>
+        )}
     </header>
 );

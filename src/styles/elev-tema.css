@@ -1,0 +1,2364 @@
+/*
+ * ELEV Invest — tema 2026 (logo ELEV + verde neon)
+ * Carregado DEPOIS de elev-prime.css: troca a paleta pelas variáveis e ajusta só o que muda de forma.
+ * Referência visual: canvas "ELEV Invest — nova interface" no Claude Design.
+ *
+ * Papéis das cores:
+ *   dourado da logo  → marca, títulos de seção, indicação, lotes, prêmios
+ *   verde neon       → ação principal, ganhos, item ativo do menu
+ */
+:root {
+    --elev-bg: #050504;
+    --elev-rail: #0d0e0a;
+    --elev-card: #0d0e0a;
+    --elev-card-2: #15160f;
+    --elev-border: rgba(247, 240, 220, 0.12);
+    --elev-border-soft: rgba(247, 240, 220, 0.08);
+    --elev-input: #050504;
+    --elev-input-border: rgba(247, 240, 220, 0.2);
+    --elev-text: #f7f5ee;
+    --elev-text-2: #dcd8cd;
+    --elev-muted: #a7a398;
+    --elev-green: #18ff00;
+    --elev-green-rgb: 24, 255, 0;
+    --elev-red: #ff8a80;
+    --elev-gold: #fad26a;
+    --elev-gold-strong: #e2ba5c;
+    --elev-gold-text: #fad26a;
+    --elev-gold-bg: rgba(250, 210, 106, 0.12);
+    --elev-gold-grad: linear-gradient(110deg, #e2ba5c, #fad26a);
+    --elev-on-gold: #1a1406;
+    --elev-neon: #18ff00;
+    --elev-on-neon: #02220a;
+    --elev-vidro: rgba(13, 14, 10, 0.62);
+    --elev-vidro-blur: blur(18px);
+
+    --surface-ground: var(--elev-bg);
+    --surface-section: var(--elev-bg);
+    --surface-card: var(--elev-card);
+    --surface-overlay: #12130e;
+    --surface-border: var(--elev-border);
+    --text-color: var(--elev-text);
+    --text-color-secondary: var(--elev-muted);
+    --primary-color: var(--elev-neon);
+    --primary-color-text: var(--elev-on-neon);
+    --highlight-bg: rgba(var(--elev-green-rgb), 0.12);
+    --elev-fonte-titulo: "Poppins", var(--font-family), system-ui, sans-serif;
+}
+
+/* o brilho antigo do fundo dá lugar ao <FundoVivo /> */
+body::before {
+    display: none;
+}
+
+/* ---------- títulos ---------- */
+h1,
+h2,
+.elev-card-title {
+    font-family: var(--elev-fonte-titulo);
+    letter-spacing: -0.01em;
+}
+.elev-kpi-value {
+    font-family: var(--elev-fonte-titulo);
+    font-weight: 600;
+}
+/* brilho verde atravessando o título da página */
+.elev-titulo {
+    background: linear-gradient(100deg, #f7f5ee 0%, #f7f5ee 42%, #8cff7f 47%, #18ff00 50%, #8cff7f 53%, #f7f5ee 58%, #f7f5ee 100%);
+    background-size: 250% 100%;
+    background-position: 150% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    animation: elev-brilho-texto 7s ease-in-out infinite;
+}
+@keyframes elev-brilho-texto {
+    0% {
+        background-position: 150% 0;
+    }
+    55%,
+    100% {
+        background-position: -50% 0;
+    }
+}
+.elev-header-eyebrow {
+    color: var(--elev-gold) !important;
+    font-size: 12px !important;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+/* ---------- vidro: cards e menu ---------- */
+.elev-shell {
+    position: relative;
+    z-index: 1;
+}
+.elev-card {
+    background: var(--elev-vidro);
+    -webkit-backdrop-filter: var(--elev-vidro-blur);
+    backdrop-filter: var(--elev-vidro-blur);
+    border: 1px solid rgba(247, 240, 220, 0.1);
+    border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+.elev-rail {
+    background: var(--elev-vidro);
+    -webkit-backdrop-filter: var(--elev-vidro-blur);
+    backdrop-filter: var(--elev-vidro-blur);
+    border-color: rgba(247, 240, 220, 0.1);
+    border-radius: 20px;
+}
+.elev-rail .elev-rail-grupo-admin {
+    border-color: rgba(250, 210, 106, 0.3);
+    background: linear-gradient(160deg, rgba(250, 210, 106, 0.1), rgba(250, 210, 106, 0.02));
+    border-radius: 16px;
+}
+
+/* item ativo do menu em verde neon */
+.elev-rail .p-button.elev-rail-btn {
+    border-radius: 12px;
+}
+.elev-rail .p-button.elev-rail-btn.is-active {
+    background: rgba(var(--elev-green-rgb), 0.12);
+    color: var(--elev-neon);
+    border: 1px solid rgba(var(--elev-green-rgb), 0.35);
+}
+.elev-rail .p-button.elev-rail-btn:focus-visible {
+    box-shadow: 0 0 0 2px var(--elev-rail), 0 0 0 4px var(--elev-neon);
+}
+
+/* ---------- botões em pílula ---------- */
+.p-button:not(.p-button-icon-only):not(.elev-rail-btn) {
+    border-radius: 999px;
+}
+.p-selectbutton {
+    border-radius: 999px;
+}
+.p-selectbutton .p-button {
+    border-radius: 999px !important;
+}
+.p-selectbutton .p-button.p-highlight {
+    background: var(--elev-text);
+    color: var(--elev-card);
+    box-shadow: none;
+}
+/* ação principal em verde neon, com brilho */
+.p-button.elev-btn-light,
+.p-button.elev-btn-light:enabled:hover {
+    background: var(--elev-neon);
+    color: var(--elev-on-neon);
+    box-shadow: 0 0 28px rgba(var(--elev-green-rgb), 0.3);
+}
+.p-button.elev-btn-light:enabled:hover {
+    filter: brightness(1.08);
+}
+.p-button.p-button-outlined.elev-btn-ghost {
+    border-color: rgba(247, 240, 220, 0.2);
+    background: rgba(255, 255, 255, 0.04);
+}
+.p-button.p-button-outlined.elev-btn-ghost:enabled:hover {
+    border-color: var(--elev-gold-strong);
+    color: var(--elev-gold-text);
+    background: var(--elev-gold-bg);
+}
+.p-inputtext,
+.p-calendar .p-inputtext {
+    border-radius: 12px;
+}
+.p-inputtext:enabled:hover {
+    border-color: rgba(250, 210, 106, 0.6);
+}
+.p-inputtext:enabled:focus {
+    border-color: var(--elev-neon);
+    box-shadow: 0 0 0 2px rgba(var(--elev-green-rgb), 0.25);
+}
+.p-tag {
+    border-radius: 999px;
+    padding: 3px 10px;
+}
+
+/* ---------- fundo vivo ---------- */
+.elev-fundo-vivo {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+.elev-fundo-vivo .elev-orbe {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(40px);
+    will-change: transform;
+}
+.elev-fundo-vivo .elev-orbe-a {
+    top: -20vh;
+    right: -10vw;
+    width: 60vw;
+    height: 60vw;
+    background: radial-gradient(circle, rgba(250, 210, 106, 0.22), rgba(250, 210, 106, 0) 65%);
+    animation: elev-orbe-a 48s ease-in-out infinite;
+}
+.elev-fundo-vivo .elev-orbe-b {
+    bottom: -30vh;
+    left: -15vw;
+    width: 55vw;
+    height: 55vw;
+    background: radial-gradient(circle, rgba(24, 255, 0, 0.14), rgba(24, 255, 0, 0) 65%);
+    animation: elev-orbe-b 60s ease-in-out infinite;
+}
+.elev-fundo-vivo .elev-orbe-c {
+    top: 35%;
+    left: 40%;
+    width: 35vw;
+    height: 35vw;
+    filter: blur(50px);
+    background: radial-gradient(circle, rgba(185, 119, 62, 0.14), rgba(185, 119, 62, 0) 65%);
+    animation: elev-orbe-c 40s ease-in-out infinite;
+}
+.elev-fundo-vivo .elev-reflexo {
+    position: absolute;
+    top: -20%;
+    left: 0;
+    width: 18vw;
+    height: 140%;
+    background: linear-gradient(90deg, rgba(250, 210, 106, 0), rgba(250, 210, 106, 0.07), rgba(250, 210, 106, 0));
+    animation: elev-reflexo 16s ease-in-out infinite;
+}
+.elev-fundo-vivo .elev-po {
+    position: absolute;
+    bottom: -12px;
+    border-radius: 50%;
+    background: var(--elev-gold);
+    opacity: 0;
+    animation-name: elev-po;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+}
+@keyframes elev-orbe-a {
+    0%,
+    100% {
+        transform: translate(0, 0) scale(1);
+    }
+    50% {
+        transform: translate(18vw, 22vh) scale(1.15);
+    }
+}
+@keyframes elev-orbe-b {
+    0%,
+    100% {
+        transform: translate(0, 0) scale(1.1);
+    }
+    50% {
+        transform: translate(-22vw, -14vh) scale(0.9);
+    }
+}
+@keyframes elev-orbe-c {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+    50% {
+        transform: translate(12vw, -20vh);
+    }
+}
+@keyframes elev-po {
+    0% {
+        transform: translateY(0);
+        opacity: 0;
+    }
+    12% {
+        opacity: 1;
+    }
+    85% {
+        opacity: 0.8;
+    }
+    100% {
+        transform: translateY(-110vh);
+        opacity: 0;
+    }
+}
+@keyframes elev-reflexo {
+    0%,
+    70% {
+        transform: translateX(-60vw) rotate(18deg);
+    }
+    100% {
+        transform: translateX(160vw) rotate(18deg);
+    }
+}
+
+/* quem pede menos movimento no sistema vê tudo parado */
+@media (prefers-reduced-motion: reduce) {
+    .elev-fundo-vivo *,
+    .elev-titulo {
+        animation: none !important;
+    }
+    .elev-titulo {
+        background-position: 100% 0;
+    }
+}
+/* celular: menos partículas e brilhos menores, para poupar bateria */
+@media (max-width: 560px) {
+    .elev-fundo-vivo .elev-po:nth-child(2n) {
+        display: none;
+    }
+    .elev-card {
+        border-radius: 16px;
+    }
+}
+
+/* ---------- Etapa 2: lotes da carteira ---------- */
+.elev-lotes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.elev-lote {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.elev-lote-icone {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    color: var(--elev-gold);
+    background: var(--elev-gold-bg);
+    border: 1px solid rgba(250, 210, 106, 0.28);
+}
+.elev-lote-nome {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+}
+.elev-lote-cor {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex: none;
+}
+.elev-lote-ativo {
+    display: block;
+    font-size: 13px;
+}
+.elev-lote-valor {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    white-space: nowrap;
+    font-size: 12.5px;
+}
+.elev-lote-valor strong {
+    font-size: 14.5px;
+    font-weight: 600;
+}
+
+/* ---------- Etapa 2: árvore da rede ---------- */
+.elev-no-avatar.p-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--elev-card-2);
+    border: 1px solid var(--elev-border);
+    color: var(--elev-text);
+}
+.elev-no.is-ativo .elev-no-avatar.p-avatar {
+    border-color: rgba(var(--elev-green-rgb), 0.55);
+}
+.elev-no-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+@media (min-width: 761px) {
+    .elev-org {
+        overflow-x: auto;
+        padding: 6px 2px 10px;
+    }
+    .elev-org-conteudo {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-width: 100%;
+        width: max-content;
+    }
+    .elev-org .elev-rede-raiz {
+        flex-direction: column;
+        text-align: center;
+        gap: 8px;
+        margin: 4px 0 0;
+        padding: 14px 26px;
+        border-radius: 18px;
+        background: var(--elev-gold-bg);
+        border: 1px solid rgba(250, 210, 106, 0.45);
+        box-shadow: 0 10px 30px rgba(250, 210, 106, 0.08);
+    }
+    .elev-org .elev-arvore,
+    .elev-org .elev-arvore ul {
+        display: flex;
+        justify-content: center;
+        position: relative;
+        margin: 0;
+        padding: 22px 0 0;
+        border: 0;
+    }
+    .elev-org:not(.tem-raiz) .elev-arvore {
+        padding-top: 0;
+    }
+    .elev-org .elev-arvore ul::before,
+    .elev-org.tem-raiz .elev-arvore::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        height: 22px;
+        border-left: 2px solid rgba(250, 210, 106, 0.45);
+    }
+    .elev-org li {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 22px 8px 0;
+    }
+    .elev-org li::before,
+    .elev-org li::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: 50%;
+        width: 50%;
+        height: 22px;
+        border-top: 2px solid rgba(250, 210, 106, 0.45);
+    }
+    .elev-org li::after {
+        right: auto;
+        left: 50%;
+        border-left: 2px solid rgba(250, 210, 106, 0.45);
+    }
+    .elev-org li:only-child::before {
+        display: none;
+    }
+    .elev-org li:only-child::after {
+        border-top: 0;
+    }
+    .elev-org li:first-child::before,
+    .elev-org li:last-child::after {
+        border: 0;
+    }
+    .elev-org li:last-child:not(:only-child)::before {
+        border-right: 2px solid rgba(250, 210, 106, 0.45);
+        border-top-right-radius: 10px;
+    }
+    .elev-org li:first-child:not(:only-child)::after {
+        border-top-left-radius: 10px;
+    }
+    .elev-org:not(.tem-raiz) .elev-arvore > li {
+        padding-top: 0;
+    }
+    .elev-org:not(.tem-raiz) .elev-arvore > li::before,
+    .elev-org:not(.tem-raiz) .elev-arvore > li::after {
+        display: none;
+    }
+    .elev-org .elev-no {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        gap: 6px;
+        width: 176px;
+        padding: 14px 10px 12px;
+        text-align: center;
+        border-radius: 16px;
+        background: var(--elev-card-2);
+        border: 1px solid var(--elev-border);
+        box-shadow: inset 0 3px 0 rgba(167, 163, 152, 0.5);
+    }
+    .elev-org .elev-no.is-ativo {
+        box-shadow: inset 0 3px 0 var(--elev-neon);
+    }
+    .elev-org .elev-no:hover {
+        background: var(--elev-card-2);
+        border-color: rgba(250, 210, 106, 0.4);
+    }
+    .elev-org .elev-no-avatar.p-avatar {
+        width: 40px;
+        height: 40px;
+        font-size: 14px;
+    }
+    .elev-org .elev-no-meta {
+        justify-content: center;
+    }
+    .elev-org .elev-no-folha {
+        display: none;
+    }
+    .elev-org .elev-no-alternar {
+        order: 10;
+        margin-top: 4px;
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+    }
+    .elev-org .elev-no-alternar .pi-chevron-right {
+        transform: rotate(90deg);
+    }
+    .elev-org .elev-no-alternar .pi-chevron-down {
+        transform: rotate(180deg);
+    }
+}
+
+/* ---------- Etapa 2: itens "em breve" no menu ---------- */
+.elev-rail-embreve {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    color: var(--elev-muted);
+    cursor: default;
+    user-select: none;
+}
+.elev-rail-embreve .pi {
+    font-size: 1rem;
+    color: var(--elev-gold);
+    opacity: 0.7;
+}
+.elev-rail-embreve-rotulo {
+    flex: 1;
+}
+.elev-rail-embreve-chip {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--elev-gold);
+    background: var(--elev-gold-bg);
+    border: 1px solid rgba(250, 210, 106, 0.3);
+    white-space: nowrap;
+}
+@media (max-width: 1024px) {
+    .elev-rail-grupo-embreve div.elev-rail-embreve {
+        display: none;
+    }
+}
+@media (min-width: 761px) and (pointer: coarse), (min-width: 761px) and (max-width: 1024px) {
+    .elev-org .elev-no-alternar {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+/* ---------- Visão geral: lotes como no design ---------- */
+.elev-lote {
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(247, 240, 220, 0.03);
+    border: 1px solid rgba(247, 240, 220, 0.08);
+}
+.elev-lote-icone {
+    width: 46px;
+    height: 46px;
+    background: linear-gradient(150deg, rgba(250, 210, 106, 0.22), rgba(250, 210, 106, 0.05));
+    border-color: rgba(250, 210, 106, 0.4);
+}
+.elev-lote-valor strong {
+    font-family: var(--elev-fonte-titulo);
+    font-size: 15px;
+}
+
+/* ---------- Visão geral: faixa dos últimos aportes ---------- */
+.elev-aportes-recentes {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.elev-aportes-recentes-topo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.elev-pulso {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--elev-neon);
+    box-shadow: 0 0 10px var(--elev-neon);
+    animation: elev-pulso 1.6s ease-in-out infinite;
+}
+@keyframes elev-pulso {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+.elev-fita {
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.elev-fita-trilho {
+    display: flex;
+    width: max-content;
+    animation: elev-fita 40s linear infinite;
+}
+.elev-fita:hover .elev-fita-trilho {
+    animation-play-state: paused;
+}
+.elev-fita-trilho ul {
+    list-style: none;
+    margin: 0;
+    padding: 0 12px 0 0;
+    display: flex;
+    gap: 12px;
+}
+@keyframes elev-fita {
+    to { transform: translateX(-50%); }
+}
+.elev-fita-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: rgba(247, 240, 220, 0.04);
+    border: 1px solid rgba(247, 240, 220, 0.1);
+    white-space: nowrap;
+}
+.elev-fita-cor {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: none;
+}
+.elev-fita-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.elev-fita-texto strong {
+    font-family: var(--elev-fonte-titulo);
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--elev-neon);
+}
+.elev-fita-texto .elev-muted {
+    font-size: 11.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .elev-fita-trilho,
+    .elev-pulso {
+        animation: none;
+    }
+    .elev-fita {
+        overflow-x: auto;
+    }
+}
+
+/* ---------- Visão geral: premiações como no design ---------- */
+.elev-premios {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+}
+.elev-premio {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px dashed rgba(250, 210, 106, 0.28);
+    background: rgba(255, 255, 255, 0.02);
+    text-align: left;
+}
+.elev-premio:hover {
+    border-color: rgba(250, 210, 106, 0.5);
+}
+.elev-premio-icone {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background: rgba(250, 210, 106, 0.08);
+    border: 1px solid rgba(250, 210, 106, 0.22);
+    color: var(--elev-gold);
+    opacity: 0.75;
+}
+.elev-premio-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.elev-premio-nome {
+    font-size: 15px;
+}
+.elev-premio-selo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+}
+.elev-premio .elev-premio-cadeado {
+    position: static;
+    padding: 0;
+    background: none;
+    font-size: 12px !important;
+    color: var(--elev-muted);
+}
+
+/* ======================================================================
+   Visão geral fiel ao design (Main do Claude Design)
+   ====================================================================== */
+/* cabeçalho: nome da página pequeno em dourado, saudação grande com brilho */
+.elev-h1-eyebrow {
+    margin: 0;
+    color: var(--elev-gold);
+    text-transform: uppercase;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    line-height: 1.4;
+}
+.elev-saudacao {
+    margin: 0;
+    font-family: var(--elev-fonte-titulo);
+    font-weight: 600;
+    font-size: 34px;
+    line-height: 1.15;
+}
+@media (max-width: 760px) {
+    .elev-saudacao {
+        font-size: 26px;
+    }
+}
+
+/* ações: Invista aqui com brilho verde, Saque agora em pílula de vidro */
+.elev-barra-acoes .p-button.elev-btn-invista,
+.elev-barra-acoes .p-button.elev-btn-acao {
+    padding: 13px 24px;
+    font-size: 14px;
+    font-weight: 700;
+}
+.elev-barra-acoes .p-button.elev-btn-invista {
+    background: var(--elev-neon);
+    border-color: var(--elev-neon);
+    color: var(--elev-on-neon);
+    box-shadow: 0 0 34px rgba(24, 255, 0, 0.35);
+}
+.elev-barra-acoes .p-button.elev-btn-acao {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(247, 240, 220, 0.16);
+    color: var(--elev-text);
+    font-weight: 600;
+}
+
+/* indicadores: sem ícone, número grande em Poppins, rendimento mensal em verde */
+.elev-kpis-visao .elev-card {
+    padding: 20px;
+    border-radius: 18px;
+    background: rgba(13, 14, 10, 0.45);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+.elev-kpis-visao .elev-icon-tile,
+.elev-kpis-visao .elev-icon-tile-x {
+    display: none;
+}
+.elev-kpis-visao .elev-kpi-value {
+    font-size: 28px;
+}
+.elev-kpis-visao > :nth-child(3) .elev-kpi-value {
+    color: var(--elev-neon);
+    text-shadow: 0 0 24px rgba(24, 255, 0, 0.35);
+}
+
+/* cartão do gráfico: legenda e faixa de aportes no pé */
+.elev-card-evolucao {
+    display: flex;
+    flex-direction: column;
+}
+.elev-legenda-evolucao {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--elev-muted);
+}
+.elev-legenda-evolucao strong {
+    color: var(--elev-text);
+}
+.elev-legenda-evolucao .elev-verde {
+    color: var(--elev-neon);
+}
+.elev-legenda-evolucao .elev-ouro {
+    color: var(--elev-gold);
+}
+.elev-card-evolucao .elev-aportes-recentes {
+    margin-top: auto;
+    padding-top: 18px;
+    border-top: 1px solid var(--elev-border-soft);
+}
+.elev-card-evolucao > .elev-legenda-evolucao + p + .elev-aportes-recentes,
+.elev-card-evolucao > p + .elev-aportes-recentes {
+    margin-top: 18px;
+}
+.elev-aportes-recentes-titulo {
+    margin: 0;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* carteira: cartões de lote como no design */
+.elev-card-carteira .p-metergroup-meters,
+.elev-card-carteira .p-metergroup .p-metergroup-meters {
+    height: 12px;
+    border-radius: 999px;
+    gap: 3px;
+}
+
+/* premiações: selo dourado no título */
+.elev-selo-ouro {
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(250, 210, 106, 0.4);
+    color: var(--elev-gold);
+}
+.elev-card-sub {
+    font-size: 13px;
+}
+
+/* ======================================================================
+   Etapa 3 — telas de acesso (login, cadastro, criar senha)
+   painel com o vídeo dos lotes à esquerda, formulário em vidro à direita
+   ====================================================================== */
+.elev-acesso {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 24px;
+    min-height: 100dvh;
+    padding: 24px;
+    box-sizing: border-box;
+}
+.elev-acesso > * {
+    min-width: 0;
+}
+.elev-acesso.is-largo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+}
+.elev-acesso-painel {
+    position: sticky;
+    top: 24px;
+    height: calc(100dvh - 48px);
+    overflow: hidden;
+    border-radius: 24px;
+    border: 1px solid rgba(250, 210, 106, 0.18);
+    background: var(--elev-bg);
+}
+.elev-acesso-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.elev-acesso-veu {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(180deg, rgba(5, 5, 4, 0.55) 0%, rgba(5, 5, 4, 0) 28%),
+        linear-gradient(0deg, rgba(5, 5, 4, 0.92) 0%, rgba(5, 5, 4, 0.35) 38%, rgba(5, 5, 4, 0) 60%);
+}
+.elev-acesso-logo {
+    position: absolute;
+    top: 48px;
+    left: 48px;
+    width: 190px;
+    height: auto;
+}
+.elev-acesso-mensagem {
+    position: absolute;
+    left: 48px;
+    right: 48px;
+    bottom: 40px;
+    animation: elev-acesso-entra 0.7s ease-out both;
+}
+.elev-acesso-lote {
+    margin: 0 0 10px;
+    color: var(--elev-gold);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+}
+.elev-acesso-titulo {
+    margin: 0 0 12px;
+    max-width: 16ch;
+    font-family: var(--elev-fonte-titulo);
+    font-size: clamp(30px, 3vw, 40px);
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--elev-text);
+}
+.elev-acesso-texto {
+    margin: 0;
+    color: var(--elev-text-2);
+    font-size: 16px;
+}
+@keyframes elev-acesso-entra {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+.elev-acesso-area {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 40px clamp(24px, 3.4vw, 48px);
+    border-radius: 24px;
+    border: 1px solid rgba(247, 240, 220, 0.1);
+    background: var(--elev-vidro);
+    -webkit-backdrop-filter: var(--elev-vidro-blur);
+    backdrop-filter: var(--elev-vidro-blur);
+}
+.elev-acesso-logo-celular {
+    display: none;
+}
+/* o cartão antigo vira só o conteúdo do painel de vidro */
+.elev-acesso .elev-login-card,
+.elev-acesso .elev-publica-card {
+    max-width: none;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+.elev-acesso .elev-login-card h1,
+.elev-acesso .elev-publica-card h1 {
+    font-size: 34px;
+    font-weight: 600;
+}
+.elev-acesso .elev-login-card label {
+    color: var(--elev-text);
+}
+.elev-acesso .elev-login-card .p-inputtext {
+    height: 50px;
+    margin-bottom: 18px;
+    background: var(--elev-input);
+}
+.elev-acesso .elev-login-senha .p-inputtext {
+    margin-bottom: 0;
+}
+.elev-acesso .p-password,
+.elev-acesso .p-password .p-inputtext {
+    width: 100%;
+}
+.elev-acesso .elev-publica-card .p-password .p-inputtext {
+    height: 50px;
+    background: var(--elev-input);
+}
+.elev-acesso .elev-login-linha {
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 18px 0 22px;
+}
+.elev-acesso .elev-login-lembrar {
+    margin: 0;
+}
+.elev-acesso .elev-login-lembrar label {
+    color: var(--elev-text-2);
+}
+.elev-acesso button.elev-login-link,
+.elev-acesso .elev-login-link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.elev-acesso .elev-login-card .p-checkbox.p-highlight .p-checkbox-box {
+    background: var(--elev-neon);
+    border-color: var(--elev-neon);
+}
+.elev-acesso .elev-login-card .p-checkbox .p-checkbox-box .p-checkbox-icon {
+    color: var(--elev-on-neon);
+}
+.elev-acesso .p-button.elev-login-entrar,
+.elev-acesso .p-button.elev-btn-largo {
+    height: 52px;
+    font-weight: 700;
+}
+.elev-acesso .elev-login-rodape {
+    font-size: 13px;
+}
+.elev-acesso-eyebrow {
+    margin: 0 0 8px;
+    color: var(--elev-gold);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+.elev-acesso-selo {
+    align-self: flex-start;
+    display: inline-block;
+    margin-bottom: 16px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(250, 210, 106, 0.45);
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+/* cadastro: escolha do perfil em dois cartões */
+.elev-escolha {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.elev-escolha legend {
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.elev-escolha-opcao {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border-radius: 16px;
+    border: 1px solid var(--elev-input-border);
+    background: rgba(5, 5, 4, 0.6);
+    cursor: pointer;
+}
+.elev-escolha-opcao:hover {
+    border-color: rgba(250, 210, 106, 0.5);
+}
+.elev-escolha-opcao.is-marcada {
+    border-color: var(--elev-neon);
+    background: rgba(var(--elev-green-rgb), 0.08);
+}
+/* o rádio de verdade cobre o cartão inteiro (alvo de toque grande); o ponto é só desenho */
+.elev-escolha-opcao input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.elev-escolha-opcao:has(input:focus-visible) {
+    outline: 2px solid var(--elev-neon);
+    outline-offset: 2px;
+}
+.elev-escolha-ponto {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    border-radius: 50%;
+    border: 2px solid var(--elev-input-border);
+    background: var(--elev-text);
+    box-sizing: border-box;
+}
+.elev-escolha-opcao.is-marcada .elev-escolha-ponto {
+    border: 5px solid var(--elev-neon);
+    background: var(--elev-on-neon);
+    box-shadow: 0 0 10px rgba(var(--elev-green-rgb), 0.5);
+}
+.elev-escolha-opcao strong {
+    display: block;
+    font-size: 15px;
+    margin-bottom: 4px;
+}
+.elev-escolha-opcao > span:last-child {
+    color: var(--elev-muted);
+    font-size: 13px;
+    line-height: 1.4;
+}
+.elev-escolha.is-invalida .elev-escolha-opcao {
+    border-color: var(--elev-red);
+}
+/* criar senha: regras conferidas enquanto digita */
+.elev-regras-senha {
+    list-style: none;
+    margin: 0 0 18px;
+    padding: 12px 16px;
+    display: grid;
+    gap: 6px;
+    border-radius: 12px;
+    background: rgba(247, 240, 220, 0.04);
+    font-size: 13px;
+    color: var(--elev-muted);
+}
+.elev-regras-senha li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.elev-regras-senha li.is-ok {
+    color: var(--elev-neon);
+}
+.elev-regras-senha .pi {
+    font-size: 11px;
+}
+.elev-acesso-nota {
+    margin: 16px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--elev-muted);
+}
+@media (max-width: 900px) {
+    .elev-acesso,
+    .elev-acesso > * {
+    min-width: 0;
+}
+.elev-acesso.is-largo {
+        grid-template-columns: 1fr;
+        padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+    }
+    .elev-acesso-logo-celular {
+        display: block;
+        align-self: center;
+        width: 150px;
+        height: auto;
+        margin-bottom: 24px;
+    }
+    .elev-acesso-area {
+        justify-content: flex-start;
+        padding: 28px 20px;
+    }
+    .elev-acesso .elev-login-card h1,
+    .elev-acesso .elev-publica-card h1 {
+        font-size: 28px;
+    }
+}
+@media (max-width: 560px) {
+    .elev-escolha {
+        grid-template-columns: 1fr;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .elev-acesso-mensagem {
+        animation: none;
+    }
+}
+
+/* ======================================================================
+   Etapa 3 — cabeçalho com ações da página e Meus investimentos
+   ====================================================================== */
+.elev-header-acoes-pagina {
+    align-self: center;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+.elev-header-acoes-pagina .p-button.elev-btn-invista,
+.elev-header-acoes-pagina .p-button.elev-btn-acao {
+    padding: 13px 24px;
+    font-size: 14px;
+    font-weight: 700;
+}
+.elev-header-acoes-pagina .p-button.elev-btn-invista {
+    background: var(--elev-neon);
+    border-color: var(--elev-neon);
+    color: var(--elev-on-neon);
+    box-shadow: 0 0 34px rgba(var(--elev-green-rgb), 0.35);
+}
+.elev-header-acoes-pagina .p-button.elev-btn-acao {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(247, 240, 220, 0.16);
+    color: var(--elev-text);
+    font-weight: 600;
+}
+/* indicadores com cor por papel: 2º ganho (neon), 3º marca (dourado) */
+.elev-kpis-tons > :nth-child(2) .elev-kpi-value {
+    color: var(--elev-neon);
+    text-shadow: none;
+}
+.elev-kpis-tons > :nth-child(3) .elev-kpi-value {
+    color: var(--elev-gold);
+    text-shadow: none;
+}
+.elev-investimentos-linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.elev-investimentos-linha > :only-child {
+    grid-column: 1 / -1;
+}
+.elev-forte {
+    color: var(--elev-text);
+    font-weight: 600;
+}
+.elev-valor-ganho {
+    color: var(--elev-neon);
+    font-weight: 600;
+}
+.elev-valor-ouro {
+    color: var(--elev-gold);
+    font-weight: 600;
+}
+.elev-pilula {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(247, 240, 220, 0.3);
+    color: var(--elev-text-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.elev-pilula.is-ativo {
+    border-color: var(--elev-neon);
+    color: var(--elev-neon);
+}
+.elev-pilula.is-ouro {
+    border-color: var(--elev-gold);
+    color: var(--elev-gold);
+}
+.elev-pilula.is-azul {
+    border-color: #7cc4ff;
+    color: #7cc4ff;
+}
+.elev-pilula.is-erro {
+    border-color: var(--elev-red);
+    color: var(--elev-red);
+}
+.elev-novo-aporte {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    border-color: rgba(var(--elev-green-rgb), 0.35);
+}
+.elev-novo-aporte .elev-card-title {
+    margin: -8px 0 0;
+}
+.elev-novo-aporte-eyebrow {
+    margin: 0;
+    color: var(--elev-neon);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+.elev-valor-grande,
+.elev-valor-grande .p-inputtext {
+    width: 100%;
+}
+.elev-valor-grande .p-inputtext {
+    height: 56px;
+    font-family: var(--elev-fonte-titulo);
+    font-size: 20px;
+    font-weight: 600;
+    background: var(--elev-input);
+}
+.elev-sugestoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.elev-sugestao {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(247, 240, 220, 0.2);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--elev-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.elev-sugestao:hover {
+    border-color: rgba(250, 210, 106, 0.6);
+}
+.elev-sugestao.is-ativa {
+    border-color: var(--elev-neon);
+    background: rgba(var(--elev-green-rgb), 0.12);
+    color: var(--elev-neon);
+}
+.elev-sugestao:focus-visible {
+    outline: 2px solid var(--elev-neon);
+    outline-offset: 2px;
+}
+.elev-previa {
+    margin: 0;
+    padding: 16px;
+    display: grid;
+    gap: 10px;
+    border-radius: 14px;
+    background: rgba(247, 240, 220, 0.04);
+}
+.elev-previa dl {
+    margin: 0;
+    display: grid;
+    gap: 10px;
+}
+.elev-previa dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+}
+.elev-previa dt {
+    color: var(--elev-muted);
+}
+.elev-previa dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+}
+.elev-previa-titulo {
+    margin: 0;
+    color: var(--elev-gold);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+.elev-aporte-feito {
+    margin: 0;
+    color: var(--elev-neon);
+    font-size: 14px;
+}
+@media (max-width: 1180px) {
+    .elev-investimentos-linha {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 760px) {
+    .elev-header-acoes-pagina {
+        width: 100%;
+    }
+    .elev-header-acoes-pagina .p-button {
+        flex: 1;
+        justify-content: center;
+    }
+}
+
+/* ======================================================================
+   Etapa 3 — Assistente IA "em breve" (menu e página)
+   ====================================================================== */
+button.elev-rail-embreve-link {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid transparent;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+button.elev-rail-embreve-link:hover {
+    color: var(--elev-text);
+    background: rgba(255, 255, 255, 0.04);
+}
+button.elev-rail-embreve-link.is-active {
+    color: var(--elev-neon);
+    background: rgba(var(--elev-green-rgb), 0.12);
+    border-color: rgba(var(--elev-green-rgb), 0.35);
+}
+button.elev-rail-embreve-link:focus-visible {
+    outline: 2px solid var(--elev-neon);
+    outline-offset: 2px;
+}
+@media (max-width: 1024px) {
+    .elev-rail-grupo-embreve {
+        display: flex;
+    }
+    button.elev-rail-embreve-link {
+        width: auto;
+        white-space: nowrap;
+    }
+    button.elev-rail-embreve-link .elev-rail-embreve-chip {
+        display: none;
+    }
+}
+.elev-em-breve {
+    position: relative;
+    display: grid;
+    min-height: 560px;
+    border-radius: 20px;
+    overflow: hidden;
+}
+.elev-em-breve-fundo {
+    filter: blur(7px);
+    opacity: 0.45;
+    pointer-events: none;
+    user-select: none;
+}
+.elev-em-breve-cartao {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(520px, calc(100% - 32px));
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 36px 32px;
+    text-align: center;
+    border-radius: 20px;
+    border: 1px dashed rgba(250, 210, 106, 0.45);
+    background: rgba(13, 14, 10, 0.85);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+.elev-em-breve-cartao h2 {
+    margin: 4px 0 0;
+    font-size: 26px;
+    font-weight: 600;
+}
+.elev-em-breve-cartao p {
+    margin: 0;
+    line-height: 1.6;
+}
+.elev-em-breve-icone {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    border: 1px solid rgba(250, 210, 106, 0.4);
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold);
+}
+.elev-em-breve-icone .pi {
+    font-size: 24px;
+}
+
+/* ======================================================================
+   Etapa 3 — Rentabilidade
+   ====================================================================== */
+.elev-seletor-mes {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 999px;
+    border: 1px solid var(--elev-border);
+    background: rgba(255, 255, 255, 0.04);
+}
+.elev-seletor-mes strong {
+    min-width: 170px;
+    text-align: center;
+    font-size: 15px;
+}
+.elev-seletor-mes .p-button {
+    width: 44px;
+    height: 44px;
+    color: var(--elev-text);
+}
+.elev-kpis-rent > :nth-child(1) .elev-kpi-value {
+    color: var(--elev-neon);
+    text-shadow: none;
+}
+.elev-kpis-rent > :nth-child(3) .elev-kpi-value {
+    color: var(--elev-gold);
+    text-shadow: none;
+}
+.elev-rent-linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.elev-barras {
+    list-style: none;
+    margin: 18px 0 0;
+    padding: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    height: 230px;
+}
+.elev-barras li {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+}
+.elev-barra {
+    width: 100%;
+    max-width: 36px;
+    border-radius: 8px 8px 4px 4px;
+    background: rgba(var(--elev-green-rgb), 0.22);
+}
+.elev-barras li.is-creditado .elev-barra {
+    background: var(--elev-neon);
+}
+.elev-barras li.is-atual .elev-barra {
+    box-shadow: 0 0 22px rgba(var(--elev-green-rgb), 0.55);
+    outline: 2px solid rgba(var(--elev-green-rgb), 0.6);
+    outline-offset: 2px;
+}
+.elev-barra-rotulo {
+    font-size: 12px;
+    color: var(--elev-muted);
+}
+.elev-barras li.is-atual .elev-barra-rotulo {
+    color: var(--elev-text);
+    font-weight: 600;
+}
+.elev-legenda-barras {
+    display: flex;
+    gap: 20px;
+    margin: 16px 0 0;
+    font-size: 13px;
+    color: var(--elev-muted);
+}
+.elev-legenda-barras span::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 3px;
+    background: rgba(var(--elev-green-rgb), 0.22);
+}
+.elev-legenda-barras span.is-creditado::before {
+    background: var(--elev-neon);
+}
+.elev-o-que-mudou li {
+    margin-bottom: 8px;
+    line-height: 1.5;
+}
+.elev-peso-normal {
+    font-weight: 400;
+}
+.elev-docs-rent {
+    margin-top: 12px;
+}
+.elev-docs-rent .elev-doc {
+    border-radius: 12px;
+    background: rgba(247, 240, 220, 0.04);
+    border: 1px solid rgba(247, 240, 220, 0.08);
+}
+.elev-docs-rent .elev-doc .pi {
+    color: var(--elev-gold);
+}
+@media (max-width: 1180px) {
+    .elev-rent-linha {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 560px) {
+    .elev-barras {
+        gap: 4px;
+        height: 180px;
+    }
+    .elev-barra-rotulo {
+        font-size: 10px;
+    }
+    .elev-seletor-mes strong {
+        min-width: 0;
+        flex: 1;
+    }
+    .elev-seletor-mes {
+        width: 100%;
+    }
+}
+
+/* ======================================================================
+   Etapa 3 — Simulador e Extratos
+   ====================================================================== */
+.elev-simulador {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.elev-simulador-entrada {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.elev-valor-enorme .p-inputtext {
+    height: 80px;
+    font-size: 30px;
+    padding: 0 20px;
+}
+.elev-simulador-regras dd .pi {
+    font-size: 11px;
+    color: var(--elev-muted);
+    margin-right: 4px;
+}
+.elev-simulador-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+.elev-simulador-kpis > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px;
+    border-radius: 16px;
+    border: 1px solid rgba(247, 240, 220, 0.1);
+    background: rgba(5, 5, 4, 0.4);
+}
+.elev-simulador-kpis .elev-kpi-value {
+    font-size: 22px;
+}
+.elev-barras-simulador {
+    height: 240px;
+    margin-top: 24px;
+}
+.elev-barras-simulador .elev-barra {
+    max-width: 30px;
+    background: var(--elev-neon);
+}
+.elev-barras-simulador li.is-hoje .elev-barra {
+    background: rgba(247, 240, 220, 0.35);
+}
+.elev-barras-simulador li.is-final .elev-barra {
+    background: var(--elev-gold);
+}
+.elev-kpis-extrato {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.elev-kpis-extrato > :nth-child(1) .elev-kpi-value {
+    color: var(--elev-neon);
+    text-shadow: none;
+}
+.elev-kpis-extrato > :nth-child(3) .elev-kpi-value {
+    color: var(--elev-text);
+    text-shadow: none;
+}
+.elev-extrato-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.elev-segmentos {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(247, 240, 220, 0.06);
+}
+.elev-aba {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--elev-text-2);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.elev-aba.is-ativa {
+    background: var(--elev-text);
+    color: var(--elev-bg);
+}
+.elev-aba:focus-visible {
+    outline: 2px solid var(--elev-neon);
+    outline-offset: 2px;
+}
+.elev-extrato-periodo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--elev-muted);
+    font-size: 14px;
+}
+.elev-valor-azul {
+    color: #7cc4ff;
+    font-weight: 600;
+}
+.p-button.p-button-outlined.elev-btn-ouro {
+    border-color: rgba(250, 210, 106, 0.55);
+    color: var(--elev-gold);
+    background: rgba(250, 210, 106, 0.04);
+    padding: 12px 22px;
+    font-weight: 600;
+}
+@media (max-width: 1024px) {
+    .elev-simulador {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 760px) {
+    .elev-simulador-kpis,
+    .elev-kpis-extrato {
+        grid-template-columns: 1fr;
+    }
+    .elev-aba {
+        min-height: 44px;
+    }
+}
+/* o bloco "em breve" não encolhe quando o menu do admin passa da altura da tela (o menu rola) */
+.elev-rail .elev-rail-grupo-embreve,
+.elev-rail .elev-rail-grupo-embreve > * {
+    flex: none;
+}
+
+/* ======================================================================
+   Etapa 3 — Minha equipe
+   ====================================================================== */
+.elev-kpis-equipe > :nth-child(1) .elev-kpi-value {
+    color: var(--elev-neon);
+    text-shadow: none;
+}
+.elev-ponto-status {
+    display: inline-block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(247, 240, 220, 0.3);
+}
+.elev-ponto-status.is-ativo {
+    background: var(--elev-neon);
+    box-shadow: 0 0 8px rgba(var(--elev-green-rgb), 0.7);
+}
+.elev-legenda-rede {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin: 16px 0 0;
+    font-size: 13px;
+    color: var(--elev-text-2);
+}
+.elev-legenda-rede .elev-ponto-status + * {
+    margin-right: 8px;
+}
+@media (min-width: 761px) {
+    /* cartões da árvore deitados: avatar à esquerda, nome e nível, ponto de status */
+    .elev-org .elev-no {
+        position: relative;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        text-align: left;
+        width: 210px;
+        padding: 12px 14px;
+        gap: 4px 10px;
+        border-radius: 14px;
+        border-color: rgba(var(--elev-green-rgb), 0.35);
+        box-shadow: none;
+    }
+    .elev-org .elev-no.is-ativo {
+        box-shadow: none;
+    }
+    .elev-org .elev-no.is-inativo {
+        border-color: var(--elev-border);
+        opacity: 0.65;
+    }
+    .elev-org .elev-no-avatar.p-avatar {
+        width: 36px;
+        height: 36px;
+        font-size: 13px;
+        background: var(--elev-gold-bg);
+        color: var(--elev-gold);
+        border-color: rgba(250, 210, 106, 0.35);
+    }
+    .elev-org .elev-no-nome {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+    }
+    .elev-org .elev-no-meta {
+        flex-basis: 100%;
+        justify-content: flex-start;
+        padding-left: 46px;
+    }
+    .elev-org .elev-no-meta .p-tag {
+        padding: 0;
+        background: none;
+        color: var(--elev-muted);
+        font-size: 12.5px;
+        font-weight: 500;
+    }
+    .elev-org .elev-no-meta .p-tag + .p-tag::before {
+        content: "·";
+        margin-right: 6px;
+    }
+    .elev-org .elev-no-qtd {
+        flex-basis: 100%;
+        padding-left: 46px;
+        font-size: 12.5px;
+    }
+    .elev-org .elev-no > .elev-ponto-status {
+        position: absolute;
+        top: 16px;
+        right: 14px;
+    }
+    .elev-org .elev-no-alternar {
+        order: 0;
+        position: absolute;
+        bottom: -18px;
+        left: 50%;
+        transform: translateX(-50%);
+        margin: 0;
+        background: var(--elev-card);
+        border: 1px solid rgba(250, 210, 106, 0.4);
+        z-index: 1;
+    }
+    .elev-org li:has(> .elev-no .elev-no-alternar) {
+        padding-bottom: 18px;
+    }
+    .elev-org .elev-rede-raiz {
+        flex-direction: row;
+        text-align: left;
+        gap: 12px;
+        min-width: 220px;
+        box-shadow: 0 0 30px rgba(250, 210, 106, 0.15);
+    }
+}
+.elev-card-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px 28px;
+    align-items: center;
+    border-color: rgba(250, 210, 106, 0.4);
+    background: linear-gradient(140deg, rgba(250, 210, 106, 0.1), rgba(13, 14, 10, 0.7) 60%);
+}
+.elev-card-link-texto .elev-card-title {
+    margin: 6px 0 8px;
+}
+.elev-card-link-texto p {
+    margin: 0;
+}
+.elev-eyebrow-ouro {
+    color: var(--elev-gold);
+}
+.elev-card-link-acoes {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.elev-link-campo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 5px 5px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(250, 210, 106, 0.35);
+    background: var(--elev-input);
+}
+.elev-link-campo .p-inputtext {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    padding: 8px 0;
+    box-shadow: none;
+}
+.elev-link-campo .p-button.elev-btn-copiar {
+    flex: none;
+    min-height: 44px;
+    background: var(--elev-gold);
+    border-color: var(--elev-gold);
+    color: var(--elev-on-gold);
+    font-weight: 700;
+}
+.elev-link-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.elev-btn-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(247, 240, 220, 0.2);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--elev-text);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+.elev-btn-link:hover {
+    border-color: var(--elev-gold-strong);
+    color: var(--elev-gold);
+}
+.elev-btn-link:focus-visible {
+    outline: 2px solid var(--elev-neon);
+    outline-offset: 2px;
+}
+.elev-btn-link.is-desativado {
+    opacity: 0.5;
+    pointer-events: none;
+}
+.elev-selos-posicao {
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.elev-selos-posicao li {
+    padding: 8px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(247, 240, 220, 0.18);
+    background: rgba(255, 255, 255, 0.03);
+    font-size: 13.5px;
+}
+.elev-selos-posicao li.is-captador {
+    border-color: rgba(var(--elev-green-rgb), 0.5);
+    background: rgba(var(--elev-green-rgb), 0.06);
+}
+.elev-selos-posicao li.is-captador strong {
+    color: var(--elev-neon);
+}
+.elev-selos-posicao li.is-asc1 {
+    border-color: rgba(250, 210, 106, 0.45);
+    background: var(--elev-gold-bg);
+}
+.elev-selos-posicao li.is-asc1 strong {
+    color: var(--elev-gold);
+}
+@media (max-width: 1024px) {
+    .elev-card-link {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ======================================================================
+   Etapa 3 — Admin: Cadastros
+   ====================================================================== */
+.elev-kpis-cadastros > :first-child .elev-kpi-value {
+    color: var(--elev-gold);
+    text-shadow: none;
+}
+.elev-kpis-cadastros > :nth-child(3) .elev-kpi-value {
+    color: var(--elev-text);
+    text-shadow: none;
+}
+.elev-cadastros {
+    position: relative;
+}
+.elev-cadastros-filtro {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+}
+/* abas em pílula (Solicitações / Contas) */
+.elev-abas-pilula.p-tabview .p-tabview-nav-container {
+    display: inline-block;
+}
+.elev-abas-pilula.p-tabview .p-tabview-nav {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--elev-border-soft);
+}
+.elev-abas-pilula.p-tabview .p-tabview-ink-bar {
+    display: none;
+}
+.elev-abas-pilula.p-tabview .p-tabview-nav li .p-tabview-nav-link {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    color: var(--elev-text-2);
+    font-size: 14px;
+    font-weight: 600;
+}
+.elev-abas-pilula.p-tabview .p-tabview-nav li.p-highlight .p-tabview-nav-link {
+    background: var(--elev-text);
+    color: var(--elev-bg);
+}
+.elev-nome-cpf {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.elev-nome-cpf .elev-muted {
+    font-size: 12.5px;
+}
+.elev-links-gerais {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+/* análise: origem em destaque e botões lado a lado */
+.elev-analise-origem {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 14px;
+    color: var(--elev-muted);
+}
+.elev-analise-origem .elev-eyebrow-ouro {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+.elev-analise .elev-botoes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.p-button.elev-btn-neon,
+.p-button.elev-btn-light.elev-btn-neon {
+    background: var(--elev-neon);
+    border-color: var(--elev-neon);
+    color: var(--elev-on-neon);
+    font-weight: 700;
+}
+@media (max-width: 760px) {
+    .elev-cadastros-filtro {
+        position: static;
+        margin-bottom: 12px;
+    }
+}
+
+/* ======================================================================
+   Etapa 3 — Admin: Rede completa
+   ====================================================================== */
+.elev-kpis-rede > :nth-child(3) .elev-kpi-value {
+    color: var(--elev-gold);
+    text-shadow: none;
+}
+.elev-rede-linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.elev-rede-busca {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.elev-rede-busca-campo {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+.elev-rede-busca-campo .pi {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--elev-muted);
+}
+.elev-rede-busca-campo .p-inputtext {
+    width: 100%;
+    min-height: 44px;
+    padding-left: 42px;
+    border-radius: 999px;
+}
+.elev-rede-lista,
+.elev-rede-lista ul {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.elev-rede-lista ul {
+    margin-top: 8px;
+    padding-left: 30px;
+}
+.elev-rede-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px 6px 8px;
+    border: 1px solid var(--elev-border-soft);
+    border-radius: 14px;
+    background: var(--elev-card-2);
+}
+.elev-rede-item.is-selecionado {
+    border-color: var(--elev-gold-strong);
+    background: var(--elev-gold-bg);
+}
+.elev-rede-item .elev-no-alternar,
+.elev-rede-item .elev-no-folha {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-color: transparent;
+}
+.elev-rede-escolher {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    gap: 12px;
+    padding: 4px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.elev-rede-escolher:focus-visible {
+    outline: 2px solid var(--elev-neon);
+    outline-offset: 2px;
+}
+.elev-rede-escolher .elev-no-avatar.p-avatar {
+    flex: none;
+    color: var(--elev-gold);
+}
+.elev-rede-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.elev-rede-texto .elev-muted {
+    font-size: 13px;
+}
+.elev-rede-detalhe {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    border-color: rgba(250, 210, 106, 0.35);
+}
+.elev-rede-detalhe-topo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.elev-rede-detalhe-topo .elev-card-title {
+    margin: 0;
+    font-size: 22px;
+}
+.elev-rede-detalhe-topo p {
+    margin: 4px 0 0;
+}
+.elev-rede-numeros {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--elev-card-2);
+}
+.elev-rede-numeros > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+.elev-rede-numeros dt {
+    color: var(--elev-text-2);
+}
+.elev-rede-numeros dd {
+    margin: 0;
+    font-weight: 600;
+}
+.elev-rede-detalhe-botoes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+.elev-rede-detalhe-botoes .p-button {
+    justify-content: center;
+}
+@media (pointer: coarse), (max-width: 1024px) {
+    .elev-rede-item .elev-no-alternar,
+    .elev-rede-item .elev-no-folha {
+        width: 44px;
+        height: 44px;
+    }
+}
+@media (max-width: 1024px) {
+    .elev-rede-linha {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 760px) {
+    .elev-rede-busca {
+        flex-direction: column;
+    }
+    .elev-rede-lista ul {
+        padding-left: 14px;
+    }
+    .elev-rede-item {
+        padding-right: 10px;
+    }
+}
+
+/* ======================================================================
+   Etapa 3 — Admin: Comissões
+   ====================================================================== */
+.elev-kpis-comissoes > :nth-child(1) .elev-kpi-value {
+    color: var(--elev-neon);
+    text-shadow: none;
+}
+.elev-kpis-comissoes > :nth-child(3) .elev-kpi-value {
+    color: var(--elev-gold);
+    text-shadow: none;
+}
+.elev-comissoes-linha {
+    display: grid;
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 1.6fr);
+    gap: 20px;
+    align-items: start;
+}
+.elev-simular {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.elev-simular .elev-card-title {
+    margin: 0;
+}
+.elev-simular-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.elev-simular-form .p-dropdown,
+.elev-simular-form .p-inputnumber,
+.elev-simular-form .p-inputtext {
+    width: 100%;
+}
+.elev-simular-form .p-button {
+    justify-content: center;
+    min-height: 48px;
+}
+.elev-regra-atual {
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--elev-card-2);
+    font-size: 14px;
+}
+.elev-regra-atual p {
+    margin: 0 0 8px;
+}
+.elev-regra-atual p:last-child {
+    margin: 0;
+}
+.elev-regra-titulo {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+.elev-distribuicao .elev-card-head {
+    align-items: flex-start;
+}
+.elev-distribuicao .elev-card-title {
+    margin: 0 0 4px;
+}
+.elev-distribuicao .elev-card-sub {
+    margin: 0;
+}
+.elev-distribuicao-totais {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px 24px;
+    margin: 14px 0 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--elev-border-soft);
+    color: var(--elev-text-2);
+}
+@media (max-width: 1024px) {
+    .elev-comissoes-linha {
+        grid-template-columns: 1fr;
+    }
+}
+.elev-distribuicao .elev-table .p-datatable-tbody > tr > td,
+.elev-distribuicao .elev-table .p-datatable-thead > tr > th {
+    white-space: normal;
+}
+
+/* ======================================================================
+   Etapa 2 — cartão de indicação no menu lateral (só no computador)
+   ====================================================================== */
+.elev-rail .elev-rail-cartao {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 12px 0 4px;
+    padding: 16px 18px;
+    border: 1px solid rgba(250, 210, 106, 0.35);
+    border-radius: 16px;
+    background: linear-gradient(160deg, var(--elev-gold-bg), transparent 70%), var(--elev-card-2);
+}
+.elev-rail-cartao-titulo {
+    margin: 0;
+    font-family: var(--elev-fonte-titulo);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--elev-text);
+}
+.elev-rail-cartao-texto,
+.elev-rail-cartao-link {
+    margin: 0;
+    color: var(--elev-text-2);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.elev-rail-cartao-link {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    color: var(--elev-muted);
+}
+.elev-rail-cartao .p-button.elev-rail-cartao-btn {
+    min-height: 44px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 13.5px;
+}
+.elev-lista-regras {
+    margin: 0 0 12px;
+    padding-left: 20px;
+    color: var(--elev-text-2);
+}
+@media (max-width: 1024px) {
+    .elev-rail .elev-rail-cartao {
+        display: none;
+    }
+}

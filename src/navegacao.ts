@@ -2,7 +2,7 @@ import type { Perfil } from "./api/tipos";
 
 export type PageId = "overview" | "investimentos" | "rentabilidade" | "assistente" | "equipe" | "simulador" | "extratos" | "cadastros" | "comissoes";
 
-type ItemMenu = { id: PageId; caminho: string; icon: string; label: string; curto: string; perfis: Perfil[] };
+type ItemMenu = { id: PageId; caminho: string; icon: string; label: string; curto: string; perfis: Perfil[]; /** abre, mas mostra a tela "Em breve" */ emBreve?: boolean };
 
 const PADRAO: Perfil[] = ["consultor", "usuario"];
 /** Telas do investidor: o admin também abre, para ver o que investidores e consultores veem (dados de exemplo). */
@@ -18,10 +18,11 @@ export const MENU: ItemMenu[] = [
     { id: "overview", caminho: "/", icon: "pi pi-home", label: "Visão geral", curto: "Visão geral", perfis: AREA_INVESTIDOR },
     { id: "investimentos", caminho: "/investimentos", icon: "pi pi-wallet", label: "Meus investimentos", curto: "Investimentos", perfis: AREA_INVESTIDOR },
     { id: "rentabilidade", caminho: "/rentabilidade", icon: "pi pi-chart-line", label: "Rentabilidade", curto: "Rentabilidade", perfis: AREA_INVESTIDOR },
-    { id: "assistente", caminho: "/assistente", icon: "pi pi-sparkles", label: "Assistente", curto: "Assistente", perfis: AREA_INVESTIDOR },
     { id: "equipe", caminho: "/equipe", icon: "pi pi-users", label: "Minha equipe", curto: "Equipe", perfis: ["consultor"] },
     { id: "simulador", caminho: "/simulador", icon: "pi pi-calculator", label: "Simulador", curto: "Simulador", perfis: AREA_INVESTIDOR },
     { id: "extratos", caminho: "/extratos", icon: "pi pi-list", label: "Extratos", curto: "Extratos", perfis: AREA_INVESTIDOR },
+    // bloqueados com selo "em breve", no fim da lista (depois de Premiações, que nem abre)
+    { id: "assistente", caminho: "/assistente", icon: "pi pi-sparkles", label: "Assistente IA", curto: "Assistente", perfis: AREA_INVESTIDOR, emBreve: true },
 ];
 
 export type GrupoMenu = { id: "admin" | "investidor"; titulo: string | null; icone: string; itens: ItemMenu[] };

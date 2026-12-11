@@ -3,6 +3,7 @@ import { Avatar } from "primereact/avatar";
 import { Button } from "primereact/button";
 import { NOME_PERFIL, type Usuario } from "../api/tipos";
 import { gruposDoMenu, type PageId } from "../navegacao";
+import { CartaoIndicacao } from "./CartaoIndicacao";
 
 export type { PageId } from "../navegacao";
 
@@ -49,7 +50,7 @@ export const IconRail = ({ page, onChange, usuario, onSair }: { page: PageId; on
                             {g.titulo}
                         </p>
                     )}
-                    {g.itens.map((item) => (
+                    {g.itens.filter((i) => !i.emBreve).map((item) => (
                         <Button
                             key={item.label}
                             icon={item.icon}
@@ -62,7 +63,35 @@ export const IconRail = ({ page, onChange, usuario, onSair }: { page: PageId; on
                     ))}
                 </div>
             ))}
+            <div className="elev-rail-grupo elev-rail-grupo-embreve">
+                {usuario.perfil !== "admin" && (
+                    <div className="elev-rail-embreve" aria-disabled="true" title="Premiações: em breve">
+                        <i className="pi pi-gift" aria-hidden="true" />
+                        <span className="elev-rail-embreve-rotulo">Premiações</span>
+                        <span className="elev-rail-embreve-chip">Em breve</span>
+                    </div>
+                )}
+                {grupos
+                    .flatMap((g) => g.itens)
+                    .filter((i) => i.emBreve)
+                    .map((item) => (
+                        <button
+                            key={item.label}
+                            type="button"
+                            aria-current={page === item.id ? "page" : undefined}
+                            className={`elev-rail-embreve elev-rail-embreve-link${page === item.id ? " is-active" : ""}`}
+                            onClick={() => onChange(item.id)}
+                        >
+                            <i className={item.icon} aria-hidden="true" />
+                            <span className="elev-rail-embreve-rotulo">{item.label}</span>
+                            <span className="elev-rail-embreve-chip" aria-hidden="true">
+                                Em breve
+                            </span>
+                        </button>
+                    ))}
             </div>
+            </div>
+            <CartaoIndicacao usuario={usuario} />
             <div className="elev-rail-rodape">
             <Button icon="pi pi-cog" label="Configurações" text className="elev-rail-btn" />
             <Button icon="pi pi-sign-out" label="Sair" text className="elev-rail-btn elev-rail-sair" onClick={onSair} />
