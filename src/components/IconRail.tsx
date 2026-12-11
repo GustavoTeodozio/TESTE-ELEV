@@ -33,8 +33,8 @@ export const IconRail = ({ page, onChange, usuario, onSair }: { page: PageId; on
         <nav ref={navRef} className="elev-rail" aria-label="Navegação principal">
             <div className="elev-logo">
                 {/* logo completo no menu lateral; só o "V" na barra do topo (tablet) */}
-                <img className="elev-logo-completo" src="/brand/elev-logo.png" alt="ELEV Investing" width={280} height={105} />
-                <img className="elev-logo-simbolo" src="/brand/elev-v.png" alt="ELEV Investing" width={40} height={40} />
+                <img className="elev-logo-completo" src="/brand/elev-logo.png" alt="ELEV Invest" width={280} height={108} />
+                <img className="elev-logo-simbolo" src="/brand/elev-v.png" alt="ELEV Invest" width={40} height={40} />
             </div>
             <div className="elev-rail-menu">
             {grupos.map((g) => (

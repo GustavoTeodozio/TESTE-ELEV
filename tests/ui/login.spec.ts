@@ -27,7 +27,7 @@ test.describe("Tela de login", () => {
     test("mostra o formulário, passa no axe e Entrar leva ao painel", async ({ page }, info) => {
         await page.goto("/login");
         await expect(page.getByRole("heading", { name: "Entrar", exact: true })).toBeVisible();
-        await expect(page.getByRole("img", { name: "ELEV Investing" })).toBeVisible();
+        await expect(page.getByRole("img", { name: "ELEV Invest", exact: true })).toBeVisible();
         const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
         expect(r.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
         await page.screenshot({ path: `test-results/telas/${info.project.name}/login.png`, fullPage: true });

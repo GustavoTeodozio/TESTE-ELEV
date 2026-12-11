@@ -10,7 +10,7 @@ const CANAL_ENCARREGADO: string | null = null;
 
 export const PaginaPrivacidade = () => (
     <div className="elev-publica">
-        <img className="elev-publica-logo" src="/brand/elev-logo.png" alt="ELEV Investing" width={170} height={64} />
+        <img className="elev-publica-logo" src="/brand/elev-logo.png" alt="ELEV Invest" width={170} height={66} />
         <main className="elev-publica-card elev-texto-legal">
             <p className="elev-eyebrow">Versão {AVISO_PRIVACIDADE_VERSAO.split("-").reverse().join("/")}</p>
             <h1>Aviso de privacidade do cadastro</h1>

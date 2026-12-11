@@ -11,7 +11,7 @@ import { useSessao } from "./sessao";
 
 const Aguarde = ({ texto }: { texto: string }) => (
     <div className="elev-publica" role="status">
-        <img className="elev-publica-logo" src="/brand/elev-logo.png" alt="ELEV Investing" width={170} height={64} />
+        <img className="elev-publica-logo" src="/brand/elev-logo.png" alt="ELEV Invest" width={170} height={66} />
         <p className="elev-muted">{texto}</p>
     </div>
 );
@@ -37,7 +37,7 @@ export const Raiz = () => {
     if (erroConexao && !usuario)
         return (
             <div className="elev-publica">
-                <img className="elev-publica-logo" src="/brand/elev-logo.png" alt="ELEV Investing" width={170} height={64} />
+                <img className="elev-publica-logo" src="/brand/elev-logo.png" alt="ELEV Invest" width={170} height={66} />
                 <main className="elev-publica-card elev-publica-estreito">
                     <h1>Sem conexão com o servidor</h1>
                     <p className="elev-muted">{erroConexao}</p>

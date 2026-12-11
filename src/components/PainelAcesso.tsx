@@ -45,7 +45,7 @@ const PainelVideo = () => {
     if (!desktop) return null;
     const c = CENAS[cena]!;
     return (
-        <section className="elev-acesso-painel" aria-label="ELEV Investing">
+        <section className="elev-acesso-painel" aria-label="ELEV Invest">
             <video
                 ref={video}
                 className="elev-acesso-video"
@@ -63,7 +63,7 @@ const PainelVideo = () => {
                 }}
             />
             <div className="elev-acesso-veu" aria-hidden="true" />
-            <img className="elev-acesso-logo" src="/brand/elev-logo.png" alt="ELEV Investing" width={180} height={68} />
+            <img className="elev-acesso-logo" src="/brand/elev-logo.png" alt="ELEV Invest" width={180} height={69} />
             <div className="elev-acesso-mensagem" key={cena} aria-live="off">
                 <p className="elev-acesso-lote">{c.lote}</p>
                 <p className="elev-acesso-titulo">{c.titulo}</p>
@@ -78,7 +78,7 @@ export const MolduraAcesso = ({ children, largo }: { children: ReactNode; largo?
     <div className={`elev-acesso${largo ? " is-largo" : ""}`}>
         <PainelVideo />
         <main className="elev-acesso-area">
-            <img className="elev-acesso-logo-celular" src="/brand/elev-logo.png" alt="ELEV Investing" width={150} height={56} />
+            <img className="elev-acesso-logo-celular" src="/brand/elev-logo.png" alt="ELEV Invest" width={150} height={58} />
             {children}
         </main>
     </div>

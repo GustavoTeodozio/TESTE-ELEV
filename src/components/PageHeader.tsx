@@ -19,7 +19,7 @@ export const PageHeader = ({ eyebrow, title, description, saudacao, acoes }: { e
     <header className="elev-header">
         {/* celular: barra de topo fixa, como em app nativo (logo à esquerda, notificações à direita) */}
         <div className="elev-appbar">
-            <img className="elev-appbar-logo" src="/brand/elev-logo.png" alt="ELEV Investing" width={140} height={52} />
+            <img className="elev-appbar-logo" src="/brand/elev-logo.png" alt="ELEV Invest" width={140} height={54} />
             <Sino className="elev-appbar-sino" />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
