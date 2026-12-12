@@ -16,6 +16,13 @@ const Aguarde = ({ texto }: { texto: string }) => (
     </div>
 );
 
+/**
+ * Endereço do login guardando para onde voltar depois de entrar.
+ * Na página inicial fica só "/login"; nas outras, "/login?voltar=/rentabilidade" (a barra fica legível, sem %2F).
+ */
+const urlDeLogin = (destino: string) =>
+    destino === "/" || destino === "" ? "/login" : `/login?voltar=${encodeURIComponent(destino).replace(/%2F/gi, "/")}`;
+
 /** Decide o que mostrar: páginas públicas (login, convite, definir senha) ou o painel, que exige sessão. */
 export const Raiz = () => {
     const { caminho, busca } = useCaminho();
@@ -26,7 +33,7 @@ export const Raiz = () => {
 
     useEffect(() => {
         if (carregando) return;
-        if (!usuario && !publica && !erroConexao) navegar(`/login?voltar=${encodeURIComponent(caminho + location.search)}`, { substituir: true });
+        if (!usuario && !publica && !erroConexao) navegar(urlDeLogin(caminho + location.search), { substituir: true });
         if (usuario && caminho === "/login") navegar(inicioDoPerfil(usuario.perfil), { substituir: true });
     }, [carregando, usuario, publica, caminho, erroConexao]);
 

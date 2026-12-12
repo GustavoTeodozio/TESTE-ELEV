@@ -7,12 +7,22 @@ test.use({ storageState: SEM_SESSAO });
 test.describe("Tela de login", () => {
     test("sem sessão, o painel manda para o login e volta à página pedida", async ({ page }) => {
         await page.goto("/rentabilidade");
-        await expect(page).toHaveURL(/\/login\?voltar=%2Frentabilidade$/);
+        await expect(page).toHaveURL(/\/login\?voltar=\/rentabilidade$/);
         await page.getByLabel("E-mail").fill(PERSONAS.usuario.email);
         await page.locator("#login-senha").fill(PERSONAS.usuario.senha);
         await page.getByRole("button", { name: "Entrar" }).click();
         await expect(page).toHaveURL(/\/rentabilidade$/);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rentabilidade");
+    });
+
+    test("na página inicial, o login fica com o endereço limpo, sem ?voltar", async ({ page }) => {
+        await page.goto("/");
+        await expect(page).toHaveURL(/\/login$/);
+        await page.getByLabel("E-mail").fill(PERSONAS.usuario.email);
+        await page.locator("#login-senha").fill(PERSONAS.usuario.senha);
+        await page.getByRole("button", { name: "Entrar" }).click();
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(page).not.toHaveURL(/login/);
     });
 
     test("senha errada mostra o erro e não entra", async ({ page }) => {
