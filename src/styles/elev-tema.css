@@ -3057,3 +3057,122 @@ a.p-button.elev-envio-link {
     border-color: var(--elev-gold-strong);
     color: var(--elev-gold);
 }
+
+/* ======================================================================
+   Celular: ajustes finos (vêm por último para valerem sobre o resto)
+   ====================================================================== */
+/* card do link: a coluna pode encolher, senão o campo empurra o botão para fora */
+@media (max-width: 1024px) {
+    .elev-card-link {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 560px) {
+    /* indicadores em 2 × 2 (antes era um embaixo do outro, ocupando a tela inteira) */
+    .elev-kpis,
+    .elev-kpis.elev-kpis-curtos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    /* número ímpar de cards: o último ocupa a linha toda */
+    .elev-kpis > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+    .elev-kpis .elev-card,
+    .elev-kpis-visao .elev-card {
+        padding: 14px;
+        border-radius: 14px;
+    }
+    .elev-kpis .elev-icon-tile,
+    .elev-kpis .elev-icon-tile-x {
+        display: none;
+    }
+    .elev-kpis .elev-kpi-label {
+        font-size: 12px;
+    }
+    .elev-kpis .elev-kpi-value,
+    .elev-kpis-visao .elev-kpi-value {
+        font-size: clamp(16px, 4.8vw, 21px);
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+    }
+    .elev-kpis .elev-kpi-delta {
+        margin-top: 6px;
+        gap: 4px 6px;
+        font-size: 12px;
+        line-height: 1.35;
+    }
+
+    /* link de indicação: campo em cima, "Copiar link" embaixo, largura toda */
+    .elev-link-campo {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 6px;
+        border-radius: 16px;
+    }
+    .elev-link-campo .p-inputtext {
+        padding: 8px 10px;
+        text-overflow: ellipsis;
+    }
+    .elev-link-campo .p-button.elev-btn-copiar {
+        width: 100%;
+        justify-content: center;
+    }
+    .elev-link-botoes > * {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    /* seletor de mês numa linha só */
+    .elev-seletor-mes strong {
+        white-space: nowrap;
+        font-size: 14px;
+    }
+
+    /* botões do topo da página: texto numa linha */
+    .elev-header-acoes-pagina .p-button {
+        white-space: nowrap;
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+}
+/* menu inferior: rótulos menores e cortados com "…" se ainda faltar espaço */
+@media (max-width: 400px) {
+    .elev-tabbar {
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+    .elev-tab {
+        font-size: 10px;
+        letter-spacing: -0.02em;
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .elev-tab .pi {
+        width: 46px;
+    }
+    .elev-tab span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+/* premiações em 2 × 2 no celular, ícone em cima do nome */
+@media (max-width: 560px) {
+    .elev-premios {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .elev-premio {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 14px;
+    }
+}
+/* celulares bem estreitos (320px): letra do menu inferior um pouco menor */
+@media (max-width: 340px) {
+    .elev-tab {
+        font-size: 9px;
+    }
+}
