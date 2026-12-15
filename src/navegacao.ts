@@ -29,7 +29,7 @@ type ItemMenu = {
 };
 
 const PADRAO: Perfil[] = ["consultor", "usuario"];
-/** Telas do investidor: o admin também abre, para ver o que investidores e consultores veem (dados de exemplo). */
+/** Telas do investidor: o admin também abre, para ver o que investidores e consultores veem (zerado: sem dados de exemplo). */
 const AREA_INVESTIDOR: Perfil[] = ["admin", ...PADRAO];
 
 /** Catálogo único do menu: lateral, barra de abas e folha "Mais" saem daqui, filtrados pelo perfil. */

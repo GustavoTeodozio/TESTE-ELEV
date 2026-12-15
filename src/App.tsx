@@ -19,7 +19,6 @@ import { useAportesDoPainel } from "./carteira";
 import { AVISO_LEGAL } from "./data";
 import { caminhoDe, inicioDoPerfil, type PageId, paginaDoCaminho, podeVer } from "./navegacao";
 import { FundoVivo } from "./components/FundoVivo";
-import { AportesRecentes } from "./components/AportesRecentes";
 import { type AcaoCadastros, AdminCadastros } from "./paginas/AdminCadastros";
 import { AdminRede, BotaoExportarRede } from "./paginas/AdminRede";
 import { AdminSaques, BotaoExportarFila } from "./paginas/AdminSaques";
@@ -72,7 +71,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
     }, [pedidoAporte, page]);
     const [acaoCadastros, setAcaoCadastros] = useState<AcaoCadastros>(null);
 
-    // aportes que alimentam gráfico e alocação: os reais do investidor; exemplo para admin e consultor
+    // aportes que alimentam gráfico e alocação: os reais do investidor; admin e consultor veem zerado
     const painelAportes = useAportesDoPainel(usuario.perfil);
     const capitalAportado = painelAportes.aportes.reduce((s, a) => s + a.principalCentavos, 0) / 100;
     // Rentabilidade: um mês por vez, do mês do primeiro aporte ao do último vencimento; começa no mês atual
@@ -129,7 +128,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     />
                     {usuario.perfil === "admin" && PAGINAS_INVESTIDOR.includes(page) && (
                         <p className="elev-aviso-previa" role="note">
-                            <i className="pi pi-eye" aria-hidden="true" /> Você está vendo a área do investidor como ela aparece para investidores e consultores, com dados de exemplo.
+                            <i className="pi pi-eye" aria-hidden="true" /> Você está vendo a área do investidor como ela aparece para investidores e consultores.
                         </p>
                     )}
 
@@ -146,7 +145,6 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                                     carregando={painelAportes.carregando}
                                     compacto
                                     titulo="Evolução do investimento"
-                                    rodape={<AportesRecentes />}
                                 />
                                 <AlocacaoCard total={capitalAportado} />
                             </div>
@@ -165,7 +163,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                                     onSalvo={() => void painelAportes.recarregar()}
                                 />
                             </div>
-                            {painelAportes.exemplo && <p className="elev-muted elev-letra-miuda">Contratos de exemplo: só investidores registram aportes.</p>}
+                            {painelAportes.exemplo && <p className="elev-muted elev-letra-miuda">Só investidores registram aportes.</p>}
                         </>
                     )}
 

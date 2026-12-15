@@ -1,18 +1,12 @@
 /**
- * Patrimônio do investidor a partir dos aportes (reais da conta, ou um exemplo para quem não é investidor).
+ * Patrimônio do investidor a partir dos aportes (os reais da conta; quem não é investidor vê o painel zerado).
  * Juros simples de 3% a.m. sobre o principal de cada aporte, contados por mês completo, até o vencimento.
  */
 import { api } from "./api/cliente";
 import type { Aporte, Perfil } from "./api/tipos";
 import { useApi } from "./api/useApi";
-import { PLANO } from "./data";
 
 export type AporteBase = { principalCentavos: number; dataAporte: string; prazoMeses: number; taxaInvestidorMesBps: number };
-
-/** Exemplo exibido ao administrador e ao consultor (que não têm aportes próprios): R$ 20.000 em 01/06/2026. */
-export const APORTES_EXEMPLO: AporteBase[] = [
-    { principalCentavos: 20_000_00, dataAporte: "2026-06-01", prazoMeses: PLANO.prazoMeses, taxaInvestidorMesBps: PLANO.remuneracaoInvestidorMes * 10_000 },
-];
 
 const ABREV = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -71,32 +65,11 @@ export const serieCarteira = (aportes: AporteBase[], hoje = new Date()): PontoCa
     return pontos;
 };
 
-/** Aportes que alimentam o painel: os da conta (investidor) ou o exemplo (administrador e consultor). */
-/** O exemplo no formato completo da API (para a tabela de contratos de quem não é investidor). */
-/** Contrato já encerrado, só na lista de contratos do exemplo (não entra no patrimônio da Visão geral). */
-const ENCERRADO_EXEMPLO: AporteBase = { principalCentavos: 10_000_00, dataAporte: "2025-03-01", prazoMeses: PLANO.prazoMeses, taxaInvestidorMesBps: PLANO.remuneracaoInvestidorMes * 10_000 };
-
-const CONTRATOS_EXEMPLO: Aporte[] = [...APORTES_EXEMPLO, ENCERRADO_EXEMPLO].map((a, i) => {
-    const mensal = Math.round((a.principalCentavos * a.taxaInvestidorMesBps) / 10_000);
-    const [ano, mes, dia] = a.dataAporte.split("-").map(Number) as [number, number, number];
-    const v = new Date(ano, mes - 1 + a.prazoMeses, dia);
-    return {
-        id: `exemplo-${i}`,
-        investidorNome: "Investidor de exemplo",
-        captadorNome: null,
-        ...a,
-        vencimento: `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}`,
-        rendimentoMensalCentavos: mensal,
-        rendimentoTotalCentavos: mensal * a.prazoMeses,
-        principalRestituidoCentavos: a.principalCentavos,
-        totalNoVencimentoCentavos: a.principalCentavos + mensal * a.prazoMeses,
-    };
-});
-
+/** Aportes que alimentam o painel: os da conta (investidor). Admin e consultor veem o painel zerado (sem dados de exemplo). */
 export const useAportesDoPainel = (perfil: Perfil) => {
     const real = perfil === "usuario";
     const r = useApi(() => (real ? api<{ itens: Aporte[]; consultorNome?: string | null }>("GET", "/aportes") : Promise.resolve(null)), [real]);
-    const todos: Aporte[] = real ? (r.dados?.itens ?? []) : CONTRATOS_EXEMPLO;
+    const todos: Aporte[] = real ? (r.dados?.itens ?? []) : [];
     // só o que teve o pagamento confirmado rende e entra nas contas; os aguardando aparecem só na lista de contratos
     const contratos = todos.filter((a) => a.status !== "aguardando_pagamento");
     const aportes: AporteBase[] = contratos;
