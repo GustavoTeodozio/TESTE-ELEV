@@ -48,7 +48,8 @@ export const PatrimonioChart = ({
 }) => {
     const dia = hoje.toDateString();
     const { pontos, data, options, atual, principal } = useMemo(() => {
-        const pontos = serieCarteira(aportes, hoje);
+        // exemplo (admin e consultor): mantém os meses no eixo, mas a linha fica reta em zero
+        const pontos = serieCarteira(aportes, hoje).map((p) => (exemplo ? { ...p, valor: 0 } : p));
         const labels = pontos.map((p) => p.rotulo);
         const valores = pontos.map((p) => p.valor);
         // último ponto já realizado: a linha cheia vai até ele e a projeção começa nele
@@ -122,17 +123,17 @@ export const PatrimonioChart = ({
                 scales: {
                     x: { grid: { display: false }, border: { display: false }, ticks: { color: "rgba(247, 240, 220, 0.62)", autoSkip: true, maxRotation: 0 }, offset: true },
                     y: {
-                        min: Math.floor((min - passo / 2) / passo) * passo,
-                        max: Math.ceil(max / passo) * passo,
+                        min: max === 0 ? 0 : Math.floor((min - passo / 2) / passo) * passo,
+                        max: max === 0 ? 4000 : Math.ceil(max / passo) * passo,
                         grid: { color: "rgba(247, 240, 220, 0.08)" },
                         border: { display: false, dash: [3, 4] },
-                        ticks: { color: "rgba(247, 240, 220, 0.62)", stepSize: passo, maxTicksLimit: 6, callback: (v: string | number) => milBR(Number(v)) },
+                        ticks: { color: "rgba(247, 240, 220, 0.62)", stepSize: max === 0 ? 1000 : passo, maxTicksLimit: 6, callback: (v: string | number) => milBR(Number(v)) },
                     },
                 },
             },
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [aportes, dia]);
+    }, [aportes, dia, exemplo]);
 
     const ganho = principal ? ((atual - principal) / principal) * 100 : 0;
 
