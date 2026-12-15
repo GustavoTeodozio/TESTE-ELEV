@@ -191,14 +191,14 @@ export const PatrimonioChart = ({
                     />
                     <div className="elev-legenda-evolucao">
                         <span>
-                            <strong>{brl(principal)}</strong> aportado
+                            <strong>{brl(exemplo ? 0 : principal)}</strong> aportado
                         </span>
                         <span>
-                            <strong className="elev-verde">{brl(atual)}</strong> hoje
+                            <strong className="elev-verde">{brl(exemplo ? 0 : atual)}</strong> hoje
                         </span>
                         {vencimento && (
                             <span>
-                                <strong className="elev-ouro">{brl(vencimento.valor)}</strong> no vencimento
+                                <strong className="elev-ouro">{brl(exemplo ? 0 : vencimento.valor)}</strong> no vencimento
                             </span>
                         )}
                     </div>

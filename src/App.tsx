@@ -19,7 +19,6 @@ import { useAportesDoPainel } from "./carteira";
 import { AVISO_LEGAL } from "./data";
 import { caminhoDe, inicioDoPerfil, type PageId, paginaDoCaminho, podeVer } from "./navegacao";
 import { FundoVivo } from "./components/FundoVivo";
-import { AportesRecentes } from "./components/AportesRecentes";
 import { type AcaoCadastros, AdminCadastros } from "./paginas/AdminCadastros";
 import { AdminRede, BotaoExportarRede } from "./paginas/AdminRede";
 import { AdminSaques, BotaoExportarFila } from "./paginas/AdminSaques";
@@ -147,7 +146,6 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                                     carregando={painelAportes.carregando}
                                     compacto
                                     titulo="Evolução do investimento"
-                                    rodape={<AportesRecentes />}
                                 />
                                 <AlocacaoCard total={capitalAportado} />
                             </div>
