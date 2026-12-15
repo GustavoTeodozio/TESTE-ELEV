@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Badge } from "primereact/badge";
 import { Button } from "primereact/button";
 import { IconField } from "primereact/iconfield";
 import { InputIcon } from "primereact/inputicon";
@@ -7,7 +8,9 @@ import { navegar } from "../rotas";
 
 const Sino = ({ className }: { className: string }) => (
     // leva às preferências de notificação (Configurações › Notificações)
-    <Button text aria-label="Notificações" className={`elev-btn-ghost ${className}`} outlined icon="pi pi-bell" onClick={() => navegar("/configuracoes#notificacoes")} />
+    <Button text aria-label="Notificações, 1 nova" className={`p-overlay-badge elev-btn-ghost ${className}`} outlined icon="pi pi-bell" onClick={() => navegar("/configuracoes#notificacoes")}>
+        <Badge severity="danger" style={{ minWidth: 8, height: 8 }} />
+    </Button>
 );
 
 /**
