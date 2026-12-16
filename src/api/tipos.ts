@@ -1,10 +1,22 @@
 export type Perfil = "admin" | "consultor" | "usuario";
 export type Usuario = { id: string; nome: string; email: string; perfil: Perfil };
 
-export type NoRede = { id: string; nome: string; nivel: number; status: "ativo" | "inativo"; indicacoesDiretas: number; filhos: NoRede[] };
+/**
+ * `perfil` "usuario" = investidor (folha); "admin" só na rede completa, como raiz de quem entrou pelo link geral.
+ * `em_analise` = cadastro enviado pelo link, ainda não aprovado pelo admin.
+ */
+export type NoRede = {
+    id: string;
+    nome: string;
+    perfil: "consultor" | "usuario" | "admin";
+    nivel: number;
+    status: "ativo" | "inativo" | "em_analise";
+    indicacoesDiretas: number;
+    filhos: NoRede[];
+};
 export type Rede = {
     escopo: "propria" | "completa";
-    estatisticas: { indicacoesDiretas: number; totalConsultores: number; profundidade: number };
+    estatisticas: { indicacoesDiretas: number; totalConsultores: number; totalInvestidores: number; emAnalise: number; profundidade: number };
     arvore: NoRede[];
 };
 /** `link` é o link único do consultor (a pessoa escolhe investir ou ser consultor); os outros são os antigos por público. */

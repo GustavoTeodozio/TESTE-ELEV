@@ -77,10 +77,13 @@ export const revogarConvites = async (ctx: Contexto, ator: UsuarioSessao, consul
     return { revogados: Number(r.numUpdatedRows) };
 };
 
-/** Convite válido: de um consultor (já traz o indicador) ou o link geral da ELEV (indicador escolhido pelo admin). */
+/**
+ * Convite válido: de um consultor ou o link geral da ELEV. `indicador_id` é quem fica como indicador de quem se cadastrar:
+ * o consultor dono do link, ou o administrador que criou o link geral (nulo só se esse admin não estiver mais ativo).
+ */
 export type ConviteValido =
-    | { origem: "consultor"; id: string; tipo: TipoConvite; consultor_id: string; consultor_nome: string }
-    | { origem: "geral"; id: string; tipo: TipoConvite; consultor_id: null; consultor_nome: null };
+    | { origem: "consultor"; id: string; tipo: TipoConvite; consultor_id: string; consultor_nome: string; indicador_id: string }
+    | { origem: "geral"; id: string; tipo: TipoConvite; consultor_id: null; consultor_nome: null; indicador_id: string | null };
 
 const CONVITE_INVALIDO = "Este link de convite não é válido ou expirou. Peça um link novo a quem te convidou.";
 
@@ -100,10 +103,17 @@ export const validarConvite = async (db: Kysely<BancoDeDados>, codigo: string): 
         .where("u.perfil", "=", "consultor")
         .where("u.status", "=", "ativo")
         .executeTakeFirst();
-    if (convite) return { origem: "consultor", ...convite };
+    if (convite) return { origem: "consultor", ...convite, indicador_id: convite.consultor_id };
 
-    const geral = await db.selectFrom("convites_gerais").select(["id", "tipo"]).where("codigo", "=", codigo).where("ativo", "=", 1).where("expira_em", ">", agora).executeTakeFirst();
-    if (geral) return { origem: "geral", id: geral.id, tipo: geral.tipo, consultor_id: null, consultor_nome: null };
+    const geral = await db
+        .selectFrom("convites_gerais as g")
+        .leftJoin("usuarios as a", (j) => j.onRef("a.id", "=", "g.criado_por").on("a.perfil", "=", "admin").on("a.status", "=", "ativo"))
+        .select(["g.id", "g.tipo", "a.id as admin_id"])
+        .where("g.codigo", "=", codigo)
+        .where("g.ativo", "=", 1)
+        .where("g.expira_em", ">", agora)
+        .executeTakeFirst();
+    if (geral) return { origem: "geral", id: geral.id, tipo: geral.tipo, consultor_id: null, consultor_nome: null, indicador_id: geral.admin_id };
     throw naoEncontrado(CONVITE_INVALIDO);
 };
 

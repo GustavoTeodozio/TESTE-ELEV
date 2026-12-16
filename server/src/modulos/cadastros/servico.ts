@@ -94,7 +94,7 @@ export const enviarCadastroPorConvite = async (
                     id,
                     convite_id: convite.origem === "consultor" ? convite.id : null,
                     convite_geral_id: convite.origem === "geral" ? convite.id : null,
-                    indicador_id: convite.consultor_id, // quem convidou vem do convite, nunca do formulário (link geral: nulo)
+                    indicador_id: convite.indicador_id, // quem convidou vem do convite, nunca do formulário (link geral: o admin dono do link)
                     perfil_solicitado: perfilSolicitado,
                     ...paraColunas(dados),
                     cpf: dados.cpf,
@@ -159,10 +159,22 @@ export const listarSolicitacoes = (ctx: Contexto, status: StatusSolicitacao | "t
 const EsquemaAprovacao = z
     .object({
         perfil: z.enum(["consultor", "usuario"]).optional(),
-        /** Só para cadastros do link geral (sem indicador): o consultor a quem a conta fica vinculada. */
+        /** Só para cadastros do link geral: passa a conta para este consultor (sem ele, fica com o admin dono do link). */
         indicadorId: z.string().min(1).nullable().optional(),
     })
     .default({});
+/** Admin (ativo) que criou o link geral. Para cadastros feitos antes de o link geral ligar a pessoa ao admin. */
+const donoDoLinkGeral = async (db: Parameters<typeof validarIndicador>[0], conviteGeralId: string) => {
+    const r = await db
+        .selectFrom("convites_gerais as g")
+        .innerJoin("usuarios as a", "a.id", "g.criado_por")
+        .select("a.id")
+        .where("g.id", "=", conviteGeralId)
+        .where("a.perfil", "=", "admin")
+        .where("a.status", "=", "ativo")
+        .executeTakeFirst();
+    return r?.id ?? null;
+};
 const EsquemaRecusa = z.object({ motivo: z.string({ error: "Informe o motivo." }).trim().min(3, "Informe o motivo.").max(500) });
 
 /**
@@ -185,11 +197,13 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
         if (sol.status === "recusada") throw conflito("solicitacao_recusada", "Esta solicitação já foi recusada.");
 
         const perfil = perfilEscolhido ?? sol.perfil_solicitado;
-        // convite de consultor: o vínculo vem do convite e não muda aqui; link geral: o admin escolhe (ou deixa sem)
-        if (sol.indicador_id && indicadorEscolhido !== undefined && indicadorEscolhido !== sol.indicador_id) {
+        // convite de consultor: o vínculo vem do convite e não muda aqui.
+        // link geral: fica com o admin dono do link, a não ser que o admin escolha um consultor.
+        const doLinkGeral = sol.convite_geral_id !== null;
+        if (!doLinkGeral && indicadorEscolhido !== undefined && indicadorEscolhido !== sol.indicador_id) {
             throw erroValidacao({ indicadorId: "Este cadastro veio pelo link de um consultor: o indicador não pode ser trocado na aprovação." });
         }
-        const indicadorId = sol.indicador_id ?? indicadorEscolhido ?? null;
+        const indicadorId = doLinkGeral ? (indicadorEscolhido ?? sol.indicador_id ?? (await donoDoLinkGeral(trx, sol.convite_geral_id!))) : sol.indicador_id;
         const existente = await contaExistente(trx, sol.cpf, sol.email);
         const agora = agoraIso();
         let contaId: string;
@@ -198,7 +212,7 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
         if (existente) {
             // a pessoa já tem conta (ex.: criada manualmente enquanto o pedido esperava): não duplica
             contaId = existente.id;
-            if (indicadorId && !existente.indicador_id && existente.perfil !== "admin") {
+            if (indicadorId && !existente.indicador_id && existente.perfil !== "admin" && existente.id !== indicadorId) {
                 await validarIndicador(trx, { contaId, perfil: existente.perfil, indicadorId });
                 await trx.updateTable("usuarios").set({ indicador_id: indicadorId, atualizado_em: agora }).where("id", "=", contaId).execute();
             }

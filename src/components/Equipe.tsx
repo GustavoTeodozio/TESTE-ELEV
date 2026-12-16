@@ -57,7 +57,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                         <div>
                             <div style={{ fontWeight: 600 }}>Você</div>
                             <div className="elev-muted" style={{ fontSize: 13 }}>
-                                {e ? (e.totalConsultores === 1 ? "1 consultor na rede" : `${e.totalConsultores} consultores na rede`) : usuario.nome}
+                                {e ? resumoDaRede(e) : usuario.nome}
                             </div>
                         </div>
                         <span className="elev-ponto-status is-ativo" aria-hidden="true" />
@@ -71,13 +71,14 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                         ))}
                     </ul>
                 ) : (
-                    <p className="elev-vazio">Você ainda não tem consultores indicados. Compartilhe seu link de indicação abaixo.</p>
+                    <p className="elev-vazio">Você ainda não tem indicados. Compartilhe seu link de indicação abaixo.</p>
                 )}
                     </div>
                 </div>
                 <p className="elev-legenda-rede">
                     <span className="elev-ponto-status is-ativo" aria-hidden="true" /> Conta ativa
                     <span className="elev-ponto-status" aria-hidden="true" /> Inativa
+                    <span className="elev-ponto-status is-analise" aria-hidden="true" /> Cadastro em análise
                     <span className="elev-muted">Você recebe sobre o rendimento de quem está até 2 níveis abaixo.</span>
                 </p>
             </section>
@@ -91,12 +92,31 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
     );
 };
 
+const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
+
+/** "2 consultores · 3 investidores · 1 em análise" (só o que existe). */
+const resumoDaRede = (e: Rede["estatisticas"]) => {
+    const partes = [
+        e.totalConsultores && plural(e.totalConsultores, "consultor", "consultores"),
+        e.totalInvestidores && plural(e.totalInvestidores, "investidor", "investidores"),
+        e.emAnalise && `${e.emAnalise} em análise`,
+    ].filter(Boolean);
+    return partes.length ? partes.join(" · ") : "Ninguém na rede ainda";
+};
+
+const STATUS_NO: Record<NoRede["status"], { rotulo: string; tag: "success" | "warning" | "info"; classe: string }> = {
+    ativo: { rotulo: "Ativo", tag: "success", classe: "is-ativo" },
+    inativo: { rotulo: "Inativo", tag: "warning", classe: "is-inativo" },
+    em_analise: { rotulo: "Em análise", tag: "info", classe: "is-analise" },
+};
+
 const NoArvore = ({ no }: { no: NoRede }) => {
     const [aberto, setAberto] = useState(no.nivel === 1);
     const temFilhos = no.filhos.length > 0;
+    const st = STATUS_NO[no.status];
     return (
         <li role="treeitem" aria-expanded={temFilhos ? aberto : undefined} aria-level={no.nivel} aria-selected={false}>
-            <div className={`elev-no ${no.status === "ativo" ? "is-ativo" : "is-inativo"}`}>
+            <div className={`elev-no ${st.classe}`}>
                 {temFilhos ? (
                     <button type="button" className="elev-no-alternar" aria-label={`${aberto ? "Fechar" : "Abrir"} indicados de ${no.nome}`} onClick={() => setAberto((v) => !v)}>
                         <i className={`pi ${aberto ? "pi-chevron-down" : "pi-chevron-right"}`} aria-hidden="true" />
@@ -108,10 +128,11 @@ const NoArvore = ({ no }: { no: NoRede }) => {
                 <span className="elev-no-nome">{no.nome}</span>
                 <span className="elev-no-meta">
                     <Tag value={`Nível ${no.nivel}`} severity="secondary" />
-                    <Tag value={no.status === "ativo" ? "Ativo" : "Inativo"} severity={no.status === "ativo" ? "success" : "warning"} />
+                    <Tag value={no.perfil === "usuario" ? "Investidor" : "Consultor"} severity="secondary" />
+                    <Tag value={st.rotulo} severity={st.tag} />
                 </span>
                 {temFilhos && <span className="elev-muted elev-no-qtd">{no.indicacoesDiretas === 1 ? "1 indicado" : `${no.indicacoesDiretas} indicados`}</span>}
-                <span className={`elev-ponto-status${no.status === "ativo" ? " is-ativo" : ""}`} aria-hidden="true" />
+                <span className={`elev-ponto-status${no.status === "inativo" ? "" : ` ${st.classe}`}`} aria-hidden="true" />
             </div>
             {temFilhos && aberto && (
                 <ul role="group">

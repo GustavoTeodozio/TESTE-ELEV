@@ -373,8 +373,9 @@ const AnaliseSolicitacao = ({
     onMudou: (s: Solicitacao) => void;
 }) => {
     const [perfil, setPerfil] = useState<"consultor" | "usuario">(sol.perfilSolicitado);
-    // Só cadastros do link geral (sem indicador) deixam escolher; quem veio por convite já tem o vínculo fixo.
-    const escolheIndicador = sol.status === "pendente" && !sol.indicadorId;
+    // Só cadastros do link geral deixam escolher: por padrão ficam com o admin dono do link; quem veio por convite já tem o vínculo fixo.
+    const escolheIndicador = sol.status === "pendente" && sol.origem === "link_geral";
+    const donoDoLink = sol.indicadorNome ? `${sol.indicadorNome} (admin)` : "o admin";
     const [indicadorId, setIndicadorId] = useState<string | null>(null);
     const [motivo, setMotivo] = useState("");
     const [recusando, setRecusando] = useState(false);
@@ -389,13 +390,13 @@ const AnaliseSolicitacao = ({
         setErro(null);
         setErroIndicador(null);
         try {
-            const r = await api<{ jaAprovada: boolean; linkDefinirSenha: string | null; conta: { id: string; indicadorNome: string | null } }>(
+            const r = await api<{ jaAprovada: boolean; linkDefinirSenha: string | null; conta: { id: string; indicadorId: string | null; indicadorNome: string | null } }>(
                 "POST",
                 `/admin/solicitacoes/${sol.id}/aprovar`,
                 escolheIndicador ? { perfil, indicadorId } : { perfil },
             );
             setResultado({ link: r.linkDefinirSenha, jaAprovada: r.jaAprovada, indicador: r.conta.indicadorNome });
-            onMudou({ ...sol, status: "aprovada", usuarioId: r.conta.id, indicadorId: sol.indicadorId ?? indicadorId, indicadorNome: r.conta.indicadorNome });
+            onMudou({ ...sol, status: "aprovada", usuarioId: r.conta.id, indicadorId: r.conta.indicadorId, indicadorNome: r.conta.indicadorNome });
         } catch (e) {
             if (e instanceof ErroApi && e.campos.indicadorId) setErroIndicador(e.campos.indicadorId);
             else setErro(e instanceof ErroApi ? e.message : "Não foi possível aprovar.");
@@ -491,7 +492,7 @@ const AnaliseSolicitacao = ({
                     )}
                     {escolheIndicador && (
                         <div className="elev-field">
-                            <label htmlFor="aprovacao-indicador">{perfil === "usuario" ? "Executivo (opcional)" : "Consultor indicador (opcional)"}</label>
+                            <label htmlFor="aprovacao-indicador">Passar para um consultor (opcional)</label>
                             <Dropdown
                                 inputId="aprovacao-indicador"
                                 value={indicadorId}
@@ -502,8 +503,8 @@ const AnaliseSolicitacao = ({
                                     setIndicadorId(e.value ?? null);
                                     setErroIndicador(null);
                                 }}
-                                placeholder={campoIndicador(perfil).placeholder}
-                                showClear={campoIndicador(perfil).limpar}
+                                placeholder={`Fica com ${donoDoLink}`}
+                                showClear
                                 filter
                                 invalid={!!erroIndicador}
                                 pt={
@@ -518,8 +519,8 @@ const AnaliseSolicitacao = ({
                             />
                             <small id="aprovacao-indicador-ajuda" className="elev-muted">
                                 {perfil === "consultor"
-                                    ? "Se escolher, o novo consultor entra na rede de quem você indicar. Sem indicador, ele começa uma rede própria."
-                                    : "Com consultor, as comissões dos aportes saem dele e dos dois consultores acima. Sem consultor, o investidor fica direto com a ELEV e os aportes não geram comissão."}
+                                    ? `Sem escolher, o novo consultor fica na rede de ${donoDoLink}. Escolhendo, ele entra na rede do consultor escolhido.`
+                                    : `Sem escolher, o investidor fica com ${donoDoLink}, que recebe as comissões de executivo. Escolhendo, as comissões saem do consultor e dos dois acima dele.`}
                             </small>
                             {erroIndicador && (
                                 <small id="aprovacao-indicador-erro" className="elev-erro-campo">

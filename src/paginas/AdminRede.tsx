@@ -140,7 +140,7 @@ export const AdminRede = () => {
     const investidores = (contas.dados?.itens ?? []).filter((c) => c.perfil === "usuario" && c.status === "ativo");
     const comCaptador = investidores.filter((c) => c.indicadorId).length;
     const e = rede.dados?.estatisticas;
-    const ativos = todas.filter((l) => l.no.status === "ativo").length;
+    const ativos = todas.filter((l) => l.no.perfil === "consultor" && l.no.status === "ativo").length;
 
     if (rede.erro) return <Message severity="error" text={rede.erro} />;
 
@@ -254,7 +254,7 @@ const ItemRede = ({
     const temFilhos = no.filhos.length > 0 || invs.length > 0;
     const abre = temFilhos && aberto(no);
     const n = numeros.get(no.id) ?? VAZIO;
-    const meta = [`Nível ${no.nivel}`, no.indicacoesDiretas ? plural(no.indicacoesDiretas, "consultor", "consultores") : null, plural(n.investidores, "investidor", "investidores")]
+    const meta = [no.perfil === "admin" ? "Admin · link geral" : `Nível ${no.nivel}`, no.indicacoesDiretas ? plural(no.indicacoesDiretas, "consultor", "consultores") : null, plural(n.investidores, "investidor", "investidores")]
         .filter(Boolean)
         .join(" · ");
     const ativo = selecionado === no.id;

@@ -233,25 +233,52 @@ describe("3. Acesso à Minha equipe", () => {
         const rede = (await (await entrar("ana@teste.local")).get("/api/equipe")).corpo;
         const texto = JSON.stringify(rede);
         expect(texto).not.toMatch(/cpf|email|documento/i);
-        expect(Object.keys(rede.arvore[0]).sort()).toEqual(["filhos", "id", "indicacoesDiretas", "nivel", "nome", "status"]);
+        expect(Object.keys(rede.arvore[0]).sort()).toEqual(["filhos", "id", "indicacoesDiretas", "nivel", "nome", "perfil", "status"]);
     });
 });
 
 describe("4. Árvore relativa a quem vê", () => {
-    it("para A: B no nível 1, C no nível 2 (e D, indicado por C, no nível 3)", async () => {
+    /** [nome, nível, perfil, status] de cada nó, filhos logo depois do pai. */
+    const achatar = (nos: any[]): [string, number, string, string][] => nos.flatMap((n) => [[n.nome, n.nivel, n.perfil, n.status], ...achatar(n.filhos)]);
+
+    it("para A: consultores B, C, D nos níveis 1 a 3, e cada investidor embaixo de quem o indicou", async () => {
         const r = (await (await entrar("ana@teste.local")).get("/api/equipe")).corpo;
-        expect(r.estatisticas).toEqual({ indicacoesDiretas: 1, totalConsultores: 3, profundidade: 3 });
-        const [b] = r.arvore;
-        expect(b).toMatchObject({ nome: "Bruno Barreto", nivel: 1, status: "ativo", indicacoesDiretas: 1 });
-        expect(b.filhos[0]).toMatchObject({ nome: "Carla Campos", nivel: 2 });
-        expect(b.filhos[0].filhos[0]).toMatchObject({ nome: "Diego Dias", nivel: 3 });
+        expect(r.estatisticas).toMatchObject({ indicacoesDiretas: 2, totalConsultores: 3, totalInvestidores: 3, profundidade: 3 });
+        expect(achatar(r.arvore)).toEqual([
+            ["Bruno Barreto", 1, "consultor", "ativo"],
+            ["Carla Campos", 2, "consultor", "ativo"],
+            ["Diego Dias", 3, "consultor", "ativo"],
+            ["Igor Investidor", 3, "usuario", "ativo"],
+            ["Ivo Investidor", 2, "usuario", "ativo"],
+            ["Iara Investidora", 1, "usuario", "ativo"],
+        ]);
+        expect(r.arvore[0]).toMatchObject({ indicacoesDiretas: 2 });
     });
 
-    it("para B: C no nível 1; investidores não aparecem na rede de consultores", async () => {
+    it("para B: só quem está abaixo dele (C, D e os investidores dele e de C), nunca os de A", async () => {
         const r = (await (await entrar("bruno@teste.local")).get("/api/equipe")).corpo;
-        expect(r.estatisticas).toEqual({ indicacoesDiretas: 1, totalConsultores: 2, profundidade: 2 });
-        expect(r.arvore.map((n: any) => [n.nome, n.nivel])).toEqual([["Carla Campos", 1]]);
-        expect(JSON.stringify(r)).not.toMatch(/Investidor/);
+        expect(r.estatisticas).toEqual({ indicacoesDiretas: 2, totalConsultores: 2, totalInvestidores: 2, emAnalise: 0, profundidade: 2 });
+        expect(achatar(r.arvore).map(([nome, nivel]) => [nome, nivel])).toEqual([
+            ["Carla Campos", 1],
+            ["Diego Dias", 2],
+            ["Igor Investidor", 2],
+            ["Ivo Investidor", 1],
+        ]);
+        expect(JSON.stringify(r)).not.toMatch(/Iara|Ana Albuquerque/);
+    });
+
+    it("cadastro enviado pelo link aparece na hora como 'em análise' para quem convidou; recusado não aparece", async () => {
+        const b = await entrar("bruno@teste.local");
+        await cadastrarPorConvite((await b.get("/api/equipe/links")).corpo.link, "Nina Nova", "888333444", "nina@teste.local");
+        const deB = (await b.get("/api/equipe")).corpo;
+        expect(deB.estatisticas).toMatchObject({ emAnalise: 1, totalInvestidores: 2 });
+        expect(achatar(deB.arvore)).toContainEqual(["Nina Nova", 1, "usuario", "em_analise"]);
+        // A vê a Nina embaixo do B; o Rui (recusado) não aparece para ninguém
+        const deA = (await (await entrar("ana@teste.local")).get("/api/equipe")).corpo;
+        expect(deA.arvore[0].filhos.map((n: any) => n.nome)).toContain("Nina Nova");
+        expect(JSON.stringify(deA)).not.toMatch(/Rui Recusado/);
+        // C não vê a Nina (ela não é da rede dele)
+        expect(JSON.stringify((await (await entrar("carla@teste.local")).get("/api/equipe")).corpo)).not.toMatch(/Nina/);
     });
 
     it("admin vê a rede completa a partir do topo", async () => {

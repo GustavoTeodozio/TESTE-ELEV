@@ -9,6 +9,7 @@ let link: string; // link geral de investidor
 let linkConsultor: string;
 let consultorId: string;
 let consultor: ClienteApi;
+let adminId: string;
 
 const codigo = (l: string) => l.split("/convite/")[1]!;
 const cadastrar = async (l: string, nome: string, base9: string, email: string, extra: Record<string, string> = {}) => {
@@ -20,6 +21,7 @@ const cadastrar = async (l: string, nome: string, base9: string, email: string, 
 beforeAll(async () => {
     t = await criarAppTeste();
     adm = await t.anon.entrar(ADMIN.email, ADMIN.senha);
+    adminId = (await adm.get("/api/auth/eu")).corpo.usuario.id;
     const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Carlos Consultor", gerarCpf("606707808"), "carlos@teste.local"), perfil: "consultor" }, documentoTeste());
     consultorId = c.corpo.contaId;
     await t.anon.post("/api/auth/senha", { token: tokenDoLink(c.corpo.linkDefinirSenha), senha: SENHA });
@@ -53,7 +55,7 @@ describe("Link único: a pessoa escolhe investir ou ser consultor", () => {
         const g = (await adm.get("/api/admin/links-gerais")).corpo;
         expect(g.unico.link).toMatch(/\/convite\/\w{12}$/);
         const sol = await cadastrar(g.unico.link, "Rita Geral", "545656767", "rita@teste.local", { perfilDesejado: "consultor" });
-        expect(sol).toMatchObject({ perfilSolicitado: "consultor", origem: "link_geral", indicadorId: null });
+        expect(sol).toMatchObject({ perfilSolicitado: "consultor", origem: "link_geral", indicadorId: adminId });
         const novo = (await adm.post("/api/admin/links-gerais/unico/renovar")).corpo;
         expect(novo.link).not.toBe(g.unico.link);
         expect((await t.anon.get(`/api/convites/${codigo(g.unico.link)}`)).status).toBe(404);
@@ -84,9 +86,10 @@ describe("Link geral da ELEV", () => {
         expect((await t.anon.get(`/api/convites/${codigo(linkConsultor)}`)).corpo).toMatchObject({ tipo: "consultor", linkGeral: true });
     });
 
-    it("cadastro pelo link geral fica pendente sem indicador, com o perfil do link (campos extras são ignorados)", async () => {
+    it("cadastro pelo link geral fica pendente já ligado ao admin dono do link, com o perfil do link (campos extras são ignorados)", async () => {
         const sol = await cadastrar(linkConsultor, "Gabi Geral", "707808909", "gabi@teste.local");
-        expect(sol).toMatchObject({ status: "pendente", origem: "link_geral", perfilSolicitado: "consultor", indicadorId: null, indicadorNome: null });
+        expect(sol).toMatchObject({ status: "pendente", origem: "link_geral", perfilSolicitado: "consultor", indicadorId: adminId });
+        expect(sol.indicadorNome).toBeTruthy();
         const inv = await cadastrar(link, "Hugo Geral", "808909101", "hugo@teste.local", { interesse: "consultor", perfil: "admin" });
         expect(inv.perfilSolicitado).toBe("usuario");
     });
@@ -103,16 +106,16 @@ describe("Link geral da ELEV", () => {
         expect(todas.find((s: any) => s.id === sol.id).indicadorNome).toBe("Carlos Consultor");
     });
 
-    it("investidor do link geral pode ser aprovado sem consultor (direto ELEV); o aporte dele não gera comissão", async () => {
-        const sol = await cadastrar(link, "Sergio Sem Captador", "919293949", "sergio@teste.local");
+    it("investidor do link geral aprovado sem escolher consultor fica com o admin, que recebe a comissão de executivo", async () => {
+        const sol = await cadastrar(link, "Sergio Do Admin", "919293949", "sergio@teste.local");
         const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, {});
         expect(r.status, JSON.stringify(r.corpo)).toBe(200);
-        expect(r.corpo.conta).toMatchObject({ perfil: "usuario", indicadorId: null });
+        expect(r.corpo.conta).toMatchObject({ perfil: "usuario", indicadorId: adminId });
 
-        // aporte sem captador é aceito e gera zero comissões
         const ap = await adm.post("/api/aportes", { investidorId: r.corpo.conta.id, valorCentavos: 10_000_00 });
         expect(ap.status, JSON.stringify(ap.corpo)).toBe(201);
-        expect(ap.corpo).toMatchObject({ captadorNome: null, comissoes: [], totalRedeCentavos: 0, rendimentoTotalCentavos: 3_600_00, prazoMeses: 12 });
+        expect(ap.corpo.comissoes).toHaveLength(1);
+        expect(ap.corpo.comissoes[0]).toMatchObject({ beneficiarioId: adminId, posicao: "captador" });
     });
 
     it("Nova conta de investidor sem captador é aceita (direto ELEV); com captador, o vínculo fica gravado", async () => {
@@ -125,18 +128,35 @@ describe("Link geral da ELEV", () => {
         expect(contas.find((c: any) => c.email === "vitor@teste.local").indicadorId).toBe(consultorId);
     });
 
-    it("também pode aprovar sem indicador (consultor no topo da rede)", async () => {
+    it("consultor do link geral fica abaixo do admin; o admin aparece como raiz na rede completa", async () => {
         const sol = (await adm.get("/api/admin/solicitacoes")).corpo.itens.find((s: any) => s.email === "gabi@teste.local");
         const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, { perfil: "consultor" });
         expect(r.status).toBe(200);
-        expect(r.corpo.conta.indicadorId).toBeNull();
+        expect(r.corpo.conta.indicadorId).toBe(adminId);
         expect(r.corpo.linkDefinirSenha).toMatch(/definir-senha/);
+        const rede = (await adm.get("/api/equipe")).corpo;
+        const raiz = rede.arvore.find((n: any) => n.id === adminId);
+        expect(raiz).toMatchObject({ perfil: "admin", nivel: 1 });
+        expect(raiz.filhos.map((n: any) => n.nome)).toContain("Gabi Geral");
+        // a Gabi não aparece de novo no topo
+        expect(rede.arvore.filter((n: any) => n.nome === "Gabi Geral")).toHaveLength(0);
     });
 
-    it("indicador inválido é recusado (precisa ser consultor ativo)", async () => {
+    it("o admin acima de um consultor recebe como 1º ascendente", async () => {
+        const gabiId = (await adm.get("/api/admin/contas")).corpo.itens.find((c: any) => c.email === "gabi@teste.local").id;
+        const inv = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Lia Da Gabi", gerarCpf("303404505"), "lia@teste.local"), perfil: "usuario", indicadorId: gabiId }, documentoTeste());
+        expect(inv.status, JSON.stringify(inv.corpo)).toBe(201);
+        const ap = await adm.post("/api/aportes", { investidorId: inv.corpo.contaId, valorCentavos: 10_000_00 });
+        expect(ap.corpo.comissoes.map((c: any) => [c.beneficiarioId, c.posicao])).toEqual([
+            [gabiId, "captador"],
+            [adminId, "ascendente_1"],
+        ]);
+    });
+
+    it("indicador inválido é recusado (precisa ser consultor ou admin ativo)", async () => {
         const sol = await cadastrar(link, "Jane Geral", "101202303", "jane@teste.local");
-        const adminId = (await adm.get("/api/auth/eu")).corpo.usuario.id;
-        const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, { indicadorId: adminId });
+        const investidorId = (await adm.get("/api/admin/contas")).corpo.itens.find((c: any) => c.email === "vera@teste.local").id;
+        const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, { indicadorId: investidorId });
         expect(r.status).toBe(422);
         expect(r.corpo.erro.campos.indicadorId).toMatch(/consultor/);
     });

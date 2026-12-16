@@ -1755,6 +1755,11 @@ button.elev-rail-embreve-link:focus-visible {
     background: var(--elev-neon);
     box-shadow: 0 0 8px rgba(var(--elev-green-rgb), 0.7);
 }
+/* cadastro enviado pelo link, esperando o admin aprovar */
+.elev-ponto-status.is-analise {
+    background: var(--elev-azul);
+    box-shadow: 0 0 8px rgba(var(--elev-azul-rgb), 0.6);
+}
 .elev-legenda-rede {
     display: flex;
     flex-wrap: wrap;
@@ -1789,6 +1794,10 @@ button.elev-rail-embreve-link:focus-visible {
     .elev-org .elev-no.is-inativo {
         border-color: var(--elev-border);
         opacity: 0.65;
+    }
+    .elev-org .elev-no.is-analise {
+        border-style: dashed;
+        border-color: rgba(var(--elev-azul-rgb), 0.45);
     }
     .elev-org .elev-no-avatar.p-avatar {
         width: 36px;

@@ -142,7 +142,11 @@ Seguir o canvas tela a tela. Pontos que mudam texto (atualizar os testes junto):
   no menu, último item, com selo.
 - **Simulador** e **Extratos** (`Simulador.tsx`, `Extrato.tsx`): extrato em PDF gerado no navegador (`src/pdf.ts`, sem biblioteca).
 - **Minha equipe** (consultor): árvore com você no topo, cartão "Um link, a pessoa escolhe" (copiar, WhatsApp, gerar novo)
-  e "Minhas comissões" com selos por posição.
+  e "Minhas comissões" com selos por posição. A árvore mostra todos que estão abaixo de você: os consultores, os
+  investidores (embaixo de quem os indicou, sem filhos) e os cadastros enviados pelo link que ainda esperam aprovação
+  ("Em análise", borda tracejada). Ninguém de fora da sua rede aparece.
+- **Link geral do admin:** quem entra por ele fica ligado ao admin que criou o link. O admin recebe comissão como um
+  consultor e aparece como raiz na Rede completa. Na aprovação, ele pode passar a pessoa para um consultor.
 - **Admin — Cadastros**: indicadores, "Links de cadastro" e "Nova conta" no cabeçalho (o link geral fica num diálogo),
   abas em pílula, coluna Origem, CPF mascarado na lista. A análise **continua em diálogo** (não no painel lateral do canvas)
   para manter o fluxo e os testes de aprovação.

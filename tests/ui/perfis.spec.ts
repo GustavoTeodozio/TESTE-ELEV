@@ -692,7 +692,7 @@ test.describe("Link geral da ELEV", () => {
       ).toBeVisible();
       await anon.close();
 
-      // aparece em Solicitações sem indicador; na análise o admin escolhe Bruno
+      // aparece em Solicitações já ligado ao admin; na análise o admin pode passar para o Bruno
       await page.reload();
       const linha = page.getByRole("row").filter({ hasText: "Gabriel Geral" });
       await expect(linha).toContainText("Link geral da ELEV");
@@ -704,13 +704,11 @@ test.describe("Link geral da ELEV", () => {
         name: "Cadastro de Gabriel Geral",
       });
       await expect(dialogo).toContainText("Cadastro de investidores (ELEV)");
-      // consultor é opcional: sem escolher, o investidor fica direto com a ELEV (sem comissão)
+      // consultor é opcional: sem escolher, o investidor fica com o admin dono do link (que recebe a comissão)
       await expect(
-        dialogo.getByLabel("Executivo (opcional)"),
+        dialogo.getByLabel("Passar para um consultor (opcional)"),
       ).toBeVisible();
-      await expect(dialogo).toContainText(
-        "Sem consultor (direto ELEV – sem comissão)",
-      );
+      await expect(dialogo).toContainText(/Fica com .+ \(admin\)/);
       await expect(
         dialogo.getByRole("button", { name: "Aprovar", exact: true }),
       ).toBeEnabled();
