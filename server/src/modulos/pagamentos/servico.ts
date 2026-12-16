@@ -81,8 +81,7 @@ export const linkDePagamento = async (ctx: Contexto, eu: UsuarioSessao, aporteId
     const g = gateway(ctx);
     const a = await ctx.db
         .selectFrom("aportes_simulados as a")
-        .innerJoin("usuarios as u", "u.id", "a.investidor_id")
-        .select(["a.id", "a.investidor_id", "a.status", "a.principal_centavos", "a.prazo_meses", "u.nome", "u.email", "u.celular"])
+        .select(["a.id", "a.investidor_id", "a.status", "a.principal_centavos", "a.prazo_meses"])
         .where("a.id", "=", aporteId)
         .executeTakeFirst();
     if (!a || a.investidor_id !== eu.id) throw naoEncontrado("Aporte não encontrado.");
@@ -107,7 +106,7 @@ export const linkDePagamento = async (ctx: Contexto, eu: UsuarioSessao, aporteId
             pedidoId: a.id,
             descricao: `Aporte ELEV — ${a.prazo_meses} meses`,
             valorCentavos: a.principal_centavos,
-            cliente: { nome: a.nome, email: a.email, telefone: a.celular },
+            // sem `cliente`: quem paga preenche nome, e-mail e telefone no checkout (decisão de 16/12)
             retornoUrl: retorno,
             webhookUrl: urlWebhook(ctx, g),
             validoAte,

@@ -1,4 +1,4 @@
-import type { AvisoPagamento, GatewayPagamento, MetodoPagamento } from "./gateway";
+import type { AvisoPagamento, GatewayPagamento, MetodoPagamento, PedidoLink } from "./gateway";
 
 /**
  * Cliente da API de checkout da InfinitePay (https://www.infinitepay.io/checkout-documentacao).
@@ -18,6 +18,12 @@ const telefoneE164 = (t: string | null) => {
     if (d.length === 10 || d.length === 11) return `+55${d}`;
     if ((d.length === 12 || d.length === 13) && d.startsWith("55")) return `+${d}`;
     return undefined;
+};
+
+/** Cliente no formato do checkout (sem telefone válido, o campo vai vazio). */
+const cliente = (c: NonNullable<PedidoLink["cliente"]>) => {
+    const telefone = telefoneE164(c.telefone);
+    return { name: c.nome, email: c.email, ...(telefone ? { phone_number: telefone } : {}) };
 };
 
 const metodoDe = (v: unknown): MetodoPagamento | null => (v === "pix" || v === "credit_card" ? v : null);
@@ -76,12 +82,11 @@ export const criarInfinitePay = (opcoes: { handle: string; chave: string; fetch?
     return {
         ...leituraInfinitePay,
         async criarLink(p) {
-            const telefone = telefoneE164(p.cliente.telefone);
             const r = await chamar("/links", {
                 handle: opcoes.handle,
                 items: [{ description: p.descricao, price: p.valorCentavos, quantity: 1 }],
                 order_nsu: p.pedidoId,
-                customer: { name: p.cliente.nome, email: p.cliente.email, ...(telefone ? { phone_number: telefone } : {}) },
+                ...(p.cliente ? { customer: cliente(p.cliente) } : {}),
                 redirect_url: p.retornoUrl,
                 webhook_url: p.webhookUrl,
                 options: { single_payment: true, require_delivery_address: false, valid_until: p.validoAte, payment_methods_enabled: ["pix", "credit_card"] },

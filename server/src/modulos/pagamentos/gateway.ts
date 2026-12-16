@@ -12,7 +12,11 @@ export type PedidoLink = {
     pedidoId: string; // o id do aporte
     descricao: string;
     valorCentavos: number;
-    cliente: { nome: string; email: string; telefone: string | null };
+    /**
+     * Dados de quem paga, para vir preenchido (e travado) no checkout. Hoje a ELEV não manda (decisão de 16/12):
+     * quem paga digita no checkout, e pode ser outra pessoa (um parente, por exemplo).
+     */
+    cliente?: { nome: string; email: string; telefone: string | null };
     retornoUrl: string; // para onde a pessoa volta depois de pagar
     webhookUrl: string; // onde a empresa avisa do pagamento
     validoAte: string; // ISO

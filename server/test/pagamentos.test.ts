@@ -71,7 +71,9 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         expect(r.status, JSON.stringify(r.corpo)).toBe(200);
         expect(r.corpo.url).toBe("https://checkout.infinitepay.io/elevinvest/slug1");
         const pedido = falso.links.at(-1)!;
-        expect(pedido).toMatchObject({ pedidoId: id, valorCentavos: 2_000_00, descricao: "Aporte ELEV — 12 meses", cliente: { nome: "Paula Pagadora", email: "paula@teste.local" } });
+        expect(pedido).toMatchObject({ pedidoId: id, valorCentavos: 2_000_00, descricao: "Aporte ELEV — 12 meses" });
+        // nome, e-mail e telefone não vão: quem paga preenche no checkout
+        expect(pedido.cliente).toBeUndefined();
         expect(pedido.retornoUrl).toBe(`http://app.teste/investimentos?pagamento=${id}`);
         expect(pedido.webhookUrl).toBe("http://app.teste/api/pagamentos/infinitepay/webhook");
 
@@ -208,7 +210,7 @@ describe("Pagamento do aporte pela InfinitePay", () => {
 
         const link = await adm.post(`/api/aportes/${id}/pagamento`);
         expect(link.status, JSON.stringify(link.corpo)).toBe(200);
-        expect(falso.links.at(-1)).toMatchObject({ pedidoId: id, valorCentavos: 3_000_00, cliente: { email: ADMIN.email } });
+        expect(falso.links.at(-1)).toMatchObject({ pedidoId: id, valorCentavos: 3_000_00 });
         expect((await inv.post(`/api/aportes/${id}/pagamento`)).status).toBe(404);
 
         falso.responder({ valorCentavos: 3_000_00, valorPagoCentavos: 3_000_00, metodo: "pix" });
@@ -271,6 +273,9 @@ describe("Cliente da InfinitePay", () => {
             customer: { phone_number: "+5511988887777" },
             options: { single_payment: true, require_delivery_address: false, payment_methods_enabled: ["pix", "credit_card"] },
         });
+        // sem os dados de quem paga (como a ELEV faz hoje), o pedido vai sem `customer` e o checkout pede tudo
+        await g.criarLink({ pedidoId: "ap2", descricao: "Aporte ELEV — 12 meses", valorCentavos: 100000, retornoUrl: "https://app/investimentos", webhookUrl: "https://app/w", validoAte: "2027-01-01T00:00:00.000Z" });
+        expect(JSON.parse(String(chamadas[1]!.init.body))).not.toHaveProperty("customer");
         expect(await g.conferir({ pedidoId: "ap1", transacaoId: "t", referencia: "AbC123", comprovanteUrl: null })).toEqual({ pago: true, valorCentavos: 100000, valorPagoCentavos: 100000, metodo: "pix" });
     });
 });
