@@ -63,44 +63,44 @@ test.describe("Saque de verdade: Ivo pede, o admin paga um e recusa outro", () =
         test.skip(info.project.name !== "desktop", "muda os dados da API; roda uma vez só");
         await abrirSaque(page);
         await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 3.600,00");
+        await expect(page.locator(".elev-saque-resumo")).toContainText("Saque mínimo");
 
         // validações
-        await page.getByRole("button", { name: "Pedir saque" }).click();
+        const pedir = page.getByRole("button", { name: "Pedir saque" });
+        await pedir.click();
         await expect(page.getByText("Informe o valor do saque.")).toBeVisible();
         await expect(page.locator("#saque-valor")).toHaveAttribute("aria-invalid", "true");
         await page.getByLabel("Valor do saque").fill("5000");
         await page.getByLabel("Valor do saque").blur();
-        await page.getByRole("button", { name: "Pedir saque" }).click();
+        await pedir.click();
         await expect(page.getByText("O valor passa do disponível para saque.")).toBeVisible();
+        await page.getByLabel("Valor do saque").fill("50");
+        await page.getByLabel("Valor do saque").blur();
+        await pedir.click();
+        await expect(page.getByText("O saque mínimo é de R$ 100,00.")).toBeVisible();
 
-        // pedido 1, na chave CPF
+        // pedido 1, na chave CPF; com ele aberto, não dá para pedir outro
         await page.getByLabel("Valor do saque").fill("123");
         await page.getByLabel("Valor do saque").blur();
         await expect(page.locator(".elev-saque-resumo")).toContainText("R$ 123,00");
-        await page.getByRole("button", { name: "Pedir saque" }).click();
+        await pedir.click();
         await expect(page.getByRole("status").filter({ hasText: "Pedido de saque" })).toContainText("R$ 123,00");
         await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 3.477,00");
         const pedidos = page.getByRole("region", { name: "Tabela de pedidos de saque" });
         await expect(pedidos).toContainText("R$ 123,00");
         await expect(pedidos).toContainText("Em análise");
+        await expect(page.getByText("Você já tem um pedido de saque em andamento.")).toBeVisible();
+        await expect(pedir).toBeDisabled();
 
-        // pedido 2, trocando para a chave e-mail
-        await page.getByRole("button", { name: "Trocar chave Pix (agora: CPF)" }).click();
-        await expect(page.getByRole("button", { name: "Trocar chave Pix (agora: e-mail)" })).toBeVisible();
-        await page.getByLabel("Valor do saque").fill("77");
-        await page.getByLabel("Valor do saque").blur();
-        await page.getByRole("button", { name: "Pedir saque" }).click();
-        await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 3.400,00");
-
-        // o extrato mostra os pedidos
+        // o extrato mostra o pedido
         await irPara(page, "Extratos");
         await page.getByRole("button", { name: "Saques" }).click();
         const mov = page.getByRole("region", { name: "Movimentações" });
         await expect(mov).toContainText("Saque via Pix — em análise");
         await expect(mov).toContainText("R$ 123,00");
-        await expect(page.getByRole("region", { name: "Indicadores" })).toContainText("2 pedido(s)");
+        await expect(page.getByRole("region", { name: "Indicadores" })).toContainText("1 pedido(s)");
 
-        // admin: paga o de R$ 123 e recusa o de R$ 77
+        // admin paga o de R$ 123
         const ctxAdmin = await browser.newContext({ storageState: estadoDe("admin") });
         const adm = await ctxAdmin.newPage();
         await abrirPagina(adm, "Saques");
@@ -108,7 +108,21 @@ test.describe("Saque de verdade: Ivo pede, o admin paga um e recusa outro", () =
         await expect(fila).toContainText("Ivo Investidor");
         await adm.getByRole("button", { name: "Aprovar e pagar: saque de Ivo Investidor, R$ 123,00" }).click();
         await expect(adm.getByText("Saque de Ivo Investidor (R$ 123,00) marcado como pago.")).toBeVisible();
-        await adm.getByRole("button", { name: "Recusar saque de Ivo Investidor, R$ 77,00" }).click();
+
+        // pago: o investidor pode pedir de novo; pedido 2, trocando para a chave e-mail
+        await abrirSaque(page);
+        await expect(pedidos).toContainText("Pago");
+        await expect(pedir).toBeEnabled();
+        await page.getByRole("button", { name: "Trocar chave Pix (agora: CPF)" }).click();
+        await expect(page.getByRole("button", { name: "Trocar chave Pix (agora: e-mail)" })).toBeVisible();
+        await page.getByLabel("Valor do saque").fill("177");
+        await page.getByLabel("Valor do saque").blur();
+        await pedir.click();
+        await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 3.300,00");
+
+        // admin recusa o de R$ 177
+        await adm.reload();
+        await adm.getByRole("button", { name: "Recusar saque de Ivo Investidor, R$ 177,00" }).click();
         const dialogo = adm.getByRole("dialog", { name: "Recusar saque de Ivo Investidor" });
         await dialogo.getByRole("button", { name: "Confirmar recusa" }).click();
         await expect(dialogo.locator("#saque-motivo")).toHaveAttribute("aria-invalid", "true");

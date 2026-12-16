@@ -67,6 +67,7 @@ export const contratoPdf = async (ctx: Contexto, ator: UsuarioSessao, id: string
 
         { texto: "4. Saques", tamanho: 11, negrito: true, espaco: 14 },
         { texto: "Os saques são pagos por Pix, somente para chave em nome do investidor (CPF ou e-mail da conta), em até 2 dias úteis após o pedido.", espaco: 4 },
+        { texto: "Cada pedido de saque é de no mínimo R$ 100,00, e só pode haver um pedido em andamento por vez." },
 
         { texto: "5. Dados pessoais", tamanho: 11, negrito: true, espaco: 14 },
         { texto: "Os dados do investidor são tratados conforme o aviso de privacidade aceito no cadastro, para execução deste contrato e cumprimento de obrigações legais (LGPD).", espaco: 4 },

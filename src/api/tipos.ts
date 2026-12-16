@@ -143,6 +143,10 @@ export type MeuSaque = {
     disponivelCentavos: number;
     prazoDiasUteis: number;
     taxaCentavos: number;
+    /** saque mínimo por pedido (R$ 100) */
+    minimoCentavos?: number;
+    /** já existe um pedido pendente ou aprovado: só um aberto por vez */
+    temPedidoAberto?: boolean;
     chaves: { tipo: "cpf" | "email"; mascara: string }[];
     pedidos: PedidoSaque[];
     /** comissões já creditadas e liberadas pelo admin (entram no disponível, junto com rendimentos e capital vencido) */

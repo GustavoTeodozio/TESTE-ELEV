@@ -9,8 +9,12 @@ import { novoId } from "../../shared/ids";
 import { agoraIso, hojeIso, somarMeses } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
 
-/** Regras do saque mostradas na tela (simulação: nenhum Pix sai de verdade). */
-export const REGRAS_SAQUE = { prazoDiasUteis: 2, taxaCentavos: 0 } as const;
+/**
+ * Regras do saque (decididas em 16/12): mínimo de R$ 100 por pedido, um pedido aberto por vez (pendente ou
+ * aprovado), pedido em qualquer dia, pago em até 2 dias úteis, sem taxa por enquanto.
+ */
+export const REGRAS_SAQUE = { prazoDiasUteis: 2, taxaCentavos: 0, minimoCentavos: 100_00 } as const;
+const ABERTOS: StatusSaque[] = ["pendente", "aprovado"];
 
 type AporteSaldo = { principal_centavos: number; data_aporte: string; vencimento: string; prazo_meses: number; taxa_investidor_mes_bps: number };
 
@@ -128,6 +132,8 @@ export const meuSaque = async (ctx: Contexto, eu: UsuarioSessao) => {
             .sort((x, y) => Number(y.tipo === conta.chave_pix_preferida) - Number(x.tipo === conta.chave_pix_preferida))
             .map((c) => ({ tipo: c.tipo, mascara: mascararChave(c.tipo, c.chave) })),
         pedidos: pedidos.map(paraInvestidor),
+        // um pedido aberto por vez: enquanto houver um, a tela não deixa pedir outro
+        temPedidoAberto: pedidos.some((p) => ABERTOS.includes(p.status)),
     };
 };
 
@@ -148,6 +154,9 @@ export const pedirSaque = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknow
         // conferido dentro da transação: dois pedidos ao mesmo tempo não passam do disponível
         // (no Postgres, trava a conta até o fim; no SQLite as transações já são uma de cada vez)
         if (trx.getExecutor().adapter instanceof PostgresAdapter) await sql`select id from usuarios where id = ${eu.id} for update`.execute(trx);
+        const aberto = await trx.selectFrom("saques").select("id").where("usuario_id", "=", eu.id).where("status", "in", ABERTOS).executeTakeFirst();
+        if (aberto) throw conflito("saque_em_aberto", "Você já tem um pedido de saque em andamento. Espere ele ser pago para pedir outro.");
+        if (pedido.valorCentavos < REGRAS_SAQUE.minimoCentavos) throw erroValidacao({ valorCentavos: "O saque mínimo é de R$ 100,00." });
         const saldo = await saldoParaSaque(trx, eu.id);
         if (pedido.valorCentavos > saldo.disponivelCentavos) {
             throw erroValidacao({ valorCentavos: saldo.disponivelCentavos ? "O valor passa do disponível para saque." : "Você ainda não tem saldo disponível para saque." });

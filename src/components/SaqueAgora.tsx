@@ -18,6 +18,7 @@ const PREVIA: MeuSaque = {
     disponivelCentavos: 0,
     prazoDiasUteis: 2,
     taxaCentavos: 0,
+    minimoCentavos: 100_00,
     chaves: [],
     pedidos: [],
 };
@@ -47,7 +48,16 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
 
     const disponivel = dados.disponivelCentavos / 100;
     const escolhida = dados.chaves.length ? dados.chaves[chave % dados.chaves.length] : undefined;
-    const erro = !valor || valor <= 0 ? "Informe o valor do saque." : valor > disponivel ? "O valor passa do disponível para saque." : "";
+    const minimo = (dados.minimoCentavos ?? 0) / 100;
+    const aberto = !!dados.temPedidoAberto;
+    const erro =
+        !valor || valor <= 0
+            ? "Informe o valor do saque."
+            : valor < minimo
+              ? `O saque mínimo é de ${reais(dados.minimoCentavos ?? 0)}.`
+              : valor > disponivel
+                ? "O valor passa do disponível para saque."
+                : "";
     const mostrarErro = tentou && !!erro;
     const recebe = Math.max(0, (valor ?? 0) * 100 - dados.taxaCentavos);
 
@@ -85,6 +95,13 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                     <span>Disponível para saque</span>
                     <strong>{reais(dados.disponivelCentavos)}</strong>
                 </div>
+                {aberto && (
+                    <Message
+                        severity="info"
+                        className="elev-msg-bloco"
+                        text="Você já tem um pedido de saque em andamento. Quando ele for pago (ou recusado), você pode pedir outro."
+                    />
+                )}
                 <div className="elev-field">
                     <label htmlFor="saque-valor">Valor do saque</label>
                     <InputNumber
@@ -140,6 +157,10 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                         <dd>até {dados.prazoDiasUteis} dias úteis</dd>
                     </div>
                     <div>
+                        <dt>Saque mínimo</dt>
+                        <dd>{reais(dados.minimoCentavos ?? 0)}</dd>
+                    </div>
+                    <div>
                         <dt>Taxa</dt>
                         <dd>{reais(dados.taxaCentavos)}</dd>
                     </div>
@@ -154,7 +175,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                         <i className={`pi ${previa ? "pi-eye" : "pi-check-circle"}`} aria-hidden="true" /> {feito}
                     </p>
                 )}
-                <Button label="Pedir saque" loading={enviando} className="elev-btn-light elev-btn-largo" onClick={() => void pedir()} />
+                <Button label="Pedir saque" loading={enviando} disabled={aberto && !previa} className="elev-btn-light elev-btn-largo" onClick={() => void pedir()} />
                 <p className="elev-muted elev-letra-miuda">
                     Você pode sacar os rendimentos já creditados e as comissões liberadas pela ELEV. O capital de cada contrato fica disponível no vencimento.{" "}
                     Ambiente de simulação: nenhum Pix é enviado.
