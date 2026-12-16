@@ -66,6 +66,17 @@ test.describe("Novo aporte em Meus investimentos", () => {
         await expect(cartao(page)).toContainText("R$ 300,00");
     });
 
+    test("o investidor não tem o mínimo de R$ 1,00 do admin: R$ 1,00 não é aceito", async ({ page }) => {
+        await expect(cartao(page)).toContainText("Mínimo de R$ 1.000,00");
+        let enviou = false;
+        await page.route("**/api/aportes", (rota) => (rota.request().method() === "POST" ? ((enviou = true), rota.abort()) : rota.fallback()));
+        await page.getByLabel("Valor do aporte").fill("1");
+        await page.getByLabel("Valor do aporte").blur();
+        await page.getByRole("button", { name: "Confirmar aporte" }).click();
+        await expect(page.getByText("O aporte mínimo é de R$ 1.000,00.")).toBeVisible();
+        expect(enviou).toBe(false);
+    });
+
     test("aporte abaixo de R$ 1.000,00 não é aceito", async ({ page }) => {
         await page.getByLabel("Valor do aporte").fill("999");
         await page.getByLabel("Valor do aporte").blur();
@@ -126,6 +137,31 @@ test.describe("Atalho “Invista aqui” da Visão geral", () => {
             await page.getByRole("button", { name: "Confirmar aporte" }).click();
             await expect(page.getByRole("status").filter({ hasText: "registrado" })).toContainText("Aporte de R$");
             expect(corpo).toMatchObject({ valorCentavos: 5_000_00, paraMim: true });
+        });
+
+        test("só o admin, na própria conta, pode testar com R$ 1,00 (abaixo disso, não)", async ({ page }) => {
+            await abrirPagina(page, "Meus investimentos");
+            const novo = page.getByRole("region", { name: "Novo aporte" });
+            await expect(novo).toContainText("Mínimo de R$ 1,00");
+            let corpo: Record<string, unknown> | null = null;
+            await page.route("**/api/aportes", async (rota) => {
+                if (rota.request().method() !== "POST") return rota.fallback();
+                corpo = rota.request().postDataJSON() as Record<string, unknown>;
+                await rota.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: "aporte-de-teste" }) });
+            });
+            const campo = page.getByLabel("Valor do aporte");
+            await campo.click();
+            await campo.pressSequentially("0,5");
+            await expect(campo).toHaveValue(/R\$\s0,5/);
+            await campo.blur();
+            await page.getByRole("button", { name: "Confirmar aporte" }).click();
+            await expect(page.getByText("O aporte mínimo é de R$ 1,00.")).toBeVisible();
+            expect(corpo).toBeNull();
+            await campo.fill("1");
+            await campo.blur();
+            await page.getByRole("button", { name: "Confirmar aporte" }).click();
+            await expect(page.getByRole("status").filter({ hasText: "registrado" })).toContainText("R$ 1,00");
+            expect(corpo).toMatchObject({ valorCentavos: 1_00, paraMim: true });
         });
     });
 });

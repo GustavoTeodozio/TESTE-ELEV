@@ -222,16 +222,45 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         expect((await adm.post("/api/saques", { valorCentavos: 100_00 })).status).toBe(403);
     });
 
-    it("o admin testa o pagamento real com R$ 1,00 na própria conta; o lançamento para outro e o investidor seguem com o mínimo de R$ 1.000,00", async () => {
-        const r = await adm.post("/api/aportes", { valorCentavos: 1_00, paraMim: true });
-        expect(r.status, JSON.stringify(r.corpo)).toBe(201);
-        expect(r.corpo).toMatchObject({ status: "aguardando_pagamento", principalCentavos: 1_00 });
-        expect((await adm.post(`/api/aportes/${r.corpo.id}/pagamento`)).status).toBe(200);
-        expect(falso.links.at(-1)).toMatchObject({ pedidoId: r.corpo.id, valorCentavos: 1_00 });
+    describe("aporte de teste de R$ 1,00: só o administrador, com a própria conta", () => {
+        const MIN_PLANO = "O aporte mínimo é de R$ 1.000,00.";
+        const erroDoValor = async (c: ClienteApi, corpo: object) => {
+            const r = await c.post("/api/aportes", corpo);
+            expect(r.status, JSON.stringify(r.corpo)).toBe(422);
+            return r.corpo.erro.campos.valorCentavos as string;
+        };
 
-        expect((await adm.post("/api/aportes", { valorCentavos: 99, paraMim: true })).corpo.erro.campos.valorCentavos).toBe("O aporte mínimo é de R$ 1,00.");
-        expect((await inv.post("/api/aportes", { valorCentavos: 1_00 })).corpo.erro.campos.valorCentavos).toBe("O aporte mínimo é de R$ 1.000,00.");
-        expect((await inv.post("/api/aportes", { valorCentavos: 1_00, paraMim: true })).corpo.erro.campos.valorCentavos).toBe("O aporte mínimo é de R$ 1.000,00.");
+        it("o admin faz um aporte de R$ 1,00 para si e abre o pagamento de R$ 1,00", async () => {
+            const r = await adm.post("/api/aportes", { valorCentavos: 1_00, paraMim: true });
+            expect(r.status, JSON.stringify(r.corpo)).toBe(201);
+            expect(r.corpo).toMatchObject({ status: "aguardando_pagamento", principalCentavos: 1_00 });
+            expect((await adm.post(`/api/aportes/${r.corpo.id}/pagamento`)).status).toBe(200);
+            expect(falso.links.at(-1)).toMatchObject({ pedidoId: r.corpo.id, valorCentavos: 1_00 });
+        });
+
+        it("nem o admin vai abaixo de R$ 1,00", async () => {
+            expect(await erroDoValor(adm, { valorCentavos: 99, paraMim: true })).toBe("O aporte mínimo é de R$ 1,00.");
+        });
+
+        it("o investidor continua com o mínimo de R$ 1.000,00, mesmo mandando paraMim", async () => {
+            expect(await erroDoValor(inv, { valorCentavos: 1_00 })).toBe(MIN_PLANO);
+            expect(await erroDoValor(inv, { valorCentavos: 999_99 })).toBe(MIN_PLANO);
+            expect(await erroDoValor(inv, { valorCentavos: 1_00, paraMim: true })).toBe(MIN_PLANO);
+            expect(await erroDoValor(inv, { valorCentavos: 999_99, paraMim: true })).toBe(MIN_PLANO);
+            // e não fica nenhum aporte abaixo do mínimo na conta dele
+            const meus = (await inv.get("/api/aportes")).corpo.itens as { principalCentavos: number }[];
+            expect(meus.filter((a) => a.principalCentavos < 1_000_00)).toEqual([]);
+        });
+
+        it("o admin lançando para um investidor também segue o mínimo de R$ 1.000,00", async () => {
+            const investidorId = (await outro.get("/api/auth/eu")).corpo.usuario.id as string;
+            expect(await erroDoValor(adm, { investidorId, valorCentavos: 1_00 })).toBe(MIN_PLANO);
+            expect(await erroDoValor(adm, { investidorId, valorCentavos: 999_99 })).toBe(MIN_PLANO);
+            // paraMim faz o aporte ser do próprio admin, nunca do investidor escolhido
+            const r = await adm.post("/api/aportes", { investidorId, valorCentavos: 1_00, paraMim: true });
+            expect(r.status).toBe(201);
+            expect((await outro.get(`/api/aportes/${r.corpo.id}`)).status).toBe(404);
+        });
     });
 
     it("o admin também confirma à mão o próprio aporte (fica na auditoria)", async () => {
