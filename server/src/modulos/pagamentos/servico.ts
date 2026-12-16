@@ -144,16 +144,20 @@ export type ResultadoConferencia = "confirmado" | "ja_confirmado" | "nao_pago" |
 export const conferirAviso = async (ctx: Contexto, aviso: AvisoPagamento | null): Promise<ResultadoConferencia> => {
     const g = gateway(ctx);
     if (!aviso) return "ignorado";
-    // o link precisa ser um dos nossos, desta empresa e deste aporte
-    const pag = await ctx.db
+    // o pedido precisa ser um aporte com link nosso, desta empresa. A referência do aviso é o código da FATURA
+    // (invoice_slug), que não é o fim do endereço do link: por isso a busca é pelo aporte, e quem garante que a
+    // fatura é verdadeira e deste pedido é a conferência na empresa, logo abaixo.
+    const links = await ctx.db
         .selectFrom("pagamentos")
         .selectAll()
         .where("provedor", "=", g.provedor)
-        .where("slug", "=", aviso.referencia)
         .where("aporte_id", "=", aviso.pedidoId)
-        .executeTakeFirst();
-    if (!pag) return "ignorado";
-    if (pag.status === "pago") return "ja_confirmado";
+        .orderBy("criado_em", "desc")
+        .execute();
+    if (!links.length) return "ignorado";
+    if (links.some((l) => l.status === "pago")) return "ja_confirmado";
+    // o link desta fatura, se a referência bater com ele; senão, o mais recente do aporte
+    const pag = links.find((l) => l.slug === aviso.referencia) ?? links[0]!;
 
     const c = await g.conferir(aviso);
     if (!c.pago) return "nao_pago";

@@ -24,7 +24,8 @@ const criarGatewayFalso = () => {
         },
         async conferir(c) {
             conferencias.push(c);
-            return resposta;
+            // como a de verdade: fatura que ela não emitiu nunca vem paga
+            return c.referencia === "inventado" ? { ...resposta, pago: false } : resposta;
         },
     };
     return { gateway, links, conferencias, responder: (r: Partial<Conferencia>) => (resposta = { ...resposta, ...r }) };
@@ -99,6 +100,40 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         await t.anon.post("/api/pagamentos/infinitepay/webhook", { order_nsu: id, transaction_nsu: "t1", invoice_slug: slug });
         await esperarWebhooks();
         falso.responder({ pago: true });
+        expect((await inv.get(`/api/aportes/${id}`)).corpo.status).toBe("aguardando_pagamento");
+    });
+
+    it("pagamento real: o aviso traz o código da FATURA (diferente do fim do link) e mesmo assim ativa o aporte", async () => {
+        const id = await novoAporte(inv, 1_000_00);
+        await inv.post(`/api/aportes/${id}/pagamento`);
+        const doLink = `slug${falso.links.length}`;
+        falso.responder({ pago: true, valorCentavos: 1_000_00, valorPagoCentavos: 1_000_00, metodo: "pix" });
+        const aviso = { order_nsu: id, transaction_nsu: "t-fatura", invoice_slug: "fatura-xyz", receipt_url: "https://recibo.infinitepay.io/fatura-xyz", capture_method: "pix", amount: 1_000_00, paid_amount: 1_000_00 };
+        expect(aviso.invoice_slug).not.toBe(doLink);
+        await t.anon.post("/api/pagamentos/infinitepay/webhook", aviso);
+        await esperarWebhooks();
+        // a conferência vai para a InfinitePay com o código da fatura, como a documentação pede
+        expect(falso.conferencias.at(-1)).toMatchObject({ pedidoId: id, transacaoId: "t-fatura", referencia: "fatura-xyz" });
+        const visto = (await inv.get(`/api/aportes/${id}`)).corpo;
+        expect(visto.status).toBe("ativo");
+        expect(visto.pagamento).toMatchObject({ metodo: "pix", comprovanteUrl: "https://recibo.infinitepay.io/fatura-xyz" });
+    });
+
+    it("a volta do checkout com o código da fatura também ativa o aporte", async () => {
+        const id = await novoAporte(inv, 1_000_00);
+        await inv.post(`/api/aportes/${id}/pagamento`);
+        const r = await inv.post(`/api/aportes/${id}/pagamento/conferir`, { order_nsu: id, transaction_nsu: "t-volta", slug: "fatura-da-volta", capture_method: "pix" });
+        expect(r.corpo).toEqual({ situacao: "confirmado" });
+        expect((await inv.get(`/api/aportes/${id}`)).corpo.status).toBe("ativo");
+    });
+
+    it("aviso de um aporte sem link nosso é ignorado, sem nem consultar a InfinitePay", async () => {
+        const id = await novoAporte(inv);
+        const antes = falso.conferencias.length;
+        await t.anon.post("/api/pagamentos/infinitepay/webhook", { order_nsu: id, transaction_nsu: "x", invoice_slug: "qualquer" });
+        await t.anon.post("/api/pagamentos/infinitepay/webhook", { order_nsu: "aporte-que-nao-existe", transaction_nsu: "x", invoice_slug: "qualquer" });
+        await esperarWebhooks();
+        expect(falso.conferencias.length).toBe(antes);
         expect((await inv.get(`/api/aportes/${id}`)).corpo.status).toBe("aguardando_pagamento");
     });
 
