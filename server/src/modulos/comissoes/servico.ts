@@ -11,6 +11,8 @@ import { ascendentes } from "../rede/servico";
 import { aplicarBps, APORTE_MINIMO_CENTAVOS, type Beneficiario, calcularComissoes, calcularRendimentoInvestidor, PLANO_VIGENTE } from "./modelo-a";
 
 const MAX_CENTAVOS = 100_000_000_00; // R$ 100 milhões por aporte simulado
+/** Aporte de teste do administrador com a própria conta: a partir de R$ 1,00, para testar o pagamento real. */
+export const APORTE_MINIMO_ADMIN_CENTAVOS = 1_00;
 
 const EsquemaAporte = z.object({
     investidorId: z.string().optional(),
@@ -19,7 +21,7 @@ const EsquemaAporte = z.object({
     valorCentavos: z
         .number({ error: "Informe o valor do aporte." })
         .int("Valor em centavos inteiros.")
-        .min(APORTE_MINIMO_CENTAVOS, "O aporte mínimo é de R$ 1.000,00.")
+        .min(APORTE_MINIMO_ADMIN_CENTAVOS, "O aporte mínimo é de R$ 1,00.")
         .max(MAX_CENTAVOS, "Valor acima do limite da simulação."),
     dataAporte: z
         .string()
@@ -44,6 +46,9 @@ const cadeiaRemunerada = async (ctx: Contexto, captadorId: string): Promise<Bene
 export const criarAporteSimulado = async (ctx: Contexto, ator: UsuarioSessao, corpo: unknown) => {
     const pedido = validar(EsquemaAporte, corpo);
     const proprio = ator.perfil === "usuario" || pedido.paraMim === true;
+    // só o administrador investindo com a própria conta fica liberado do mínimo do plano (teste de pagamento)
+    const testeDoAdmin = ator.perfil === "admin" && pedido.paraMim === true;
+    if (!testeDoAdmin && pedido.valorCentavos < APORTE_MINIMO_CENTAVOS) throw erroValidacao({ valorCentavos: "O aporte mínimo é de R$ 1.000,00." });
     const investidorId = proprio ? ator.id : pedido.investidorId;
     if (!investidorId) throw erroValidacao({ investidorId: "Escolha o investidor." });
 

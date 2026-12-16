@@ -249,7 +249,9 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
     }));
 
     const calc = useMemo(() => calcularAporte(valor ?? 0, null), [valor]);
-    const erro = !valor || valor <= 0 ? "Informe o valor do aporte." : valor < PLANO.aporteMinimo ? `O aporte mínimo é de ${brl(PLANO.aporteMinimo)}.` : "";
+    // o admin, com a própria conta, pode testar o pagamento a partir de R$ 1,00
+    const minimo = paraMim ? PLANO.aporteMinimoAdmin : PLANO.aporteMinimo;
+    const erro = !valor || valor <= 0 ? "Informe o valor do aporte." : valor < minimo ? `O aporte mínimo é de ${brl(minimo)}.` : "";
     const mostrarErro = tentou && !!erro;
 
     const confirmar = async () => {
@@ -305,7 +307,7 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
                     pt={{ input: { root: { "aria-describedby": ["ap-valor-ajuda", mostrarErro && "ap-valor-erro"].filter(Boolean).join(" "), ...(mostrarErro ? { "aria-invalid": true } : {}) } } } as object}
                 />
                 <small id="ap-valor-ajuda" className="elev-muted">
-                    Mínimo de {brl(PLANO.aporteMinimo)}
+                    Mínimo de {brl(minimo)}
                 </small>
                 {mostrarErro && (
                     <small id="ap-valor-erro" role="alert" className="elev-erro-campo">
