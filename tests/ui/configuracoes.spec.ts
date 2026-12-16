@@ -35,7 +35,7 @@ test.describe("Configurações — investidor (Igor)", () => {
         await expect(page).toHaveURL(/\/configuracoes$/);
 
         await page.goto("/");
-        await page.getByRole("button", { name: "Notificações, 1 nova" }).first().click();
+        await page.getByRole("button", { name: "Notificações", exact: true }).first().click();
         await expect(page).toHaveURL(/\/configuracoes#notificacoes$/);
         await expect(secao(page, "Notificações")).toBeInViewport();
 

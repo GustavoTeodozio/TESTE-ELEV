@@ -30,15 +30,17 @@ const abrirSaque = async (page: Page) => {
 test.describe("Saque agora — admin vê a prévia", () => {
     test.use({ storageState: estadoDe("admin") });
 
-    test("a tela abre com dados de exemplo e não registra pedido", async ({ page }, info) => {
+    test("a tela abre zerada, sem dados de exemplo, e não registra pedido", async ({ page }, info) => {
         await abrirSaque(page);
         const posts: string[] = [];
         page.on("request", (r) => r.method() === "POST" && r.url().includes("/api/saques") && posts.push(r.url()));
-        await page.getByRole("button", { name: "Sacar tudo" }).click();
+        await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 0,00");
+        await expect(page.getByRole("button", { name: "Sacar tudo" })).toBeDisabled();
+        await expect(page.getByText("Nenhuma chave Pix cadastrada.")).toBeVisible();
         await page.getByRole("button", { name: "Pedir saque" }).click();
-        await expect(page.getByRole("status").filter({ hasText: "Prévia" })).toContainText("Só investidores e consultores pedem saque");
+        await expect(page.getByRole("alert")).toContainText("Informe o valor do saque.");
         expect(posts).toEqual([]);
-        await expect(page.getByRole("region", { name: "Tabela de pedidos de saque" })).toContainText("Em análise");
+        await expect(page.getByRole("region", { name: "Tabela de pedidos de saque" })).toContainText("Nenhum pedido de saque ainda.");
         await conferirLayout(page, "saque-agora", info.project.name);
     });
 

@@ -432,7 +432,7 @@ test.describe("Administrador", () => {
     await novo.close();
   });
 
-  test("admin abre a Visão geral com o aviso de dados de exemplo", async ({
+  test("admin abre a Visão geral com o aviso de prévia da área do investidor", async ({
     page,
   }) => {
     await page.goto("/");

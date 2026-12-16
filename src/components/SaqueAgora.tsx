@@ -10,22 +10,16 @@ import { CLASSE_STATUS_SAQUE, destinoPix, type MeuSaque, NOME_STATUS_SAQUE, type
 import { useApi } from "../api/useApi";
 import { rolavel } from "./Tabelas";
 
-/** O que admin e consultor veem: a mesma tela, com números de exemplo e sem registrar nada. */
-const EXEMPLO: MeuSaque = {
-    rendimentosCentavos: 1_800_00,
+/** O que o admin vê: a mesma tela, zerada, sem chave Pix nem pedidos, e sem registrar nada. */
+const PREVIA: MeuSaque = {
+    rendimentosCentavos: 0,
     capitalLiberadoCentavos: 0,
     sacadoCentavos: 0,
-    disponivelCentavos: 1_800_00,
+    disponivelCentavos: 0,
     prazoDiasUteis: 2,
     taxaCentavos: 0,
-    chaves: [
-        { tipo: "cpf", mascara: "***.482.117-**" },
-        { tipo: "email", mascara: "in***@email.com" },
-    ],
-    pedidos: [
-        { id: "ex-1", tipo: "rendimento", valorCentavos: 600_00, chavePixTipo: "cpf", chavePix: "***.482.117-**", status: "pendente", motivoRecusa: null, criadoEm: "2026-12-01T12:00:00Z", pagoEm: null },
-        { id: "ex-2", tipo: "vencimento", valorCentavos: 13_600_00, chavePixTipo: "cpf", chavePix: "***.482.117-**", status: "pago", motivoRecusa: null, criadoEm: "2026-03-01T12:00:00Z", pagoEm: "2026-03-02T12:00:00Z" },
-    ],
+    chaves: [],
+    pedidos: [],
 };
 
 const PASSOS = [
@@ -36,10 +30,10 @@ const PASSOS = [
 
 /**
  * Tela "Saque agora": o investidor pede o saque dos rendimentos creditados (e do capital dos contratos vencidos);
- * o consultor, das comissões já creditadas. `previa` (admin): dados de exemplo, sem registrar.
+ * o consultor, das comissões já creditadas. `previa` (admin): tela zerada, sem registrar.
  */
 export const SaqueAgora = ({ previa }: { previa: boolean }) => {
-    const real = useApi(() => (previa ? Promise.resolve(EXEMPLO) : api<MeuSaque>("GET", "/saques")), [previa]);
+    const real = useApi(() => (previa ? Promise.resolve(PREVIA) : api<MeuSaque>("GET", "/saques")), [previa]);
     const dados = real.dados;
     const [valor, setValor] = useState<number | null>(null);
     const [chave, setChave] = useState(0);
@@ -52,7 +46,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
     if (!dados) return <Skeleton height="420px" />;
 
     const disponivel = dados.disponivelCentavos / 100;
-    const escolhida = dados.chaves[chave % dados.chaves.length]!;
+    const escolhida = dados.chaves.length ? dados.chaves[chave % dados.chaves.length] : undefined;
     const erro = !valor || valor <= 0 ? "Informe o valor do saque." : valor > disponivel ? "O valor passa do disponível para saque." : "";
     const mostrarErro = tentou && !!erro;
     const recebe = Math.max(0, (valor ?? 0) * 100 - dados.taxaCentavos);
@@ -68,7 +62,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
         }
         setEnviando(true);
         try {
-            await api("POST", "/saques", { valorCentavos: Math.round(valor * 100), chavePix: escolhida.tipo });
+            await api("POST", "/saques", { valorCentavos: Math.round(valor * 100), chavePix: escolhida?.tipo });
             setFeito(`Pedido de saque de ${reais(Math.round(valor * 100))} enviado. Acompanhe em Meus pedidos.`);
             setValor(null);
             setTentou(false);
@@ -120,11 +114,15 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                         Receber em
                     </span>
                     <div className="elev-saque-destino" aria-labelledby="saque-destino-rotulo" role="group">
-                        <div>
-                            <strong>Pix — chave {escolhida.tipo === "cpf" ? "CPF" : "e-mail"}</strong>
-                            <span className="elev-muted">{escolhida.mascara} · em seu nome</span>
-                        </div>
-                        {dados.chaves.length > 1 && (
+                        {escolhida ? (
+                            <div>
+                                <strong>Pix — chave {escolhida.tipo === "cpf" ? "CPF" : "e-mail"}</strong>
+                                <span className="elev-muted">{escolhida.mascara} · em seu nome</span>
+                            </div>
+                        ) : (
+                            <span className="elev-muted">Nenhuma chave Pix cadastrada.</span>
+                        )}
+                        {escolhida && dados.chaves.length > 1 && (
                             <button
                                 type="button"
                                 className="elev-link-acao-ouro"

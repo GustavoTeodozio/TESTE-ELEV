@@ -15,7 +15,7 @@ import { BotaoBaixarExtrato, Extrato } from "./components/Extrato";
 import { SaqueAgora } from "./components/SaqueAgora";
 import { PeriodToolbar } from "./components/Toolbar";
 import { mesesDisponiveis, Rentabilidade, SeletorMes } from "./components/RentabilidadeMes";
-import { useAportesDoPainel } from "./carteira";
+import { APORTES_EXEMPLO, useAportesDoPainel } from "./carteira";
 import { AVISO_LEGAL } from "./data";
 import { caminhoDe, inicioDoPerfil, type PageId, paginaDoCaminho, podeVer } from "./navegacao";
 import { FundoVivo } from "./components/FundoVivo";
@@ -71,7 +71,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
     }, [pedidoAporte, page]);
     const [acaoCadastros, setAcaoCadastros] = useState<AcaoCadastros>(null);
 
-    // aportes que alimentam gráfico e alocação: os reais do investidor; exemplo para admin e consultor
+    // aportes que alimentam as telas do investidor: os reais da conta; admin e consultor não têm e veem tudo vazio
     const painelAportes = useAportesDoPainel(usuario.perfil);
     const capitalAportado = painelAportes.aportes.reduce((s, a) => s + a.principalCentavos, 0) / 100;
     // Rentabilidade: um mês por vez, do mês do primeiro aporte ao do último vencimento; começa no mês atual
@@ -128,7 +128,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     />
                     {usuario.perfil === "admin" && PAGINAS_INVESTIDOR.includes(page) && (
                         <p className="elev-aviso-previa" role="note">
-                            <i className="pi pi-eye" aria-hidden="true" /> Você está vendo a área do investidor como ela aparece para investidores e consultores, com dados de exemplo.
+                            <i className="pi pi-eye" aria-hidden="true" /> Você está vendo a área do investidor como ela aparece para investidores e consultores, sem dados de aportes.
                         </p>
                     )}
 
@@ -137,11 +137,11 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "overview" && (
                         <>
-                            {/* os 4 cards do topo: só com aportes reais (investidor); sem o exemplo, admin e consultor veem zerado */}
-                            <KpiRow aportes={painelAportes.exemplo ? [] : painelAportes.aportes} visao />
+                            {/* os 4 cards do topo: aportes reais (investidor); admin e consultor veem zerado */}
+                            <KpiRow aportes={painelAportes.aportes} visao />
                             <div className="elev-row elev-split elev-visao-linha">
                                 <PatrimonioChart
-                                    aportes={painelAportes.aportes}
+                                    aportes={painelAportes.exemplo ? APORTES_EXEMPLO : painelAportes.aportes}
                                     exemplo={painelAportes.exemplo}
                                     carregando={painelAportes.carregando}
                                     compacto
@@ -164,7 +164,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                                     onSalvo={() => void painelAportes.recarregar()}
                                 />
                             </div>
-                            {painelAportes.exemplo && <p className="elev-muted elev-letra-miuda">Contratos de exemplo: só investidores registram aportes.</p>}
+                            {painelAportes.exemplo && <p className="elev-muted elev-letra-miuda">Só investidores registram aportes.</p>}
                         </>
                     )}
 

@@ -94,10 +94,9 @@ test.describe("Atalho “Invista aqui” da Visão geral", () => {
             await page.getByRole("button", { name: "Invista aqui" }).first().click();
             await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meus investimentos");
             await expect(page.getByLabel("Valor do aporte")).toBeFocused();
-            // contratos de exemplo: um ativo e um encerrado
+            // admin não tem aportes: a tabela de contratos fica vazia, sem exemplos
             const contratos = page.getByRole("region", { name: "Tabela de contratos" });
-            await expect(contratos.getByText("Ativo", { exact: true })).toBeVisible();
-            await expect(contratos.getByText("Encerrado", { exact: true })).toBeVisible();
+            await expect(contratos).toContainText("Nenhum contrato ainda");
             let postou = false;
             page.on("request", (r) => {
                 if (r.method() === "POST" && r.url().includes("/api/aportes")) postou = true;

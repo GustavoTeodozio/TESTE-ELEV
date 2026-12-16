@@ -205,8 +205,8 @@ export const PatrimonioChart = ({
                     </div>
                     {!compacto && (
                     <p style={{ margin: "12px 0 0", color: "var(--elev-muted)", fontSize: "0.85rem" }}>
-                        {exemplo ? "Exemplo com um aporte de R$ 20.000,00. " : ""}3% ao mês em juros simples sobre o valor aportado. Linha cheia: até hoje; tracejada: projeção até o
-                        vencimento{vencimento ? ` (${brl(vencimento.valor)})` : ""}.
+                        3% ao mês em juros simples sobre o valor aportado. Linha cheia: até hoje; tracejada: projeção até o
+                        vencimento{vencimento ? ` (${brl(exemplo ? 0 : vencimento.valor)})` : ""}.
                     </p>
                     )}
                 </>
