@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Avatar } from "primereact/avatar";
 import { Button } from "primereact/button";
 import { Column } from "primereact/column";
@@ -75,12 +75,9 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                 )}
                     </div>
                 </div>
-                <p className="elev-legenda-rede">
-                    <span className="elev-ponto-status is-ativo" aria-hidden="true" /> Conta ativa
-                    <span className="elev-ponto-status" aria-hidden="true" /> Inativa
-                    <span className="elev-ponto-status is-analise" aria-hidden="true" /> Cadastro em análise
+                <LegendaRede>
                     <span className="elev-muted">Você recebe sobre o rendimento de quem está até 2 níveis abaixo.</span>
-                </p>
+                </LegendaRede>
             </section>
 
             <LinksDeConvite />
@@ -102,7 +99,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
 
 /** "5 pessoas · 1 em análise" (só o que existe). */
-const resumoDaRede = (e: Rede["estatisticas"]) => {
+export const resumoDaRede = (e: Rede["estatisticas"]) => {
     const partes = [
         e.totalContas && plural(e.totalContas, "pessoa", "pessoas"),
         e.emAnalise && `${e.emAnalise} em análise`,
@@ -116,39 +113,72 @@ const STATUS_NO: Record<NoRede["status"], { rotulo: string; tag: "success" | "wa
     em_analise: { rotulo: "Em análise", tag: "info", classe: "is-analise" },
 };
 
-const NoArvore = ({ no }: { no: NoRede }) => {
-    const [aberto, setAberto] = useState(no.nivel === 1);
+/**
+ * Controle da árvore pelo administrador (Rede completa): quem está aberto (busca, "Expandir tudo"),
+ * quem está escolhido (painel de detalhes) e uma linha extra por pessoa. Sem ele, cada nó abre e fecha sozinho.
+ */
+export type ControleArvore = {
+    aberto: (no: NoRede) => boolean;
+    alternar: (no: NoRede) => void;
+    selecionado: string | null;
+    selecionar: (id: string) => void;
+    extra?: (no: NoRede) => string | null;
+};
+
+/** Pessoa da rede no organograma (o mesmo para o investidor e para o administrador). */
+export const NoArvore = ({ no, controle }: { no: NoRede; controle?: ControleArvore }) => {
+    const [abertoLocal, setAbertoLocal] = useState(no.nivel === 1);
     const temFilhos = no.filhos.length > 0;
+    const aberto = controle ? controle.aberto(no) : abertoLocal;
+    const alternar = () => (controle ? controle.alternar(no) : setAbertoLocal((v) => !v));
     const st = STATUS_NO[no.status];
+    const escolhido = controle?.selecionado === no.id;
+    const linha = [temFilhos ? plural(no.indicacoesDiretas, "indicado", "indicados") : null, controle?.extra?.(no) ?? null].filter(Boolean).join(" · ");
     return (
-        <li role="treeitem" aria-expanded={temFilhos ? aberto : undefined} aria-level={no.nivel} aria-selected={false}>
-            <div className={`elev-no ${st.classe}`}>
+        <li role="treeitem" aria-expanded={temFilhos ? aberto : undefined} aria-level={no.nivel} aria-selected={escolhido}>
+            <div className={`elev-no ${st.classe}${escolhido ? " is-selecionado" : ""}`}>
                 {temFilhos ? (
-                    <button type="button" className="elev-no-alternar" aria-label={`${aberto ? "Fechar" : "Abrir"} indicados de ${no.nome}`} onClick={() => setAberto((v) => !v)}>
+                    <button type="button" className="elev-no-alternar" aria-label={`${aberto ? "Fechar" : "Abrir"} indicados de ${no.nome}`} onClick={alternar}>
                         <i className={`pi ${aberto ? "pi-chevron-down" : "pi-chevron-right"}`} aria-hidden="true" />
                     </button>
                 ) : (
                     <span className="elev-no-folha" aria-hidden="true" />
                 )}
                 <Avatar label={iniciais(no.nome)} shape="circle" className="elev-no-avatar" aria-hidden="true" />
-                <span className="elev-no-nome">{no.nome}</span>
+                {controle ? (
+                    <button type="button" className="elev-no-nome elev-no-escolher" aria-pressed={escolhido} onClick={() => controle.selecionar(no.id)}>
+                        {no.nome}
+                    </button>
+                ) : (
+                    <span className="elev-no-nome">{no.nome}</span>
+                )}
                 <span className="elev-no-meta">
-                    <Tag value={`Nível ${no.nivel}`} severity="secondary" />
+                    <Tag value={no.perfil === "admin" ? "Admin" : `Nível ${no.nivel}`} severity="secondary" />
                     <Tag value={st.rotulo} severity={st.tag} />
                 </span>
-                {temFilhos && <span className="elev-muted elev-no-qtd">{no.indicacoesDiretas === 1 ? "1 indicado" : `${no.indicacoesDiretas} indicados`}</span>}
+                {linha && <span className="elev-muted elev-no-qtd">{linha}</span>}
                 <span className={`elev-ponto-status${no.status === "inativo" ? "" : ` ${st.classe}`}`} aria-hidden="true" />
             </div>
             {temFilhos && aberto && (
                 <ul role="group">
                     {no.filhos.map((f) => (
-                        <NoArvore key={f.id} no={f} />
+                        <NoArvore key={f.id} no={f} controle={controle} />
                     ))}
                 </ul>
             )}
         </li>
     );
 };
+
+/** Legenda dos pontos de status, embaixo da árvore. */
+export const LegendaRede = ({ children }: { children?: ReactNode }) => (
+    <p className="elev-legenda-rede">
+        <span className="elev-ponto-status is-ativo" aria-hidden="true" /> Conta ativa
+        <span className="elev-ponto-status" aria-hidden="true" /> Inativa
+        <span className="elev-ponto-status is-analise" aria-hidden="true" /> Cadastro em análise
+        {children}
+    </p>
+);
 
 const LinksDeConvite = () => {
     const links = useApi(() => api<LinksConvite>("GET", "/equipe/links"));

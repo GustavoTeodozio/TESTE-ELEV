@@ -3105,3 +3105,41 @@ a.p-button.elev-envio-link {
         font-size: 9px;
     }
 }
+
+/* Rede completa (admin): o nome do cartão abre os números da pessoa; o cartão escolhido fica dourado */
+.elev-no-escolher {
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    min-height: 44px;
+}
+.elev-no-escolher:hover {
+    color: var(--elev-gold);
+}
+.elev-no-escolher:focus-visible {
+    outline: 2px solid var(--elev-gold);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+.elev-no.is-selecionado,
+.elev-org .elev-no.is-selecionado {
+    border-color: rgba(250, 210, 106, 0.75);
+    border-style: solid;
+    background: var(--elev-gold-bg);
+}
+/* no toque o botão de abrir/fechar tem 44px: o cartão ganha espaço embaixo para ele não cobrir "N indicados" */
+@media (min-width: 761px) and (pointer: coarse), (min-width: 761px) and (max-width: 1024px) {
+    .elev-org .elev-no:has(> .elev-no-alternar) {
+        padding-bottom: 30px;
+    }
+    .elev-org li:has(> .elev-no .elev-no-alternar) {
+        padding-bottom: 24px;
+    }
+}

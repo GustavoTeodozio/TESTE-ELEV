@@ -3,29 +3,38 @@ import { expect, test } from "@playwright/test";
 import { abrirPagina, alvosPequenos, elementosForaDaTela, textosCortados } from "./helpers";
 import { estadoDe } from "./personas";
 
-/** Rede completa (admin): Ana → Bruno → Carla, com os investidores de cada um na árvore. */
+/** Rede completa (admin): o mesmo organograma da Minha equipe, com a ELEV no topo (Ana → Bruno → Carla e os investidores). */
 test.describe("Rede completa (admin)", () => {
     test.use({ storageState: estadoDe("admin") });
 
-    test("investidores aparecem embaixo de quem os indicou; busca acha investidor; sem ponto solto", async ({ page }, info) => {
+    test("árvore como a do usuário: ELEV no topo, cada um embaixo de quem o indicou; nome abre os números; busca acha investidor", async ({ page }, info) => {
         await abrirPagina(page, "Rede completa");
         const arvore = page.getByRole("tree", { name: "Rede completa" });
+        // o mesmo organograma da Minha equipe, com a ELEV como raiz
+        await expect(page.locator(".elev-org.tem-raiz .elev-rede-raiz")).toContainText("ELEV");
         await page.getByRole("button", { name: "Expandir tudo" }).click();
 
-        // cada investidor dentro do ramo de quem o indicou
+        // cada investidor dentro do ramo de quem o indicou, com o que investiu
         for (const [consultor, investidor] of [
             ["Ana Albuquerque", "Iara Investidora"],
             ["Bruno Barreto", "Ivo Investidor"],
             ["Carla Campos", "Igor Investidor"],
         ]) {
-            const item = arvore.locator("li[role=treeitem]", { has: page.locator(":scope > .elev-rede-investidor", { hasText: investidor }) });
-            await expect(item).toContainText("Investidor · R$");
+            const item = arvore.locator("li[role=treeitem]", { has: page.locator(":scope > .elev-no", { hasText: investidor }) });
+            await expect(item.locator(":scope > .elev-no")).toContainText("investidos");
             // o item logo acima (li > ul > li) é quem o indicou
-            await expect(item.locator("xpath=../..").locator(":scope > .elev-rede-item")).toContainText(consultor);
+            await expect(item.locator("xpath=../..").locator(":scope > .elev-no")).toContainText(consultor);
         }
-        // folhas (quem não indicou ninguém): o espaço do botão fica, sem o ponto
-        const pontos = await page.locator(".elev-rede-item .elev-no-folha").evaluateAll((els) => els.map((e) => getComputedStyle(e, "::before").content));
-        expect(pontos.every((c) => c === "none" || c === "normal")).toBe(true);
+        // folhas (quem não indicou ninguém): no organograma não sobra espaço vazio no lugar do botão (no celular, como na Minha equipe, fica o marcador)
+        if (info.project.name !== "celular") {
+            const folhas = await page.locator(".elev-no .elev-no-folha").evaluateAll((els) => els.map((e) => getComputedStyle(e).display));
+            expect(folhas.every((d) => d === "none")).toBe(true);
+        }
+
+        // o nome escolhe a pessoa do painel de números
+        await arvore.getByRole("button", { name: "Bruno Barreto", exact: true }).click();
+        await expect(arvore.getByRole("button", { name: "Bruno Barreto", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("heading", { name: "Bruno Barreto" })).toBeVisible();
 
         await page.getByLabel("Buscar pessoa da rede por nome").fill("igor");
         await expect(arvore.getByRole("treeitem").filter({ hasText: "Igor Investidor" })).toHaveCount(4); // Ana › Bruno › Carla › Igor
