@@ -4,7 +4,8 @@ import { exigir, usuarioDe } from "../auth/guardas";
 import { conferirAviso, conferirRetorno, linkDePagamento } from "./servico";
 
 export const rotasPagamentos = (app: FastifyInstance, ctx: Contexto) => {
-    const investidor = { preHandler: exigir("usuario") };
+    // o admin também paga o próprio aporte; o serviço confere que o aporte é de quem pede
+    const investidor = { preHandler: exigir("usuario", "admin") };
     // abre (ou reaproveita) o link de pagamento do aporte da própria pessoa
     app.post<{ Params: { id: string } }>("/api/aportes/:id/pagamento", investidor, async (req) => linkDePagamento(ctx, usuarioDe(req), req.params.id));
     // a pessoa voltou do checkout: confere na hora com os dados que a InfinitePay pôs no endereço de retorno

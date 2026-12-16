@@ -176,13 +176,11 @@ export const ContratosCard = ({
     aportes,
     carregando,
     erro,
-    exemplo = false,
     pagamentoOnline = false,
 }: {
     aportes: Aporte[];
     carregando: boolean;
     erro: string | null;
-    exemplo?: boolean;
     pagamentoOnline?: boolean;
 }) => {
     const hoje = new Date();
@@ -216,7 +214,7 @@ export const ContratosCard = ({
                         aguardando(a) ? (
                             <span className="elev-contrato-botoes">
                                 <span className="elev-pilula is-ouro">Aguardando pagamento</span>
-                                {pagamentoOnline && !exemplo && <BotaoPagar a={a} />}
+                                {pagamentoOnline && <BotaoPagar a={a} />}
                             </span>
                         ) : encerrado(a, hoje) ? (
                             <span className="elev-pilula">Encerrado</span>
@@ -225,7 +223,7 @@ export const ContratosCard = ({
                         )
                     }
                 />
-                {!exemplo && <Column header="Contrato" body={(a: Aporte) => <BotoesContrato a={a} />} />}
+                <Column header="Contrato" body={(a: Aporte) => <BotoesContrato a={a} />} />
             </DataTable>
         </section>
     );
@@ -235,8 +233,8 @@ export type NovoAporteRef = { focar: (valor?: number) => void };
 const SUGESTOES = [1_000, 5_000, 10_000, 50_000];
 
 /** Cartão "Novo aporte" ao lado dos contratos: valor, atalhos, prévia do contrato e confirmação. */
-/** `previa`: o admin vê o cartão como o investidor vê, mas o aporte não é registrado. */
-export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | null; onSalvo: () => void; previa?: boolean; pagamentoOnline?: boolean }>(({ consultor, onSalvo, previa = false, pagamentoOnline = false }, ref) => {
+/** `paraMim`: o admin investindo com a própria conta (sem ele, a API entenderia um lançamento para outro investidor). */
+export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | null; onSalvo: () => void; paraMim?: boolean; pagamentoOnline?: boolean }>(({ consultor, onSalvo, paraMim = false, pagamentoOnline = false }, ref) => {
     const [valor, setValor] = useState<number | null>(null);
     const [tentou, setTentou] = useState(false);
     const [enviando, setEnviando] = useState(false);
@@ -260,14 +258,10 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
         setTentou(true);
         setFeito(null);
         if (erro || !valor) return campo.current?.focus();
-        if (previa) {
-            setFeito(`Prévia: um aporte de ${brl(valor)} geraria o contrato acima. Só investidores registram aportes.`);
-            return;
-        }
         setEnviando(true);
         setErroServidor(null);
         try {
-            const novo = await api<Aporte>("POST", "/aportes", { valorCentavos: Math.round(valor * 100), dataAporte: hojeISO() });
+            const novo = await api<Aporte>("POST", "/aportes", { valorCentavos: Math.round(valor * 100), dataAporte: hojeISO(), ...(paraMim ? { paraMim: true } : {}) });
             setValor(null);
             setTentou(false);
             onSalvo();
@@ -349,19 +343,19 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
                 </div>
                 <div>
                     <dt>Indicado por</dt>
-                    <dd>{previa ? "Quem indicou o investidor" : (consultor ?? "ELEV (aporte direto)")}</dd>
+                    <dd>{consultor ?? "ELEV (aporte direto)"}</dd>
                 </div>
                 </dl>
             </div>
             {erroServidor && <Message severity="error" text={erroServidor} className="elev-msg-bloco" />}
             {feito && (
                 <p role="status" className="elev-aporte-feito">
-                    <i className={`pi ${previa ? "pi-eye" : "pi-check-circle"}`} aria-hidden="true" /> {feito}
+                    <i className="pi pi-check-circle" aria-hidden="true" /> {feito}
                 </p>
             )}
-            <Button label={pagamentoOnline && !previa ? "Confirmar e pagar" : "Confirmar aporte"} loading={enviando} className="elev-btn-light elev-btn-largo" onClick={confirmar} />
+            <Button label={pagamentoOnline ? "Confirmar e pagar" : "Confirmar aporte"} loading={enviando} className="elev-btn-light elev-btn-largo" onClick={confirmar} />
             <p className="elev-muted elev-letra-miuda">
-                {pagamentoOnline && !previa
+                {pagamentoOnline
                     ? "O contrato é gerado ao confirmar e fica em Meus contratos. Você paga por Pix ou cartão no checkout da InfinitePay; o aporte começa a render quando o pagamento é confirmado. No cartão parcelado, os juros ficam por sua conta."
                     : "O contrato é gerado ao confirmar e fica disponível em Meus contratos. Ambiente de simulação: nenhum valor é cobrado."}
             </p>

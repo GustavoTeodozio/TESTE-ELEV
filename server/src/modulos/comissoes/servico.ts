@@ -14,6 +14,8 @@ const MAX_CENTAVOS = 100_000_000_00; // R$ 100 milhões por aporte simulado
 
 const EsquemaAporte = z.object({
     investidorId: z.string().optional(),
+    /** Administrador investindo com a própria conta: aguarda o pagamento como qualquer investidor. */
+    paraMim: z.boolean().optional(),
     valorCentavos: z
         .number({ error: "Informe o valor do aporte." })
         .int("Valor em centavos inteiros.")
@@ -36,15 +38,18 @@ const cadeiaRemunerada = async (ctx: Contexto, captadorId: string): Promise<Bene
  * Registra um aporte SIMULADO e o retrato das comissões que ele geraria.
  * Nenhum valor é cobrado nem pago (modo de simulação).
  * - Conta comum (perfil usuário, toda conta que não é admin): sempre para si mesma.
- * - Administrador: para o investidor escolhido.
+ * - Administrador: para o investidor escolhido (lançado já confirmado), ou para si mesmo com `paraMim`
+ *   (aguarda o pagamento pela InfinitePay ou a confirmação manual, como o de qualquer investidor).
  */
 export const criarAporteSimulado = async (ctx: Contexto, ator: UsuarioSessao, corpo: unknown) => {
     const pedido = validar(EsquemaAporte, corpo);
-    const investidorId = ator.perfil === "usuario" ? ator.id : pedido.investidorId;
+    const proprio = ator.perfil === "usuario" || pedido.paraMim === true;
+    const investidorId = proprio ? ator.id : pedido.investidorId;
     if (!investidorId) throw erroValidacao({ investidorId: "Escolha o investidor." });
 
     const investidor = await ctx.db.selectFrom("usuarios").select(["id", "nome", "perfil", "status", "indicador_id"]).where("id", "=", investidorId).executeTakeFirst();
-    if (!investidor || investidor.perfil !== "usuario") throw erroValidacao({ investidorId: "Escolha uma conta de investidor." });
+    // o admin só entra como investidor no próprio aporte; no lançamento, o escolhido precisa ser conta de investidor
+    if (!investidor || (investidor.perfil !== "usuario" && !proprio)) throw erroValidacao({ investidorId: "Escolha uma conta de investidor." });
     if (investidor.status !== "ativo") throw erroValidacao({ investidorId: "A conta do investidor não está ativa." });
     // sem captador (investidor direto da ELEV): o aporte vale normalmente, sem nenhuma comissão
     const cadeia = investidor.indicador_id ? await cadeiaRemunerada(ctx, investidor.indicador_id) : [];
@@ -67,10 +72,10 @@ export const criarAporteSimulado = async (ctx: Contexto, ator: UsuarioSessao, co
         rendimento_total_centavos: rendimento.rendimentoTotalCentavos,
         criado_por: ator.id,
         criado_em: agoraIso(),
-        // o investidor registra e aguarda a confirmação do pagamento; o administrador lança já confirmado
-        status: ator.perfil === "admin" ? "ativo" : "aguardando_pagamento",
-        pagamento_confirmado_em: ator.perfil === "admin" ? agoraIso() : null,
-        pagamento_confirmado_por: ator.perfil === "admin" ? ator.id : null,
+        // quem investe para si aguarda a confirmação do pagamento; o administrador lança para outro já confirmado
+        status: proprio ? "aguardando_pagamento" : "ativo",
+        pagamento_confirmado_em: proprio ? null : agoraIso(),
+        pagamento_confirmado_por: proprio ? null : ator.id,
         contrato_assinado_id: null,
         contrato_assinado_em: null,
     };
@@ -161,10 +166,10 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
     return { ...base, comissoes, totalRedeCentavos: comissoes.reduce((s, c) => s + c.totalCentavos, 0) };
 };
 
-/** Investidor: os próprios aportes. Administração: todos, com comissões. */
-export const listarAportes = async (ctx: Contexto, ator: UsuarioSessao) => {
+/** Investidor: os próprios aportes. Administração: todos, com comissões; com `meus`, só os da própria conta. */
+export const listarAportes = async (ctx: Contexto, ator: UsuarioSessao, meus = false) => {
     let q = ctx.db.selectFrom("aportes_simulados").select("id").orderBy("criado_em", "desc");
-    if (ator.perfil === "usuario") q = q.where("investidor_id", "=", ator.id);
+    if (ator.perfil === "usuario" || meus) q = q.where("investidor_id", "=", ator.id);
     const ids = await q.execute();
     return Promise.all(ids.map((r) => detalharAporte(ctx, r.id, ator)));
 };

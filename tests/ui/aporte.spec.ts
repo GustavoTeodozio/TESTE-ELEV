@@ -89,22 +89,29 @@ test.describe("Atalho “Invista aqui” da Visão geral", () => {
     });
     test.describe("admin", () => {
         test.use({ storageState: estadoDe("admin") });
-        test("o botão verde leva ao Novo aporte em modo prévia: nada é registrado", async ({ page }) => {
+        test("o botão verde leva ao Novo aporte e o admin investe com a própria conta", async ({ page }) => {
+            // a área do investidor do admin pede só os aportes dele
+            const lista = page.waitForRequest((r) => r.method() === "GET" && r.url().includes("/api/aportes?meus=1"));
             await page.goto("/");
+            await lista;
             await page.getByRole("button", { name: "Invista aqui" }).first().click();
             await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meus investimentos");
             await expect(page.getByLabel("Valor do aporte")).toBeFocused();
-            // admin não tem aportes: a tabela de contratos fica vazia, sem exemplos
+            await expect(page.getByRole("note")).toContainText("só os aportes da sua própria conta");
+            // admin sem aportes próprios: a tabela de contratos fica vazia, sem os aportes dos investidores
             const contratos = page.getByRole("region", { name: "Tabela de contratos" });
             await expect(contratos).toContainText("Nenhum contrato ainda");
-            let postou = false;
-            page.on("request", (r) => {
-                if (r.method() === "POST" && r.url().includes("/api/aportes")) postou = true;
+            // o pedido vai com paraMim; respondido aqui para não deixar o aporte no banco dos outros testes
+            let corpo: Record<string, unknown> | null = null;
+            await page.route("**/api/aportes", async (rota) => {
+                if (rota.request().method() !== "POST") return rota.fallback();
+                corpo = rota.request().postDataJSON() as Record<string, unknown>;
+                await rota.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: "aporte-do-admin" }) });
             });
             await page.getByRole("button", { name: /R\$\s*5\.000/ }).click();
             await page.getByRole("button", { name: "Confirmar aporte" }).click();
-            await expect(page.getByRole("status").filter({ hasText: "Prévia" })).toContainText("Só investidores registram aportes");
-            expect(postou).toBe(false);
+            await expect(page.getByRole("status").filter({ hasText: "registrado" })).toContainText("Aporte de R$");
+            expect(corpo).toMatchObject({ valorCentavos: 5_000_00, paraMim: true });
         });
     });
 });

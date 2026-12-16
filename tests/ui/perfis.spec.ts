@@ -416,7 +416,7 @@ test.describe("Administrador", () => {
     await novo.close();
   });
 
-  test("admin abre a Visão geral com o aviso de prévia da área do investidor", async ({
+  test("admin abre a Visão geral com o aviso de que a área de investidor é a da própria conta", async ({
     page,
   }) => {
     await page.goto("/");
@@ -424,7 +424,7 @@ test.describe("Administrador", () => {
       page.getByRole("heading", { level: 1, name: "Visão geral" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("note").filter({ hasText: "área do investidor" }),
+      page.getByRole("note").filter({ hasText: "sua área de investidor" }),
     ).toBeVisible();
     expect(await axe(page)).toEqual([]);
     await page.screenshot({

@@ -5,14 +5,8 @@
 import { api } from "./api/cliente";
 import type { Aporte, Perfil } from "./api/tipos";
 import { useApi } from "./api/useApi";
-import { PLANO } from "./data";
 
 export type AporteBase = { principalCentavos: number; dataAporte: string; prazoMeses: number; taxaInvestidorMesBps: number };
-
-/** Só dá os meses do eixo do gráfico do admin (a linha fica reta em zero): R$ 20.000 em 01/06/2026. */
-export const APORTES_EXEMPLO: AporteBase[] = [
-    { principalCentavos: 20_000_00, dataAporte: "2026-06-01", prazoMeses: PLANO.prazoMeses, taxaInvestidorMesBps: PLANO.remuneracaoInvestidorMes * 10_000 },
-];
 
 const ABREV = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -71,11 +65,11 @@ export const serieCarteira = (aportes: AporteBase[], hoje = new Date()): PontoCa
     return pontos;
 };
 
-/** Aportes que alimentam o painel: os da conta (investidor); o admin não tem aportes próprios e vê tudo vazio. */
+/** Aportes que alimentam o painel: os da própria conta (o admin também investe e vê só os dele, não os de todos). */
 export const useAportesDoPainel = (perfil: Perfil) => {
-    const real = perfil === "usuario";
-    const r = useApi(() => (real ? api<{ itens: Aporte[]; consultorNome?: string | null; pagamentoOnline?: boolean }>("GET", "/aportes") : Promise.resolve(null)), [real]);
-    const todos: Aporte[] = real ? (r.dados?.itens ?? []) : [];
+    const caminho = perfil === "admin" ? "/aportes?meus=1" : "/aportes";
+    const r = useApi(() => api<{ itens: Aporte[]; consultorNome?: string | null; pagamentoOnline?: boolean }>("GET", caminho), [caminho]);
+    const todos: Aporte[] = r.dados?.itens ?? [];
     // só o que teve o pagamento confirmado rende e entra nas contas; os aguardando aparecem só na lista de contratos
     const contratos = todos.filter((a) => a.status !== "aguardando_pagamento");
     const aportes: AporteBase[] = contratos;
@@ -86,8 +80,7 @@ export const useAportesDoPainel = (perfil: Perfil) => {
         consultor: r.dados?.consultorNome ?? null,
         /** InfinitePay ligada no servidor: aparece o botão "Pagar com Pix ou cartão". */
         pagamentoOnline: r.dados?.pagamentoOnline ?? false,
-        exemplo: !real,
-        carregando: real && r.carregando && !r.dados,
+        carregando: r.carregando && !r.dados,
         erro: r.erro,
         recarregar: r.recarregar,
     };

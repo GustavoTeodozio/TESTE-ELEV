@@ -8,11 +8,13 @@ import { criarAporteSimulado, detalharAporte, listarAportes } from "./servico";
 
 export const rotasAportes = (app: FastifyInstance, ctx: Contexto) => {
     const quem = { preHandler: exigir("usuario", "admin") };
-    app.get("/api/aportes", quem, async (req) => {
+    // ?meus=1: o admin pede só os aportes da própria conta (a área do investidor dele)
+    app.get<{ Querystring: { meus?: string } }>("/api/aportes", quem, async (req) => {
         const eu = usuarioDe(req);
-        const itens = await listarAportes(ctx, eu);
+        const meus = req.query.meus === "1";
+        const itens = await listarAportes(ctx, eu, meus);
         const pagamentoOnline = !!ctx.pagamentos; // o botão "Pagar com Pix ou cartão" só aparece com a InfinitePay ligada
-        if (eu.perfil !== "usuario") return { itens, pagamentoOnline };
+        if (eu.perfil !== "usuario" && !meus) return { itens, pagamentoOnline };
         // consultor que receberia o próximo aporte (aparece na prévia do contrato); null = aporte direto ELEV
         const consultor = await ctx.db
             .selectFrom("usuarios as u")

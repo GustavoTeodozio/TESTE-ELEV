@@ -15,7 +15,7 @@ import { BotaoBaixarExtrato, Extrato } from "./components/Extrato";
 import { SaqueAgora } from "./components/SaqueAgora";
 import { PeriodToolbar } from "./components/Toolbar";
 import { mesesDisponiveis, Rentabilidade, SeletorMes } from "./components/RentabilidadeMes";
-import { APORTES_EXEMPLO, useAportesDoPainel } from "./carteira";
+import { useAportesDoPainel } from "./carteira";
 import { AVISO_LEGAL } from "./data";
 import { caminhoDe, inicioDoPerfil, type PageId, paginaDoCaminho, podeVer } from "./navegacao";
 import { FundoVivo } from "./components/FundoVivo";
@@ -71,7 +71,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
     }, [pedidoAporte, page]);
     const [acaoCadastros, setAcaoCadastros] = useState<AcaoCadastros>(null);
 
-    // aportes que alimentam as telas do investidor: os reais da conta; o admin não tem e vê tudo vazio
+    // aportes que alimentam as telas do investidor: os da própria conta (o admin também investe)
     const painelAportes = useAportesDoPainel(usuario.perfil);
     const recarregarAportes = useCallback(() => void painelAportes.recarregar(), [painelAportes.recarregar]);
     const capitalAportado = painelAportes.aportes.reduce((s, a) => s + a.principalCentavos, 0) / 100;
@@ -128,7 +128,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     />
                     {usuario.perfil === "admin" && PAGINAS_INVESTIDOR.includes(page) && (
                         <p className="elev-aviso-previa" role="note">
-                            <i className="pi pi-eye" aria-hidden="true" /> Você está vendo a área do investidor como ela aparece para os investidores, sem dados de aportes.
+                            <i className="pi pi-info-circle" aria-hidden="true" /> Esta é a sua área de investidor: aqui aparecem só os aportes da sua própria conta. O saque pela conta de administrador ainda não está disponível.
                         </p>
                     )}
 
@@ -137,12 +137,11 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "overview" && (
                         <>
-                            {/* os 4 cards do topo: aportes reais (investidor); o admin vê zerado */}
+                            {/* os 4 cards do topo: os aportes da própria conta */}
                             <KpiRow aportes={painelAportes.aportes} visao />
                             <div className="elev-row elev-split elev-visao-linha">
                                 <PatrimonioChart
-                                    aportes={painelAportes.exemplo ? APORTES_EXEMPLO : painelAportes.aportes}
-                                    exemplo={painelAportes.exemplo}
+                                    aportes={painelAportes.aportes}
                                     carregando={painelAportes.carregando}
                                     compacto
                                     titulo="Evolução do investimento"
@@ -154,25 +153,23 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "investimentos" && (
                         <>
-                            {usuario.perfil === "usuario" && <RetornoPagamento onConferido={recarregarAportes} />}
+                            <RetornoPagamento onConferido={recarregarAportes} />
                             <KpisInvestimentos aportes={painelAportes.contratos} />
                             <div className="elev-row elev-investimentos-linha">
                                 <ContratosCard
                                     aportes={painelAportes.todos}
                                     carregando={painelAportes.carregando}
                                     erro={painelAportes.erro}
-                                    exemplo={painelAportes.exemplo}
                                     pagamentoOnline={painelAportes.pagamentoOnline}
                                 />
                                 <NovoAporteCard
                                     ref={cartaoAporte}
                                     consultor={painelAportes.consultor}
-                                    previa={usuario.perfil !== "usuario"}
+                                    paraMim={usuario.perfil === "admin"}
                                     pagamentoOnline={painelAportes.pagamentoOnline}
                                     onSalvo={() => void painelAportes.recarregar()}
                                 />
                             </div>
-                            {painelAportes.exemplo && <p className="elev-muted elev-letra-miuda">Só investidores registram aportes.</p>}
                         </>
                     )}
 

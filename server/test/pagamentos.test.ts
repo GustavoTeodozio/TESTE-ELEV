@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+﻿import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Conferencia, GatewayPagamento, PedidoLink } from "../src/modulos/pagamentos/infinitepay";
 import { criarInfinitePay } from "../src/modulos/pagamentos/infinitepay";
 import { webhooksEmAndamento } from "../src/modulos/pagamentos/rotas";
@@ -79,7 +79,8 @@ describe("Pagamento do aporte pela InfinitePay", () => {
     it("só a dona do aporte abre o pagamento; o admin e outra conta não", async () => {
         const id = await novoAporte(inv);
         expect((await outro.post(`/api/aportes/${id}/pagamento`)).status).toBe(404);
-        expect((await adm.post(`/api/aportes/${id}/pagamento`)).status).toBe(403);
+        // o admin paga só o próprio aporte, não o de um investidor
+        expect((await adm.post(`/api/aportes/${id}/pagamento`)).status).toBe(404);
     });
 
     it("webhook falso (link que não é nosso) e pagamento não confirmado pela InfinitePay não ativam o aporte", async () => {
@@ -169,6 +170,44 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         expect(r.corpo).toMatchObject({ status: "ativo", pagamento: null });
         expect((await inv.get("/api/notificacoes")).corpo.itens[0].titulo).toBe("Pagamento confirmado");
         expect((await adm.post(`/api/admin/aportes/${id}/confirmar-pagamento`)).status).toBe(409);
+    });
+
+    it("o admin investe com a própria conta: o aporte aguarda o pagamento, ele paga pela InfinitePay e vê só os dele em ?meus=1", async () => {
+        // sem investidor e sem paraMim continua sendo um lançamento incompleto
+        expect((await adm.post("/api/aportes", { valorCentavos: 1_000_00 })).status).toBe(422);
+
+        const r = await adm.post("/api/aportes", { valorCentavos: 3_000_00, paraMim: true });
+        expect(r.status, JSON.stringify(r.corpo)).toBe(201);
+        expect(r.corpo).toMatchObject({ status: "aguardando_pagamento", captadorNome: null, comissoes: [] });
+        const id = r.corpo.id as string;
+
+        const meus = (await adm.get("/api/aportes?meus=1")).corpo;
+        expect(meus.itens.map((a: { id: string }) => a.id)).toEqual([id]);
+        expect(meus).toMatchObject({ pagamentoOnline: true, consultorNome: null });
+        // a lista completa da administração continua com os aportes de todos
+        expect((await adm.get("/api/aportes")).corpo.itens.length).toBeGreaterThan(1);
+        // o investidor não vê o aporte do admin
+        expect((await inv.get(`/api/aportes/${id}`)).status).toBe(404);
+
+        const link = await adm.post(`/api/aportes/${id}/pagamento`);
+        expect(link.status, JSON.stringify(link.corpo)).toBe(200);
+        expect(falso.links.at(-1)).toMatchObject({ pedidoId: id, valorCentavos: 3_000_00, cliente: { email: ADMIN.email } });
+        expect((await inv.post(`/api/aportes/${id}/pagamento`)).status).toBe(404);
+
+        falso.responder({ valorCentavos: 3_000_00, valorPagoCentavos: 3_000_00, metodo: "pix" });
+        const c = await adm.post(`/api/aportes/${id}/pagamento/conferir`, { transactionNsu: "t6", slug: `slug${falso.links.length}` });
+        expect(c.corpo).toEqual({ situacao: "confirmado" });
+        expect((await adm.get(`/api/aportes/${id}`)).corpo.status).toBe("ativo");
+
+        // saque pela conta de admin continua fechado
+        expect((await adm.post("/api/saques", { valorCentavos: 100_00 })).status).toBe(403);
+    });
+
+    it("o admin também confirma à mão o próprio aporte (fica na auditoria)", async () => {
+        const id = (await adm.post("/api/aportes", { valorCentavos: 1_000_00, paraMim: true })).corpo.id as string;
+        const r = await adm.post(`/api/admin/aportes/${id}/confirmar-pagamento`);
+        expect(r.status).toBe(200);
+        expect(r.corpo.status).toBe("ativo");
     });
 });
 
