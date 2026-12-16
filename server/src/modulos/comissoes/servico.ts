@@ -6,6 +6,7 @@ import { erroValidacao, naoEncontrado } from "../../shared/erros";
 import { novoId } from "../../shared/ids";
 import { agoraIso, dataValida, hojeIso, somarMeses } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
+import { pagamentoDoAporte } from "../pagamentos/servico";
 import { ascendentes } from "../rede/servico";
 import { aplicarBps, APORTE_MINIMO_CENTAVOS, type Beneficiario, calcularComissoes, calcularRendimentoInvestidor, PLANO_VIGENTE } from "./modelo-a";
 
@@ -150,6 +151,8 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
         status: a.status,
         pagamentoConfirmadoEm: a.pagamento_confirmado_em,
         contratoAssinadoEm: a.contrato_assinado_em,
+        // pago pela InfinitePay: método, valor pago e o link do comprovante (só o investidor e o admin veem)
+        pagamento: await pagamentoDoAporte(ctx.db, a.id),
     };
     if (ator.perfil !== "admin") return base;
 

@@ -258,7 +258,25 @@ export const AdminComissoes = () => {
 const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<void> }) => {
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
-    if (a.status !== "aguardando_pagamento") return <span className="elev-pilula is-ativo">Confirmado</span>;
+    if (a.status !== "aguardando_pagamento") {
+        const p = a.pagamento;
+        if (!p) return <span className="elev-pilula is-ativo">Confirmado</span>;
+        const via = p.metodo === "pix" ? "Pix" : p.metodo === "credit_card" ? "cartão" : "InfinitePay";
+        // pago a mais = cartão parcelado com juros (os juros são da pessoa; o aporte conta pelo valor original)
+        const comJuros = p.valorPagoCentavos !== null && p.valorPagoCentavos > a.principalCentavos;
+        return (
+            <span className="elev-contrato-botoes">
+                <span className="elev-pilula is-ativo" title={comJuros ? `Pago ${reais(p.valorPagoCentavos!)} com os juros do parcelamento` : undefined}>
+                    Pago via {via}
+                </span>
+                {p.comprovanteUrl && (
+                    <a className="elev-link" href={p.comprovanteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Ver comprovante do aporte de ${a.investidorNome} • ${reais(a.principalCentavos)} (abre em nova aba)`}>
+                        Ver comprovante
+                    </a>
+                )}
+            </span>
+        );
+    }
     const confirmar = async () => {
         setEnviando(true);
         setErro(null);

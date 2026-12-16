@@ -81,7 +81,7 @@ describe("Migração 0012: perfil único", () => {
                 })
                 .execute();
 
-            expect(await migrarParaUltima(db)).toEqual(["0012_perfil_unico"]);
+            expect(await migrarParaUltima(db)).toEqual(["0012_perfil_unico", "0013_pagamentos_e_notificacoes"]);
             const contas = await db.selectFrom("usuarios").select(["id", "perfil", "comissao_liberada", "indicador_id"]).orderBy("id").execute();
             expect(contas).toEqual([
                 { id: "adm", perfil: "admin", comissao_liberada: 0, indicador_id: null },

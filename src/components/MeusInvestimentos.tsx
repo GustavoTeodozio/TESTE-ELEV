@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Button } from "primereact/button";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
@@ -28,6 +28,12 @@ export const mesesCreditados = (a: Pick<Aporte, "dataAporte" | "prazoMeses">, ho
     return Math.max(0, Math.min(m, a.prazoMeses));
 };
 const encerrado = (a: Aporte, hoje = new Date()) => deISO(a.vencimento) <= hoje;
+
+/** Abre o checkout da InfinitePay (o servidor cria o link ou reaproveita o que ainda vale). */
+export const irParaPagamento = async (aporteId: string) => {
+    const r = await api<{ url: string }>("POST", `/aportes/${aporteId}/pagamento`);
+    window.location.assign(r.url);
+};
 
 /** Indicadores de Meus investimentos, calculados dos contratos (aportes) da conta. */
 export const KpisInvestimentos = ({ aportes, hoje = new Date() }: { aportes: Aporte[]; hoje?: Date }) => {
@@ -74,6 +80,18 @@ export const BotoesContrato = ({ a }: { a: Aporte }) => {
                     onClick={() => baixar(`/aportes/${a.id}/contrato-assinado`, "contrato-elev-assinado.pdf")}
                 />
             )}
+            {a.pagamento?.comprovanteUrl && (
+                <a
+                    className="p-button p-component p-button-text p-button-sm"
+                    href={a.pagamento.comprovanteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Ver comprovante do pagamento do aporte de ${quando}, ${reais(a.principalCentavos)} (abre em nova aba)`}
+                >
+                    <span className="p-button-icon p-button-icon-left pi pi-receipt" aria-hidden="true" />
+                    <span className="p-button-label">Comprovante</span>
+                </a>
+            )}
             {erro && (
                 <small className="elev-erro-campo" role="alert">
                     {erro}
@@ -83,9 +101,90 @@ export const BotoesContrato = ({ a }: { a: Aporte }) => {
     );
 };
 
+/** "Pagar": abre o checkout da InfinitePay para o aporte que ainda aguarda pagamento. */
+const BotaoPagar = ({ a }: { a: Aporte }) => {
+    const [abrindo, setAbrindo] = useState(false);
+    const [erro, setErro] = useState<string | null>(null);
+    const pagar = async () => {
+        setAbrindo(true);
+        setErro(null);
+        try {
+            await irParaPagamento(a.id);
+        } catch (e) {
+            setErro(e instanceof ErroApi ? e.message : "Não foi possível abrir o pagamento.");
+            setAbrindo(false);
+        }
+    };
+    return (
+        <>
+            <Button
+                label="Pagar"
+                icon="pi pi-credit-card"
+                size="small"
+                className="elev-btn-neon"
+                loading={abrindo}
+                aria-label={`Pagar com Pix ou cartão o aporte de ${dataBr(a.dataAporte)}, ${reais(a.principalCentavos)}`}
+                onClick={() => void pagar()}
+            />
+            {erro && (
+                <small className="elev-erro-campo" role="alert">
+                    {erro}
+                </small>
+            )}
+        </>
+    );
+};
+
+/**
+ * Volta do checkout: a InfinitePay manda a pessoa para /investimentos?pagamento=<aporte>&transaction_nsu=...&slug=...
+ * O servidor confere o pagamento na hora; depois o endereço fica limpo.
+ */
+export const RetornoPagamento = ({ onConferido }: { onConferido: () => void }) => {
+    const [aviso, setAviso] = useState<{ tipo: "success" | "info"; texto: string } | null>(null);
+    const feito = useRef(false);
+    useEffect(() => {
+        const busca = new URLSearchParams(location.search);
+        const aporteId = busca.get("pagamento");
+        if (!aporteId || feito.current) return;
+        feito.current = true;
+        history.replaceState(null, "", location.pathname);
+        const transactionNsu = busca.get("transaction_nsu");
+        const slug = busca.get("slug");
+        if (!transactionNsu || !slug) {
+            setAviso({ tipo: "info", texto: "Quando o pagamento for aprovado, o aporte aparece como Ativo em Meus contratos." });
+            return;
+        }
+        setAviso({ tipo: "info", texto: "Recebemos seu pagamento. Estamos confirmando…" });
+        api<{ situacao: string }>("POST", `/aportes/${aporteId}/pagamento/conferir`, { transactionNsu, slug, receiptUrl: busca.get("receipt_url") })
+            .then((r) =>
+                setAviso(
+                    r.situacao === "confirmado" || r.situacao === "ja_confirmado"
+                        ? { tipo: "success", texto: "Pagamento confirmado. Seu aporte está ativo e já começa a render." }
+                        : { tipo: "info", texto: "Recebemos seu pagamento e estamos confirmando. Avisamos no sino assim que estiver ativo." },
+                ),
+            )
+            .catch(() => setAviso({ tipo: "info", texto: "Recebemos seu pagamento e estamos confirmando. Avisamos no sino assim que estiver ativo." }))
+            .finally(onConferido);
+    }, [onConferido]);
+    if (!aviso) return null;
+    return <Message severity={aviso.tipo} text={aviso.texto} className="elev-msg-bloco" role="status" />;
+};
+
 const aguardando = (a: Aporte) => a.status === "aguardando_pagamento";
 
-export const ContratosCard = ({ aportes, carregando, erro, exemplo = false }: { aportes: Aporte[]; carregando: boolean; erro: string | null; exemplo?: boolean }) => {
+export const ContratosCard = ({
+    aportes,
+    carregando,
+    erro,
+    exemplo = false,
+    pagamentoOnline = false,
+}: {
+    aportes: Aporte[];
+    carregando: boolean;
+    erro: string | null;
+    exemplo?: boolean;
+    pagamentoOnline?: boolean;
+}) => {
     const hoje = new Date();
     return (
         <section className="elev-card elev-contratos" aria-labelledby="titulo-contratos">
@@ -115,7 +214,10 @@ export const ContratosCard = ({ aportes, carregando, erro, exemplo = false }: { 
                     header="Status"
                     body={(a: Aporte) =>
                         aguardando(a) ? (
-                            <span className="elev-pilula is-ouro">Aguardando pagamento</span>
+                            <span className="elev-contrato-botoes">
+                                <span className="elev-pilula is-ouro">Aguardando pagamento</span>
+                                {pagamentoOnline && !exemplo && <BotaoPagar a={a} />}
+                            </span>
                         ) : encerrado(a, hoje) ? (
                             <span className="elev-pilula">Encerrado</span>
                         ) : (
@@ -134,7 +236,7 @@ const SUGESTOES = [1_000, 5_000, 10_000, 50_000];
 
 /** Cartão "Novo aporte" ao lado dos contratos: valor, atalhos, prévia do contrato e confirmação. */
 /** `previa`: o admin vê o cartão como o investidor vê, mas o aporte não é registrado. */
-export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | null; onSalvo: () => void; previa?: boolean }>(({ consultor, onSalvo, previa = false }, ref) => {
+export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | null; onSalvo: () => void; previa?: boolean; pagamentoOnline?: boolean }>(({ consultor, onSalvo, previa = false, pagamentoOnline = false }, ref) => {
     const [valor, setValor] = useState<number | null>(null);
     const [tentou, setTentou] = useState(false);
     const [enviando, setEnviando] = useState(false);
@@ -165,11 +267,22 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
         setEnviando(true);
         setErroServidor(null);
         try {
-            await api("POST", "/aportes", { valorCentavos: Math.round(valor * 100), dataAporte: hojeISO() });
-            setFeito(`Aporte de ${brl(valor)} registrado. Ele começa a render quando a ELEV confirmar o pagamento; o contrato já está em Meus contratos.`);
+            const novo = await api<Aporte>("POST", "/aportes", { valorCentavos: Math.round(valor * 100), dataAporte: hojeISO() });
             setValor(null);
             setTentou(false);
             onSalvo();
+            if (pagamentoOnline) {
+                setFeito(`Aporte de ${brl(valor)} registrado. Abrindo o pagamento…`);
+                try {
+                    await irParaPagamento(novo.id);
+                    return; // a página vai para o checkout
+                } catch {
+                    setFeito(null);
+                    setErroServidor(`Aporte de ${brl(valor)} registrado, mas não conseguimos abrir o pagamento agora. Use “Pagar” em Meus contratos.`);
+                    return;
+                }
+            }
+            setFeito(`Aporte de ${brl(valor)} registrado. Ele começa a render quando a ELEV confirmar o pagamento; o contrato já está em Meus contratos.`);
         } catch (e) {
             setErroServidor(e instanceof ErroApi ? (Object.values(e.campos)[0] ?? e.message) : "Não foi possível registrar o aporte.");
         } finally {
@@ -246,8 +359,12 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
                     <i className={`pi ${previa ? "pi-eye" : "pi-check-circle"}`} aria-hidden="true" /> {feito}
                 </p>
             )}
-            <Button label="Confirmar aporte" loading={enviando} className="elev-btn-light elev-btn-largo" onClick={confirmar} />
-            <p className="elev-muted elev-letra-miuda">O contrato é gerado ao confirmar e fica disponível em Meus contratos. Ambiente de simulação: nenhum valor é cobrado.</p>
+            <Button label={pagamentoOnline && !previa ? "Confirmar e pagar" : "Confirmar aporte"} loading={enviando} className="elev-btn-light elev-btn-largo" onClick={confirmar} />
+            <p className="elev-muted elev-letra-miuda">
+                {pagamentoOnline && !previa
+                    ? "O contrato é gerado ao confirmar e fica em Meus contratos. Você paga por Pix ou cartão no checkout da InfinitePay; o aporte começa a render quando o pagamento é confirmado. No cartão parcelado, os juros ficam por sua conta."
+                    : "O contrato é gerado ao confirmar e fica disponível em Meus contratos. Ambiente de simulação: nenhum valor é cobrado."}
+            </p>
         </section>
     );
 });

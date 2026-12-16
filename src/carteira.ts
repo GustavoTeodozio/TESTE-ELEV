@@ -74,7 +74,7 @@ export const serieCarteira = (aportes: AporteBase[], hoje = new Date()): PontoCa
 /** Aportes que alimentam o painel: os da conta (investidor); o admin não tem aportes próprios e vê tudo vazio. */
 export const useAportesDoPainel = (perfil: Perfil) => {
     const real = perfil === "usuario";
-    const r = useApi(() => (real ? api<{ itens: Aporte[]; consultorNome?: string | null }>("GET", "/aportes") : Promise.resolve(null)), [real]);
+    const r = useApi(() => (real ? api<{ itens: Aporte[]; consultorNome?: string | null; pagamentoOnline?: boolean }>("GET", "/aportes") : Promise.resolve(null)), [real]);
     const todos: Aporte[] = real ? (r.dados?.itens ?? []) : [];
     // só o que teve o pagamento confirmado rende e entra nas contas; os aguardando aparecem só na lista de contratos
     const contratos = todos.filter((a) => a.status !== "aguardando_pagamento");
@@ -84,6 +84,8 @@ export const useAportesDoPainel = (perfil: Perfil) => {
         contratos,
         todos,
         consultor: r.dados?.consultorNome ?? null,
+        /** InfinitePay ligada no servidor: aparece o botão "Pagar com Pix ou cartão". */
+        pagamentoOnline: r.dados?.pagamentoOnline ?? false,
         exemplo: !real,
         carregando: real && r.carregando && !r.dados,
         erro: r.erro,

@@ -204,6 +204,36 @@ export interface TabelaAportes {
     contrato_assinado_em: string | null;
 }
 
+/** Link de pagamento de um aporte (InfinitePay). "pago" só depois de conferido na própria InfinitePay. */
+export interface TabelaPagamentos {
+    id: string;
+    aporte_id: string;
+    provedor: "infinitepay";
+    slug: string;
+    url: string;
+    valor_centavos: number;
+    valido_ate: string;
+    status: "aberto" | "pago";
+    transacao_nsu: string | null;
+    metodo: "pix" | "credit_card" | null;
+    valor_pago_centavos: number | null; // maior que o valor quando o cartão foi parcelado com juros
+    comprovante_url: string | null;
+    pago_em: string | null;
+    criado_em: string;
+}
+
+/** Aviso do sino. */
+export interface TabelaNotificacoes {
+    id: string;
+    usuario_id: string;
+    tipo: string;
+    titulo: string;
+    texto: string;
+    link: string | null;
+    criado_em: string;
+    lida_em: string | null;
+}
+
 export interface TabelaComissoes {
     id: string;
     aporte_id: string;
@@ -253,4 +283,6 @@ export interface BancoDeDados {
     preferencias_notificacao: TabelaPreferenciasNotificacao;
     pedidos_titular: TabelaPedidosTitular;
     lotes: TabelaLotes;
+    pagamentos: TabelaPagamentos;
+    notificacoes: TabelaNotificacoes;
 }

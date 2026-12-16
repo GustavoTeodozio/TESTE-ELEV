@@ -1,15 +1,8 @@
 import type { ReactNode } from "react";
-import { Button } from "primereact/button";
 import { IconField } from "primereact/iconfield";
 import { InputIcon } from "primereact/inputicon";
 import { InputText } from "primereact/inputtext";
-import { navegar } from "../rotas";
-
-const Sino = ({ className }: { className: string }) => (
-    // leva às preferências de notificação (Configurações › Notificações)
-    // sem notificações reais ainda: o sino não mostra contador
-    <Button text aria-label="Notificações" className={`elev-btn-ghost ${className}`} outlined icon="pi pi-bell" onClick={() => navegar("/configuracoes#notificacoes")} />
-);
+import { Sino } from "./Sino";
 
 /**
  * Cabeçalho da página. Com `saudacao` (Visão geral), o nome da página vira a linha dourada de cima

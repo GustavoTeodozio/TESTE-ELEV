@@ -7,6 +7,7 @@ import { conflito, erroValidacao, naoEncontrado } from "../../shared/erros";
 import { agoraIso } from "../../shared/tempo";
 import { gerarPdf, type LinhaPdf } from "../../shared/pdf";
 import { guardarDocumento } from "../documentos/servico";
+import { ativarAporte } from "../pagamentos/servico";
 import { aplicarBps } from "./modelo-a";
 import { detalharAporte } from "./servico";
 
@@ -78,20 +79,13 @@ export const contratoPdf = async (ctx: Contexto, ator: UsuarioSessao, id: string
     return { nome: nomeDoContrato(a), conteudo: gerarPdf(linhas) };
 };
 
-/** Administrador confirma que o dinheiro chegou: o aporte passa a render e a gerar comissão. */
+/** Administrador confirma que o dinheiro chegou (TED, depósito...): o aporte passa a render e a gerar comissão. */
 export const confirmarPagamento = async (ctx: Contexto, ator: UsuarioSessao, id: string) => {
-    const r = await ctx.db
-        .updateTable("aportes_simulados")
-        .set({ status: "ativo", pagamento_confirmado_em: agoraIso(), pagamento_confirmado_por: ator.id })
-        .where("id", "=", id)
-        .where("status", "=", "aguardando_pagamento")
-        .executeTakeFirst();
-    if (!Number(r.numUpdatedRows)) {
+    if (!(await ativarAporte(ctx.db, id, { porId: ator.id }))) {
         const existe = await ctx.db.selectFrom("aportes_simulados").select("id").where("id", "=", id).executeTakeFirst();
         if (!existe) throw naoEncontrado("Aporte não encontrado.");
         throw conflito("pagamento_ja_confirmado", "O pagamento deste aporte já foi confirmado.");
     }
-    await auditar(ctx.db, { atorId: ator.id, acao: "aporte.pagamento_confirmado", alvoTipo: "aporte", alvoId: id });
     return detalharAporte(ctx, id, ator);
 };
 

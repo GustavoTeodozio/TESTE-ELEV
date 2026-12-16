@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Usuario } from "./api/tipos";
 import { Button } from "primereact/button";
 import { AlocacaoCard } from "./components/AlocacaoCard";
@@ -7,7 +7,7 @@ import { BottomNav } from "./components/BottomNav";
 import { MinhaEquipe } from "./components/Equipe";
 import { IconRail } from "./components/IconRail";
 import { KpiRow } from "./components/KpiCard";
-import { ContratosCard, KpisInvestimentos, NovoAporteCard, type NovoAporteRef } from "./components/MeusInvestimentos";
+import { ContratosCard, KpisInvestimentos, NovoAporteCard, type NovoAporteRef, RetornoPagamento } from "./components/MeusInvestimentos";
 import { PageHeader } from "./components/PageHeader";
 import { PatrimonioChart } from "./components/PatrimonioChart";
 import { Simulador } from "./components/Simulador";
@@ -73,6 +73,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
     // aportes que alimentam as telas do investidor: os reais da conta; o admin não tem e vê tudo vazio
     const painelAportes = useAportesDoPainel(usuario.perfil);
+    const recarregarAportes = useCallback(() => void painelAportes.recarregar(), [painelAportes.recarregar]);
     const capitalAportado = painelAportes.aportes.reduce((s, a) => s + a.principalCentavos, 0) / 100;
     // Rentabilidade: um mês por vez, do mês do primeiro aporte ao do último vencimento; começa no mês atual
     const faixaMeses = mesesDisponiveis(painelAportes.contratos);
@@ -153,13 +154,21 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "investimentos" && (
                         <>
+                            {usuario.perfil === "usuario" && <RetornoPagamento onConferido={recarregarAportes} />}
                             <KpisInvestimentos aportes={painelAportes.contratos} />
                             <div className="elev-row elev-investimentos-linha">
-                                <ContratosCard aportes={painelAportes.todos} carregando={painelAportes.carregando} erro={painelAportes.erro} exemplo={painelAportes.exemplo} />
+                                <ContratosCard
+                                    aportes={painelAportes.todos}
+                                    carregando={painelAportes.carregando}
+                                    erro={painelAportes.erro}
+                                    exemplo={painelAportes.exemplo}
+                                    pagamentoOnline={painelAportes.pagamentoOnline}
+                                />
                                 <NovoAporteCard
                                     ref={cartaoAporte}
                                     consultor={painelAportes.consultor}
                                     previa={usuario.perfil !== "usuario"}
+                                    pagamentoOnline={painelAportes.pagamentoOnline}
                                     onSalvo={() => void painelAportes.recarregar()}
                                 />
                             </div>

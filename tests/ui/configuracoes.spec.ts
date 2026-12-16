@@ -35,7 +35,10 @@ test.describe("Configurações — investidor (Igor)", () => {
         await expect(page).toHaveURL(/\/configuracoes$/);
 
         await page.goto("/");
-        await page.getByRole("button", { name: "Notificações", exact: true }).first().click();
+        // o sino abre a lista de avisos; "Preferências" leva a Configurações › Notificações
+        await page.locator(".elev-sino:visible").getByRole("button", { name: /^Notificações/ }).click();
+        await expect(page.locator(".elev-sino-painel")).toContainText("Notificações");
+        await page.getByRole("button", { name: "Preferências" }).click();
         await expect(page).toHaveURL(/\/configuracoes#notificacoes$/);
         await expect(secao(page, "Notificações")).toBeInViewport();
 
