@@ -108,7 +108,7 @@ export const Login = () => {
 
                         <Button type="submit" label="Entrar" loading={entrando} className="elev-btn-light elev-login-entrar" />
 
-                        <p className="elev-login-rodape">Ainda não tem conta? Peça o link de cadastro a um consultor ELEV.</p>
+                        <p className="elev-login-rodape">Ainda não tem conta? Peça o link de cadastro a quem já investe na ELEV.</p>
                     </form>
                 )}
 

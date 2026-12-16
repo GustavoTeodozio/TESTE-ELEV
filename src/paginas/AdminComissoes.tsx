@@ -66,7 +66,7 @@ const DistribuicaoAporte = ({ aporte }: { aporte: Aporte }) => {
                     <h2 className="elev-card-title">{titulo}</h2>
                     <p className="elev-muted elev-card-sub">
                         Aporte em {dataBr(aporte.dataAporte)} · rendimento de {reais(aporte.rendimentoMensalCentavos)} por mês ·{" "}
-                        {aporte.captadorNome ? `executivo ${aporte.captadorNome}` : "direto ELEV, sem consultor (sem comissão)"}
+                        {aporte.captadorNome ? `executivo ${aporte.captadorNome}` : "direto ELEV, sem indicador (sem comissão)"}
                     </p>
                 </div>
                 <span className="elev-pilula is-ouro">Simulação</span>

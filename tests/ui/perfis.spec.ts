@@ -36,53 +36,45 @@ const itensDoMenu = async (page: import("@playwright/test").Page) => {
   return nomes;
 };
 
-test.describe("Investidor (perfil usuário)", () => {
+test.describe("Investidor que só investia (Igor): perfil único", () => {
   test.use({ storageState: estadoDe("usuario") });
 
-  test("“Indique agora” no menu explica como virar consultor", async ({ page }, info) => {
+  test("o menu lateral mostra o próprio link de indicação", async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "o cartão do menu só aparece no computador");
     await page.goto("/");
-    await menu(page).getByRole("button", { name: "Indique agora" }).click();
-    const dialogo = page.getByRole("dialog", { name: "Indique e ganhe" });
-    await expect(dialogo).toContainText("20% do rendimento");
-    await expect(dialogo).toContainText("a conta precisa ser de consultor");
+    const cartao = menu(page).getByRole("region", { name: "Seu link de indicação" });
+    await expect(cartao).toContainText("/convite/");
+    await expect(menu(page).getByRole("button", { name: "Indique agora" })).toHaveCount(0);
     expect(await axe(page)).toEqual([]);
-    await dialogo.getByRole("button", { name: "Entendi" }).click();
-    await expect(dialogo).toBeHidden();
   });
 
-  test("menu não mostra Minha equipe", async ({ page }) => {
+  test("menu mostra Minha equipe", async ({ page }) => {
     const nomes = await itensDoMenu(page);
     expect(nomes).toContain("Meus investimentos");
-    expect(nomes.join("|")).not.toMatch(/equipe/i);
+    expect(nomes).toContain("Minha equipe");
   });
 
-  test("abrir /equipe pela URL mostra acesso restrito e a API responde 403", async ({
+  test("Minha equipe abre sem indicados, com o link e o aviso de comissão guardada; a área admin segue fechada", async ({
     page,
   }, info) => {
     await page.goto("/equipe");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Acesso restrito" }),
-    ).toBeVisible();
-    await expect(page.getByRole("tree")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Minha equipe" })).toBeVisible();
+    await expect(page.getByText("Você ainda não tem indicados.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Link de indicação" })).toHaveValue(/\/convite\/[\w-]+$/);
+    await expect(page.getByText("Suas comissões ficam guardadas até a ELEV liberar a sua conta.")).toBeVisible();
+    expect(await axe(page)).toEqual([]);
     await page.screenshot({
-      path: `test-results/telas/${info.project.name}/equipe-bloqueada.png`,
+      path: `test-results/telas/${info.project.name}/equipe-investidor.png`,
       fullPage: true,
     });
-    for (const rota of [
-      "/api/equipe",
-      "/api/equipe/links",
-      "/api/equipe/comissoes",
-    ]) {
-      expect((await page.request.get(rota)).status(), rota).toBe(403);
+    for (const rota of ["/api/equipe", "/api/equipe/links", "/api/equipe/comissoes"]) {
+      expect((await page.request.get(rota)).status(), rota).toBe(200);
     }
-    expect((await page.request.get("/api/admin/solicitacoes")).status()).toBe(
-      403,
-    );
+    expect((await page.request.get("/api/admin/solicitacoes")).status()).toBe(403);
   });
 });
 
-test.describe("Consultora Ana (A) e consultor Bruno (B)", () => {
+test.describe("Ana (A) e Bruno (B), que já indicam", () => {
   test("A vê B no nível 1 e C no nível 2, e copia os dois links", async ({
     page,
     context,
@@ -112,13 +104,14 @@ test.describe("Consultora Ana (A) e consultor Bruno (B)", () => {
       .click();
     await expect(arvore).toContainText("Carla Campos");
 
-    // um link só: quem abre escolhe investir ou ser consultor
+    // um link só, e a comissão de Ana já está liberada (ela era consultora)
     await expect(
       page.getByRole("textbox", { name: "Link de indicação" }),
     ).toHaveValue(/\/convite\/[\w-]+$/);
     await expect(
       page.getByRole("textbox", { name: /Convidar consultor|Indicar investidor/ }),
     ).toHaveCount(0);
+    await expect(page.getByText("Suas comissões ficam guardadas")).toHaveCount(0);
     if (info.project.name === "desktop") {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       // o cartão da página e o atalho do menu lateral copiam o mesmo link
@@ -187,7 +180,7 @@ test.describe("Consultora Ana (A) e consultor Bruno (B)", () => {
     });
   });
 
-  test("consultor não abre a área administrativa", async ({ page }) => {
+  test("quem indica não abre a área administrativa", async ({ page }) => {
     await page.goto("/admin/cadastros");
     await expect(
       page.getByRole("heading", { level: 1, name: "Acesso restrito" }),
@@ -224,18 +217,9 @@ test.describe("Convite público", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Crie sua conta ELEV" }),
     ).toBeVisible();
-    // sem escolher investir ou ser consultor, não envia
-    await page.getByRole("button", { name: "Enviar cadastro" }).click();
-    await expect(page.locator("#convite-escolha-erro")).toHaveText(
-      "Escolha se você quer investir ou ser consultor.",
-    );
-    await page.getByRole("radio", { name: /Quero investir/ }).check();
-    await expect(page.getByRole("radio", { name: /Quero investir/ })).toBeChecked();
-    await expect(page.locator("#convite-escolha-erro")).toHaveCount(0);
-    await expect(
-      page.getByText("Ana Albuquerque será seu consultor"),
-    ).toBeVisible();
-    await expect(page.getByText("Ana Albuquerque").first()).toBeVisible();
+    // perfil único: o formulário não pergunta mais "investir ou ser consultor"
+    await expect(page.getByRole("radio")).toHaveCount(0);
+    await expect(page.getByText("Você foi indicado(a) por Ana Albuquerque")).toBeVisible();
     expect(await axe(page)).toEqual([]);
     expect(await elementosForaDaTela(page), "elementos saindo da tela").toEqual(
       [],
@@ -591,7 +575,7 @@ const cpfValido = (base: string) => {
 test.describe("Link geral da ELEV", () => {
   test.describe("público", () => {
     test.use({ storageState: SEM_SESSAO });
-    test("página pública do link único da ELEV: a pessoa escolhe, cabe na tela e passa no axe", async ({
+    test("página pública do link único da ELEV: sem escolha de perfil, cabe na tela e passa no axe", async ({
       page,
       browser,
     }, info) => {
@@ -608,10 +592,7 @@ test.describe("Link geral da ELEV", () => {
         page.getByRole("heading", { level: 1, name: "Crie sua conta ELEV" }),
       ).toBeVisible();
       await expect(page.locator(".elev-acesso-selo")).toHaveText("Cadastro na ELEV");
-      await page.getByRole("radio", { name: /Quero ser consultor/ }).check();
-      await expect(page.getByRole("radio", { name: /Quero ser consultor/ })).toBeChecked();
-      await page.getByRole("radio", { name: /Quero investir/ }).check();
-      await expect(page.getByRole("radio", { name: /Quero investir/ })).toBeChecked();
+      await expect(page.getByRole("radio")).toHaveCount(0);
       await expect(page.getByText("convidado(a) por")).toHaveCount(0);
       expect(await axe(page)).toEqual([]);
       expect(
@@ -630,7 +611,7 @@ test.describe("Link geral da ELEV", () => {
   test.describe("admin", () => {
     test.use({ storageState: estadoDe("admin") });
 
-    test("copia o link único, pessoa escolhe investir e o admin aprova escolhendo o captador", async ({
+    test("copia o link único, a pessoa se cadastra e o admin aprova passando para outra pessoa da rede", async ({
       page,
       browser,
     }, info) => {
@@ -685,7 +666,6 @@ test.describe("Link geral da ELEV", () => {
         ),
       });
       await pub.getByText("e autorizo o tratamento dos meus dados").click();
-      await pub.getByRole("radio", { name: /Quero investir/ }).check();
       await pub.getByRole("button", { name: "Enviar cadastro" }).click();
       await expect(
         pub.getByRole("heading", { name: "Cadastro enviado" }),
@@ -696,17 +676,16 @@ test.describe("Link geral da ELEV", () => {
       await page.reload();
       const linha = page.getByRole("row").filter({ hasText: "Gabriel Geral" });
       await expect(linha).toContainText("Link geral da ELEV");
-      await expect(linha).toContainText("Investidor");
       await linha
         .getByRole("button", { name: "Analisar cadastro de Gabriel Geral" })
         .click();
       const dialogo = page.getByRole("dialog", {
         name: "Cadastro de Gabriel Geral",
       });
-      await expect(dialogo).toContainText("Cadastro de investidores (ELEV)");
-      // consultor é opcional: sem escolher, o investidor fica com o admin dono do link (que recebe a comissão)
+      await expect(dialogo).toContainText("Link geral da ELEV");
+      // passar é opcional: sem escolher, a pessoa fica com o admin dono do link (que recebe a comissão)
       await expect(
-        dialogo.getByLabel("Passar para um consultor (opcional)"),
+        dialogo.getByLabel("Passar para outra pessoa da rede (opcional)"),
       ).toBeVisible();
       await expect(dialogo).toContainText(/Fica com .+ \(admin\)/);
       await expect(

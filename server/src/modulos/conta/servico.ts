@@ -10,7 +10,7 @@ import { conferirSenha, gerarHashSenha } from "../../shared/senha";
 import { agoraIso, hojeIso } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
 import { UFS } from "../cadastros/dados-pessoais";
-import { mascararChave, saldoDoInvestidor } from "../saques/servico";
+import { mascararChave, saldoParaSaque } from "../saques/servico";
 
 /**
  * Configurações da conta (todos os perfis): perfil, senha, aparelhos conectados, chave Pix preferida,
@@ -271,7 +271,7 @@ export const pedirAoTitular = async (ctx: Contexto, eu: UsuarioSessao, tipo: Tip
     if (tipo === "encerramento" && eu.perfil === "usuario") {
         const ativos = await ctx.db.selectFrom("aportes_simulados").select("id").where("investidor_id", "=", eu.id).where("vencimento", ">", hojeIso()).executeTakeFirst();
         if (ativos) throw conflito("contratos_ativos", "Você ainda tem contratos ativos. O encerramento só é possível depois do último vencimento.");
-        const saldo = await saldoDoInvestidor(ctx.db, eu.id);
+        const saldo = await saldoParaSaque(ctx.db, eu.id);
         if (saldo.disponivelCentavos > 0) throw conflito("saldo_a_receber", "Você ainda tem saldo a receber. Peça o saque antes de encerrar a conta.");
         const emAberto = await ctx.db.selectFrom("saques").select("id").where("usuario_id", "=", eu.id).where("status", "in", ["pendente", "aprovado"]).executeTakeFirst();
         if (emAberto) throw conflito("saque_em_aberto", "Você tem um saque em andamento. Aguarde o pagamento para encerrar a conta.");

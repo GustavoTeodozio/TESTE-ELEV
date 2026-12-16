@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { abrirPagina, irPara } from "./helpers";
 import { estadoDe } from "./personas";
 
-// aporte é do investidor (consultor não registra aporte)
+// aporte do investidor Igor (quem indica também investe: perfil único)
 test.use({ storageState: estadoDe("usuario") });
 
 const cartao = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Novo aporte" });
@@ -25,7 +25,7 @@ test.describe("Novo aporte em Meus investimentos", () => {
             await expect(cartao(page).getByLabel(removido, { exact: true }), `campo "${removido}" não deve existir`).toHaveCount(0);
         }
         await expect(cartao(page)).not.toContainText("Comissões");
-        // o consultor de Igor aparece na prévia
+        // quem indicou Igor aparece na prévia
         await expect(cartao(page)).toContainText("Carla");
     });
 

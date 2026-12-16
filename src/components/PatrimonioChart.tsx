@@ -48,7 +48,7 @@ export const PatrimonioChart = ({
 }) => {
     const dia = hoje.toDateString();
     const { pontos, data, options, atual, principal } = useMemo(() => {
-        // exemplo (admin e consultor): mantém os meses no eixo, mas a linha fica reta em zero
+        // exemplo (admin): mantém os meses no eixo, mas a linha fica reta em zero
         const pontos = serieCarteira(aportes, hoje).map((p) => (exemplo ? { ...p, valor: 0 } : p));
         const labels = pontos.map((p) => p.rotulo);
         const valores = pontos.map((p) => p.valor);

@@ -28,9 +28,8 @@ type ItemMenu = {
     foraDoMenu?: boolean;
 };
 
-const PADRAO: Perfil[] = ["consultor", "usuario"];
-/** Telas do investidor: o admin também abre, para ver o que investidores e consultores veem (dados de exemplo). */
-const AREA_INVESTIDOR: Perfil[] = ["admin", ...PADRAO];
+/** Telas do investidor (perfil único: toda conta que não é admin). O admin também abre, para ver o que o investidor vê. */
+const AREA_INVESTIDOR: Perfil[] = ["admin", "usuario"];
 
 /** Catálogo único do menu: lateral, barra de abas e folha "Mais" saem daqui, filtrados pelo perfil. */
 export const MENU: ItemMenu[] = [
@@ -44,7 +43,7 @@ export const MENU: ItemMenu[] = [
     { id: "overview", caminho: "/", icon: "pi pi-home", label: "Visão geral", curto: "Visão geral", perfis: AREA_INVESTIDOR },
     { id: "investimentos", caminho: "/investimentos", icon: "pi pi-wallet", label: "Meus investimentos", curto: "Investimentos", perfis: AREA_INVESTIDOR },
     { id: "rentabilidade", caminho: "/rentabilidade", icon: "pi pi-chart-line", label: "Rentabilidade", curto: "Rentabilidade", perfis: AREA_INVESTIDOR },
-    { id: "equipe", caminho: "/equipe", icon: "pi pi-users", label: "Minha equipe", curto: "Equipe", perfis: ["consultor"] },
+    { id: "equipe", caminho: "/equipe", icon: "pi pi-users", label: "Minha equipe", curto: "Equipe", perfis: ["usuario"] },
     { id: "simulador", caminho: "/simulador", icon: "pi pi-calculator", label: "Simulador", curto: "Simulador", perfis: AREA_INVESTIDOR },
     { id: "extratos", caminho: "/extratos", icon: "pi pi-list", label: "Extratos", curto: "Extratos", perfis: AREA_INVESTIDOR },
     { id: "saque", caminho: "/saque", icon: "pi pi-arrow-down", label: "Saque agora", curto: "Saque", perfis: AREA_INVESTIDOR, foraDoMenu: true },
@@ -57,8 +56,8 @@ export const MENU: ItemMenu[] = [
 export type GrupoMenu = { id: "admin" | "investidor"; titulo: string | null; icone: string; itens: ItemMenu[] };
 
 /**
- * Menu em blocos. Para o admin: "Administração" (telas só dele) e "Área do investidor" (o que investidores e
- * consultores veem). Os outros perfis têm um bloco só, sem título.
+ * Menu em blocos. Para o admin: "Administração" (telas só dele) e "Área do investidor" (o que o investidor vê).
+ * O investidor tem um bloco só, sem título.
  */
 export const gruposDoMenu = (perfil: Perfil): GrupoMenu[] => {
     const itens = menuDoPerfil(perfil);

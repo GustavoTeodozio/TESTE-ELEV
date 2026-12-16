@@ -9,40 +9,40 @@ const PROFUNDIDADE_MAXIMA = 1000;
 
 /**
  * Confere se `indicadorId` pode ser o indicador da conta `contaId`:
- * precisa ser um consultor ou administrador ativo (o admin é indicador de quem entra pelo link geral e
- * recebe comissão como um consultor), não pode ser a própria conta e não pode criar ciclo
+ * precisa ser uma conta ativa (perfil único: toda conta indica; o admin é indicador de quem entra pelo link geral e
+ * recebe comissão como qualquer conta), não pode ser a própria conta e não pode criar ciclo
  * (a conta não pode estar acima do novo indicador na rede).
  */
 export const validarIndicador = async (db: Banco, a: { contaId: string | null; perfil: Perfil; indicadorId: string | null }) => {
-    // sem indicador: consultor no topo da rede, ou investidor direto da ELEV (aportes sem comissão)
+    // sem indicador: conta direta da ELEV, no topo da rede (os aportes dela não geram comissão)
     if (a.indicadorId === null) return;
     if (a.perfil === "admin") throw erroValidacao({ indicadorId: "Administradores não entram na rede." });
     if (a.contaId && a.indicadorId === a.contaId) throw erroValidacao({ indicadorId: "Uma conta não pode indicar a si mesma." });
 
     const indicador = await db.selectFrom("usuarios").select(["id", "perfil", "status"]).where("id", "=", a.indicadorId).executeTakeFirst();
-    if (!indicador || indicador.perfil === "usuario") throw erroValidacao({ indicadorId: "O indicador precisa ser um consultor ou administrador." });
+    if (!indicador) throw erroValidacao({ indicadorId: "Indicador não encontrado." });
     if (indicador.status !== "ativo") throw erroValidacao({ indicadorId: "O indicador precisa estar com a conta ativa." });
 
     if (a.contaId) {
         const acima = await ascendentes(db, a.indicadorId, PROFUNDIDADE_MAXIMA);
         if (acima.some((c) => c.id === a.contaId)) {
-            throw erroValidacao({ indicadorId: "Esse vínculo criaria um ciclo na rede (a conta já está acima desse consultor)." });
+            throw erroValidacao({ indicadorId: "Esse vínculo criaria um ciclo na rede (a conta já está acima dessa pessoa)." });
         }
     }
 };
 
-/** Sobe a rede a partir de um consultor (sem incluí-lo): [indicador, indicador do indicador, ...]. O admin entra (é o topo: não tem indicador). */
-export const ascendentes = async (db: Banco, consultorId: string, limite: number) => {
+/** Sobe a rede a partir de uma conta (sem incluí-la): [indicador, indicador do indicador, ...]. O admin entra (é o topo: não tem indicador). */
+export const ascendentes = async (db: Banco, contaId: string, limite: number) => {
     const cadeia: { id: string; nome: string }[] = [];
-    let atual = await db.selectFrom("usuarios").select(["indicador_id"]).where("id", "=", consultorId).executeTakeFirst();
-    const vistos = new Set([consultorId]);
+    let atual = await db.selectFrom("usuarios").select(["indicador_id"]).where("id", "=", contaId).executeTakeFirst();
+    const vistos = new Set([contaId]);
     while (atual?.indicador_id && cadeia.length < limite && !vistos.has(atual.indicador_id)) {
         const acima = await db
             .selectFrom("usuarios")
-            .select(["id", "nome", "perfil", "indicador_id"])
+            .select(["id", "nome", "indicador_id"])
             .where("id", "=", atual.indicador_id)
             .executeTakeFirst();
-        if (!acima || acima.perfil === "usuario") break;
+        if (!acima) break;
         cadeia.push({ id: acima.id, nome: acima.nome });
         vistos.add(acima.id);
         atual = acima;
@@ -56,8 +56,8 @@ export type StatusNo = StatusConta | "em_analise";
 export type NoRede = {
     id: string;
     nome: string;
-    /** "usuario" = investidor (sempre folha da árvore); "consultor" pode ter indicados abaixo; "admin" só na rede completa, como raiz. */
-    perfil: "consultor" | "usuario" | "admin";
+    /** "usuario" = conta comum (investe e pode ter indicados abaixo); "admin" só na rede completa, como raiz. */
+    perfil: "usuario" | "admin";
     nivel: number;
     status: StatusNo;
     indicacoesDiretas: number;
@@ -65,7 +65,7 @@ export type NoRede = {
 };
 
 export type Rede = {
-    estatisticas: { indicacoesDiretas: number; totalConsultores: number; totalInvestidores: number; emAnalise: number; profundidade: number };
+    estatisticas: { indicacoesDiretas: number; totalContas: number; emAnalise: number; profundidade: number };
     arvore: NoRede[];
 };
 
@@ -73,7 +73,7 @@ type Linha = { id: string; nome: string; perfil: NoRede["perfil"]; status: Statu
 
 /**
  * Monta a árvore a partir das linhas na ordem em que chegam (a ordem dos filhos segue a das linhas).
- * Na rede completa (administração), "indicações diretas" conta os consultores do topo.
+ * Na rede completa (administração), "indicações diretas" conta as contas do topo.
  */
 const montarArvore = (linhas: Linha[]): Rede => {
     const nos = new Map<string, NoRede>(
@@ -92,8 +92,7 @@ const montarArvore = (linhas: Linha[]): Rede => {
     return {
         estatisticas: {
             indicacoesDiretas: topo.length,
-            totalConsultores: contas.filter((l) => l.perfil === "consultor").length,
-            totalInvestidores: contas.filter((l) => l.perfil === "usuario").length,
+            totalContas: contas.filter((l) => l.perfil === "usuario").length,
             emAnalise: linhas.length - contas.length,
             profundidade: linhas.reduce((m, l) => Math.max(m, l.nivel), 0),
         },
@@ -103,72 +102,62 @@ const montarArvore = (linhas: Linha[]): Rede => {
 
 /**
  * Rede abaixo de `raizId`, com o nível relativo a quem está vendo (indicados diretos = nível 1):
- * os consultores (que podem ter indicados), os investidores de cada um (folhas) e os cadastros
- * enviados pelo link de cada um que ainda esperam aprovação ("em_analise").
+ * todas as contas indicadas, em qualquer nível, e os cadastros enviados pelo link de cada uma
+ * que ainda esperam aprovação ("em_analise").
  * Só nome, nível e status: CPF e documentos ficam na área administrativa.
  * Consulta recursiva (WITH RECURSIVE), igual no SQLite e no Postgres.
  */
 export const redeDe = async (db: Banco, raizId: string): Promise<Rede> => {
-    const { rows: consultores } = await sql<Omit<Linha, "perfil">>`
+    const { rows: contas } = await sql<Omit<Linha, "perfil">>`
         with recursive arvore (id, nivel) as (
-            select id, 1 from usuarios where perfil = 'consultor' and indicador_id = ${raizId}
+            select id, 1 from usuarios where perfil = 'usuario' and indicador_id = ${raizId}
             union all
             select u.id, a.nivel + 1 from usuarios u join arvore a on u.indicador_id = a.id
-            where u.perfil = 'consultor' and a.nivel < ${PROFUNDIDADE_MAXIMA}
+            where u.perfil = 'usuario' and a.nivel < ${PROFUNDIDADE_MAXIMA}
         )
         select u.id, u.nome, u.status, u.indicador_id, a.nivel
         from arvore a join usuarios u on u.id = a.id
         order by a.nivel, u.nome`.execute(db);
 
-    // quem pode ter investidores e cadastros pendurados: quem está vendo (nível 0) e cada consultor da rede
-    const nivelDe = new Map<string, number>([[raizId, 0], ...consultores.map((c) => [c.id, c.nivel] as const)]);
-    const donos = [...nivelDe.keys()];
-    const investidores = await db
-        .selectFrom("usuarios")
-        .select(["id", "nome", "status", "indicador_id"])
-        .where("perfil", "=", "usuario")
-        .where("indicador_id", "in", donos)
-        .orderBy("nome")
-        .execute();
+    // cadastros pendurados em quem está vendo (nível 0) ou em qualquer conta da rede
+    const nivelDe = new Map<string, number>([[raizId, 0], ...contas.map((c) => [c.id, c.nivel] as const)]);
     const pendentes = await db
         .selectFrom("solicitacoes_cadastro")
-        .select(["id", "nome", "perfil_solicitado", "indicador_id"])
+        .select(["id", "nome", "indicador_id"])
         .where("status", "=", "pendente")
-        .where("indicador_id", "in", donos)
+        .where("indicador_id", "in", [...nivelDe.keys()])
         .orderBy("nome")
         .execute();
 
-    const abaixoDe = (indicadorId: string | null) => (nivelDe.get(indicadorId!) ?? 0) + 1;
     return montarArvore([
-        ...consultores.map((c) => ({ ...c, perfil: "consultor" as const })),
-        ...investidores.map((i) => ({ ...i, perfil: "usuario" as const, nivel: abaixoDe(i.indicador_id) })),
+        ...contas.map((c) => ({ ...c, perfil: "usuario" as const })),
         ...pendentes.map((p) => ({
             id: p.id,
             nome: p.nome,
-            perfil: p.perfil_solicitado === "consultor" ? ("consultor" as const) : ("usuario" as const),
+            perfil: "usuario" as const,
             status: "em_analise" as const,
             indicador_id: p.indicador_id,
-            nivel: abaixoDe(p.indicador_id),
+            nivel: (nivelDe.get(p.indicador_id!) ?? 0) + 1,
         })),
     ]);
 };
 
 /**
- * Rede completa (administração): consultores a partir do topo. Um admin que é indicador de alguém (link geral)
- * entra como raiz, com os consultores dele abaixo. Os investidores a tela do admin busca à parte.
+ * Rede completa (administração): as contas a partir do topo. Um admin que é indicador de alguém (link geral)
+ * entra como raiz, com os indicados dele abaixo. As contas sem indicador (diretas da ELEV) também ficam no topo.
  */
 export const redeCompleta = async (db: Banco): Promise<Rede> => {
     const { rows } = await sql<Linha>`
         with recursive arvore (id, nivel) as (
             select c.id, 1 from usuarios c
             where (c.perfil = 'admin' and exists (select 1 from usuarios f where f.indicador_id = c.id))
-               or (c.perfil = 'consultor' and (
+               or (c.perfil = 'usuario' and (
                     c.indicador_id is null
-                    or not exists (select 1 from usuarios p where p.id = c.indicador_id and p.perfil in ('consultor', 'admin'))
+                    or not exists (select 1 from usuarios p where p.id = c.indicador_id)
                ))
             union all
             select u.id, a.nivel + 1 from usuarios u join arvore a on u.indicador_id = a.id
-            where u.perfil = 'consultor' and a.nivel < ${PROFUNDIDADE_MAXIMA}
+            where u.perfil = 'usuario' and a.nivel < ${PROFUNDIDADE_MAXIMA}
         )
         select u.id, u.nome, u.perfil, u.status, u.indicador_id, a.nivel
         from arvore a join usuarios u on u.id = a.id

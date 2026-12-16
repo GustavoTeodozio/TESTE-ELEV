@@ -16,7 +16,7 @@ import { validarIndicador } from "../rede/servico";
 
 type Banco = Kysely<BancoDeDados>;
 
-const PERFIS = ["admin", "consultor", "usuario"] as const;
+const PERFIS = ["admin", "usuario"] as const;
 const idOuNulo = z
     .string()
     .optional()
@@ -30,8 +30,8 @@ export const EsquemaContaManual = EsquemaDadosPessoais.extend({
 });
 
 const EsquemaAtualizacao = z
-    .object({ perfil: z.enum(PERFIS).optional(), indicadorId: idOuNulo.optional() })
-    .refine((v) => v.perfil !== undefined || v.indicadorId !== undefined, "Nada para alterar.");
+    .object({ perfil: z.enum(PERFIS).optional(), indicadorId: idOuNulo.optional(), comissaoLiberada: z.boolean().optional() })
+    .refine((v) => v.perfil !== undefined || v.indicadorId !== undefined || v.comissaoLiberada !== undefined, "Nada para alterar.");
 
 const HORAS_LINK_SENHA = 72;
 
@@ -87,7 +87,7 @@ export const criarContaManual = async (ctx: Contexto, ator: UsuarioSessao, campo
                     consentimento_origem: "declarado_admin",
                 })
                 .execute();
-            if (dados.perfil === "consultor") await garantirConvites(trx, id, ctx.config.CONVITE_DIAS);
+            if (dados.perfil === "usuario") await garantirConvites(trx, id, ctx.config.CONVITE_DIAS);
             await auditar(trx, { atorId: ator.id, acao: "conta.criada_manualmente", alvoTipo: "usuario", alvoId: id, detalhes: { perfil: dados.perfil, indicadorId: dados.indicadorId } });
         });
     } catch (e) {
@@ -151,31 +151,40 @@ export const criarAdministrador = async (ctx: Contexto, ator: UsuarioSessao, cor
     return { contaId: id };
 };
 
-/** Muda perfil e/ou indicador, mantendo a rede consistente (sem ciclos, sem "órfãos"). */
+/** Muda perfil, indicador e/ou a liberação da comissão, mantendo a rede consistente (sem ciclos, sem "órfãos"). */
 export const atualizarConta = async (ctx: Contexto, ator: UsuarioSessao, contaId: string, corpo: unknown) => {
     const pedido = validar(EsquemaAtualizacao, corpo);
     const conta = await ctx.db.selectFrom("usuarios").selectAll().where("id", "=", contaId).executeTakeFirst();
     if (!conta) throw naoEncontrado("Conta não encontrada.");
     const perfil: Perfil = pedido.perfil ?? conta.perfil;
     const indicadorId = pedido.indicadorId !== undefined ? pedido.indicadorId : conta.indicador_id;
+    const comissaoLiberada = pedido.comissaoLiberada !== undefined ? Number(pedido.comissaoLiberada) : conta.comissao_liberada;
 
     if (conta.id === ator.id && perfil !== conta.perfil) throw erroValidacao({ perfil: "Você não pode mudar o próprio perfil." });
     if (perfil === "admin" && indicadorId) throw erroValidacao({ indicadorId: "Administradores não entram na rede." });
-    if (conta.perfil === "consultor" && perfil !== "consultor") {
+    if (perfil === "admin" && pedido.comissaoLiberada !== undefined) throw erroValidacao({ comissaoLiberada: "A comissão é liberada só para contas de investidor." });
+    if (conta.perfil === "usuario" && perfil !== "usuario") {
         const abaixo = await ctx.db.selectFrom("usuarios").select("id").where("indicador_id", "=", conta.id).executeTakeFirst();
         if (abaixo) throw erroValidacao({ perfil: "Esta conta tem indicados na rede. Reatribua os indicados antes de mudar o perfil." });
     }
     await validarIndicador(ctx.db, { contaId: conta.id, perfil, indicadorId });
 
     await ctx.db.transaction().execute(async (trx) => {
-        await trx.updateTable("usuarios").set({ perfil, indicador_id: indicadorId, atualizado_em: agoraIso() }).where("id", "=", conta.id).execute();
-        if (perfil === "consultor") await garantirConvites(trx, conta.id, ctx.config.CONVITE_DIAS);
+        await trx
+            .updateTable("usuarios")
+            .set({ perfil, indicador_id: indicadorId, comissao_liberada: comissaoLiberada, atualizado_em: agoraIso() })
+            .where("id", "=", conta.id)
+            .execute();
+        if (perfil === "usuario") await garantirConvites(trx, conta.id, ctx.config.CONVITE_DIAS);
         await auditar(trx, {
             atorId: ator.id,
             acao: "conta.atualizada",
             alvoTipo: "usuario",
             alvoId: conta.id,
-            detalhes: { de: { perfil: conta.perfil, indicadorId: conta.indicador_id }, para: { perfil, indicadorId } },
+            detalhes: {
+                de: { perfil: conta.perfil, indicadorId: conta.indicador_id, comissaoLiberada: conta.comissao_liberada === 1 },
+                para: { perfil, indicadorId, comissaoLiberada: comissaoLiberada === 1 },
+            },
         });
     });
 };
@@ -195,6 +204,7 @@ export const listarContas = (db: Banco) =>
             "u.origem",
             "u.indicador_id as indicadorId",
             "i.nome as indicadorNome",
+            "u.comissao_liberada as comissaoLiberada",
             "u.documento_id as documentoId",
             "u.criado_em as criadoEm",
         ])

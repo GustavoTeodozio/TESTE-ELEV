@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Contexto, UsuarioSessao } from "../../contexto";
 import type { TabelaAportes, TabelaComissoes } from "../../db/tipos";
 import { auditar } from "../../shared/auditoria";
-import { erroValidacao, naoEncontrado, proibido } from "../../shared/erros";
+import { erroValidacao, naoEncontrado } from "../../shared/erros";
 import { novoId } from "../../shared/ids";
 import { agoraIso, dataValida, hojeIso, somarMeses } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
@@ -34,12 +34,11 @@ const cadeiaRemunerada = async (ctx: Contexto, captadorId: string): Promise<Bene
 /**
  * Registra um aporte SIMULADO e o retrato das comissões que ele geraria.
  * Nenhum valor é cobrado nem pago (modo de simulação).
- * - Investidor (perfil usuário): sempre para si mesmo.
+ * - Conta comum (perfil usuário, toda conta que não é admin): sempre para si mesma.
  * - Administrador: para o investidor escolhido.
  */
 export const criarAporteSimulado = async (ctx: Contexto, ator: UsuarioSessao, corpo: unknown) => {
     const pedido = validar(EsquemaAporte, corpo);
-    if (ator.perfil === "consultor") throw proibido("Consultores não registram aportes. Use o link de indicação de investidor.");
     const investidorId = ator.perfil === "usuario" ? ator.id : pedido.investidorId;
     if (!investidorId) throw erroValidacao({ investidorId: "Escolha o investidor." });
 
@@ -130,7 +129,6 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
         .executeTakeFirst();
     if (!a) throw naoEncontrado("Aporte não encontrado.");
     if (ator.perfil === "usuario" && a.investidor_id !== ator.id) throw naoEncontrado("Aporte não encontrado.");
-    if (ator.perfil === "consultor") throw proibido();
 
     const rendimentoMensal = aplicarBps(a.principal_centavos, a.taxa_investidor_mes_bps); // taxa gravada no aporte
     const base = {
@@ -162,15 +160,18 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
 
 /** Investidor: os próprios aportes. Administração: todos, com comissões. */
 export const listarAportes = async (ctx: Contexto, ator: UsuarioSessao) => {
-    if (ator.perfil === "consultor") throw proibido();
     let q = ctx.db.selectFrom("aportes_simulados").select("id").orderBy("criado_em", "desc");
     if (ator.perfil === "usuario") q = q.where("investidor_id", "=", ator.id);
     const ids = await q.execute();
     return Promise.all(ids.map((r) => detalharAporte(ctx, r.id, ator)));
 };
 
-/** Consultor: as comissões simuladas em que ele é beneficiário (sem dados pessoais do investidor). */
+/**
+ * Minha equipe: as comissões em que a conta é beneficiária (sem dados pessoais do investidor).
+ * `liberada` falso: o administrador ainda não liberou a comissão desta conta; os valores aparecem, mas não entram no saque.
+ */
 export const comissoesDoConsultor = async (ctx: Contexto, consultorId: string) => {
+    const conta = await ctx.db.selectFrom("usuarios").select("comissao_liberada").where("id", "=", consultorId).executeTakeFirstOrThrow();
     const linhas = await ctx.db
         .selectFrom("comissoes_simuladas as c")
         .innerJoin("aportes_simulados as a", "a.id", "c.aporte_id")
@@ -189,5 +190,5 @@ export const comissoesDoConsultor = async (ctx: Contexto, consultorId: string) =
         captadorNome: l.captador_nome,
         ...formatarComissao(l),
     }));
-    return { itens, totalCicloCentavos: itens.reduce((s, i) => s + i.totalCentavos, 0) };
+    return { itens, totalCicloCentavos: itens.reduce((s, i) => s + i.totalCentavos, 0), liberada: conta.comissao_liberada === 1 };
 };

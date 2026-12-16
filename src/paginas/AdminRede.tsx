@@ -17,7 +17,7 @@ const chaveMes = (iso: string) => {
     return a * 12 + m - 1;
 };
 
-/** Números de cada consultor: investidores que captou, capital desses aportes e a comissão que cai neste mês. */
+/** Números de cada pessoa da rede: investidores que captou, capital desses aportes e a comissão que cai neste mês. */
 type Numeros = { investidores: number; capital: number; comissaoMes: number };
 
 const numerosPorConsultor = (contas: Conta[], aportes: Aporte[], hoje = new Date()) => {
@@ -43,18 +43,29 @@ const numerosPorConsultor = (contas: Conta[], aportes: Aporte[], hoje = new Date
 
 const VAZIO: Numeros = { investidores: 0, capital: 0, comissaoMes: 0 };
 
-/** Investidor na árvore: a conta e o capital em contratos ativos. */
-type InvestidorRede = { id: string; nome: string; status: Conta["status"]; capital: number };
-/** Investidores por consultor captador (chave "" = direto ELEV, sem consultor). */
-const investidoresPorConsultor = (contas: Conta[], aportes: Aporte[]) => {
+/** Investidor na árvore (folha): a conta e o capital em contratos ativos. */
+type InvestidorRede = { id: string; nome: string; status: NoRede["status"]; capital: number };
+type Arvore = { nos: NoRede[]; folhas: Map<string, InvestidorRede[]> };
+
+/**
+ * Perfil único: a árvore do servidor traz todas as contas. Quem tem indicados (ou é admin) segue como nó;
+ * quem ainda não indicou ninguém vira folha embaixo de quem o indicou (chave "" = direto ELEV, sem indicador).
+ */
+const separarFolhas = (arvore: NoRede[], aportes: Aporte[]): Arvore => {
     const capital = new Map<string, number>();
     for (const a of aportes) if (a.investidorId && a.status !== "aguardando_pagamento") capital.set(a.investidorId, (capital.get(a.investidorId) ?? 0) + a.principalCentavos);
-    const mapa = new Map<string, InvestidorRede[]>();
-    for (const c of contas.filter((x) => x.perfil === "usuario").sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"))) {
-        const chave = c.indicadorId ?? "";
-        mapa.set(chave, [...(mapa.get(chave) ?? []), { id: c.id, nome: c.nome, status: c.status, capital: capital.get(c.id) ?? 0 }]);
-    }
-    return mapa;
+    const folhas = new Map<string, InvestidorRede[]>();
+    const percorrer = (nos: NoRede[], paiId: string): NoRede[] =>
+        nos.flatMap((no) => {
+            if (no.perfil === "usuario" && no.filhos.length === 0) {
+                folhas.set(paiId, [...(folhas.get(paiId) ?? []), { id: no.id, nome: no.nome, status: no.status, capital: capital.get(no.id) ?? 0 }]);
+                return [];
+            }
+            return [{ ...no, filhos: percorrer(no.filhos, no.id) }];
+        });
+    const nos = percorrer(arvore, "");
+    for (const lista of folhas.values()) lista.sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+    return { nos, folhas };
 };
 const bate = (nome: string, termo: string) => nome.toLocaleLowerCase("pt-BR").includes(termo);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -63,7 +74,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 type Linha = { no: NoRede; pai: NoRede | null };
 const achatar = (nos: NoRede[], pai: NoRede | null = null): Linha[] => nos.flatMap((no) => [{ no, pai }, ...achatar(no.filhos, no)]);
 
-/** Só os ramos que levam a um nome (de consultor ou de investidor) que bate com a busca. */
+/** Só os ramos que levam a um nome (de quem tem indicados ou de um investidor) que bate com a busca. */
 const filtrar = (nos: NoRede[], termo: string, invs: Map<string, InvestidorRede[]>): NoRede[] =>
     nos.flatMap((no) => {
         const filhos = filtrar(no.filhos, termo, invs);
@@ -75,8 +86,8 @@ const useDadosDaRede = () => {
     const contas = useApi(() => api<{ itens: Conta[] }>("GET", "/admin/contas"));
     const aportes = useApi(() => api<{ itens: Aporte[] }>("GET", "/aportes"));
     const numeros = useMemo(() => numerosPorConsultor(contas.dados?.itens ?? [], aportes.dados?.itens ?? []), [contas.dados, aportes.dados]);
-    const investidores = useMemo(() => investidoresPorConsultor(contas.dados?.itens ?? [], aportes.dados?.itens ?? []), [contas.dados, aportes.dados]);
-    return { rede, contas, aportes, numeros, investidores };
+    const separada = useMemo(() => separarFolhas(rede.dados?.arvore ?? [], aportes.dados?.itens ?? []), [rede.dados, aportes.dados]);
+    return { rede, contas, aportes, numeros, arvore: separada.nos, investidores: separada.folhas };
 };
 
 const csv = (linhas: (string | number)[][]) => linhas.map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
@@ -97,7 +108,7 @@ export const BotaoExportarRede = () => {
                 const n = numeros.get(no.id) ?? VAZIO;
                 return [no.nome, no.nivel, pai?.nome ?? "—", no.status === "ativo" ? "Ativa" : "Inativa", no.indicacoesDiretas, n.investidores, (n.capital / 100).toFixed(2).replace(".", ",")];
             });
-            const conteudo = csv([["Consultor", "Nível", "Indicado por", "Conta", "Consultores diretos", "Investidores captados", "Capital captado (R$)"], ...linhas]);
+            const conteudo = csv([["Nome", "Nível", "Indicado por", "Conta", "Indicados diretos", "Investidores captados", "Capital captado (R$)"], ...linhas]);
             baixarArquivo(`rede-elev-${new Date().toISOString().slice(0, 10)}.csv`, new Blob(["﻿" + conteudo], { type: "text/csv;charset=utf-8" }));
         } finally {
             setGerando(false);
@@ -106,20 +117,19 @@ export const BotaoExportarRede = () => {
     return <Button label="Exportar rede" icon="pi pi-download" outlined className="elev-btn-ouro elev-btn-acao" loading={gerando} onClick={() => void exportar()} />;
 };
 
-/** Rede completa (administrador): todos os consultores, quem indicou quem e os números de cada um. */
+/** Rede completa (administrador): todas as contas, quem indicou quem e os números de cada um. */
 export const AdminRede = () => {
-    const { rede, contas, numeros, investidores: invs } = useDadosDaRede();
+    const { rede, contas, numeros, arvore, investidores: invs } = useDadosDaRede();
     const [busca, setBusca] = useState("");
     const [abertos, setAbertos] = useState<Set<string> | "todos" | null>(null);
     const [selecionado, setSelecionado] = useState<string | null>(null);
 
-    const arvore = rede.dados?.arvore ?? [];
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
     const visiveis = termo ? filtrar(arvore, termo, invs) : arvore;
-    // na busca, só os investidores com o nome procurado (ou todos, se o consultor bateu)
-    const investidoresDe = (consultor: NoRede | null) => {
-        const lista = invs.get(consultor?.id ?? "") ?? [];
-        return !termo || (consultor && bate(consultor.nome, termo)) ? lista : lista.filter((i) => bate(i.nome, termo));
+    // na busca, só os investidores com o nome procurado (ou todos, se quem os indicou bateu)
+    const investidoresDe = (pai: NoRede | null) => {
+        const lista = invs.get(pai?.id ?? "") ?? [];
+        return !termo || (pai && bate(pai.nome, termo)) ? lista : lista.filter((i) => bate(i.nome, termo));
     };
     const diretos = investidoresDe(null);
     const diretoAberto = !!termo || abertos === "todos" || (abertos !== null && abertos.has("direto"));
@@ -140,16 +150,16 @@ export const AdminRede = () => {
     const investidores = (contas.dados?.itens ?? []).filter((c) => c.perfil === "usuario" && c.status === "ativo");
     const comCaptador = investidores.filter((c) => c.indicadorId).length;
     const e = rede.dados?.estatisticas;
-    const ativos = todas.filter((l) => l.no.perfil === "consultor" && l.no.status === "ativo").length;
+    const indicam = todas.filter((l) => l.no.perfil === "usuario" && l.no.status === "ativo").length;
 
     if (rede.erro) return <Message severity="error" text={rede.erro} />;
 
     return (
         <>
             <section aria-label="Indicadores da rede" className="elev-row elev-kpis elev-kpis-visao elev-kpis-rede">
-                <KpiCard label="Consultores" value={rede.dados ? String(ativos) : "…"} icon="pi pi-users" contexto="ativos na rede" />
-                <KpiCard label="Investidores" value={contas.dados ? String(comCaptador) : "…"} icon="pi pi-user-plus" contexto="com executivo" />
-                <KpiCard label="Direto ELEV" value={contas.dados ? String(investidores.length - comCaptador) : "…"} icon="pi pi-building" contexto="investidores sem consultor" />
+                <KpiCard label="Com indicados" value={rede.dados ? String(indicam) : "…"} icon="pi pi-users" contexto="contas ativas que já indicaram" />
+                <KpiCard label="Investidores" value={contas.dados ? String(comCaptador) : "…"} icon="pi pi-user-plus" contexto="com indicador" />
+                <KpiCard label="Direto ELEV" value={contas.dados ? String(investidores.length - comCaptador) : "…"} icon="pi pi-building" contexto="investidores sem indicador" />
                 <KpiCard label="Profundidade máxima" value={e ? plural(e.profundidade, "nível", "níveis") : "…"} icon="pi pi-sitemap" />
             </section>
 
@@ -159,15 +169,15 @@ export const AdminRede = () => {
                         <h2 className="elev-card-title" id="titulo-rede">
                             Rede completa
                         </h2>
-                        <span className="elev-muted elev-card-sub">Começa nos consultores do topo</span>
+                        <span className="elev-muted elev-card-sub">Começa em quem está no topo</span>
                     </div>
                     <div className="elev-rede-busca">
                         <span className="elev-rede-busca-campo">
                             <i className="pi pi-search" aria-hidden="true" />
                             <label htmlFor="busca-rede" className="p-hidden-accessible">
-                                Buscar consultor ou investidor por nome
+                                Buscar pessoa da rede por nome
                             </label>
-                            <InputText id="busca-rede" type="search" placeholder="Buscar consultor ou investidor" value={busca} onChange={(ev) => setBusca(ev.target.value)} />
+                            <InputText id="busca-rede" type="search" placeholder="Buscar por nome" value={busca} onChange={(ev) => setBusca(ev.target.value)} />
                         </span>
                         <Button
                             type="button"
@@ -205,7 +215,7 @@ export const AdminRede = () => {
                                             </span>
                                             <span className="elev-rede-texto">
                                                 <span className="elev-forte">Direto ELEV</span>
-                                                <span className="elev-muted">{plural(diretos.length, "investidor sem consultor", "investidores sem consultor")}</span>
+                                                <span className="elev-muted">{plural(diretos.length, "investidor sem indicador", "investidores sem indicador")}</span>
                                             </span>
                                         </span>
                                     </div>
@@ -220,10 +230,10 @@ export const AdminRede = () => {
                             )}
                         </ul>
                     ) : (
-                        <p className="elev-vazio">{termo ? "Ninguém com esse nome na rede." : "Nenhum consultor cadastrado ainda."}</p>
+                        <p className="elev-vazio">{termo ? "Ninguém com esse nome na rede." : "Ninguém na rede ainda."}</p>
                     )}
                     <p className="elev-sr" aria-live="polite">
-                        {termo ? plural(achatar(visiveis).length, "consultor encontrado", "consultores encontrados") : ""}
+                        {termo ? plural(achatar(visiveis).length, "pessoa encontrada", "pessoas encontradas") : ""}
                     </p>
                 </section>
 
@@ -253,8 +263,7 @@ const ItemRede = ({
     const invs = investidoresDe(no);
     const temFilhos = no.filhos.length > 0 || invs.length > 0;
     const abre = temFilhos && aberto(no);
-    const n = numeros.get(no.id) ?? VAZIO;
-    const meta = [no.perfil === "admin" ? "Admin · link geral" : `Nível ${no.nivel}`, no.indicacoesDiretas ? plural(no.indicacoesDiretas, "consultor", "consultores") : null, plural(n.investidores, "investidor", "investidores")]
+    const meta = [no.perfil === "admin" ? "Admin · link geral" : `Nível ${no.nivel}`, no.indicacoesDiretas ? plural(no.indicacoesDiretas, "indicado", "indicados") : null]
         .filter(Boolean)
         .join(" · ");
     const ativo = selecionado === no.id;
@@ -327,12 +336,8 @@ const DetalheConsultor = ({ linha: { no, pai }, numeros }: { linha: Linha; numer
         </div>
         <dl className="elev-rede-numeros">
             <div>
-                <dt>Consultores diretos</dt>
+                <dt>Indicados diretos</dt>
                 <dd>{no.indicacoesDiretas}</dd>
-            </div>
-            <div>
-                <dt>Investidores captados</dt>
-                <dd>{numeros.investidores}</dd>
             </div>
             <div>
                 <dt>Capital captado</dt>

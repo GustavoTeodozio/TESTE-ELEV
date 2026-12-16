@@ -1,14 +1,15 @@
-export type Perfil = "admin" | "consultor" | "usuario";
+/** "usuario": toda conta que não é admin (perfil único: investe e indica); na tela aparece como "Investidor". */
+export type Perfil = "admin" | "usuario";
 export type Usuario = { id: string; nome: string; email: string; perfil: Perfil };
 
 /**
- * `perfil` "usuario" = investidor (folha); "admin" só na rede completa, como raiz de quem entrou pelo link geral.
+ * `perfil` "usuario" = conta comum (investe e pode ter indicados); "admin" só na rede completa, como raiz de quem entrou pelo link geral.
  * `em_analise` = cadastro enviado pelo link, ainda não aprovado pelo admin.
  */
 export type NoRede = {
     id: string;
     nome: string;
-    perfil: "consultor" | "usuario" | "admin";
+    perfil: "usuario" | "admin";
     nivel: number;
     status: "ativo" | "inativo" | "em_analise";
     indicacoesDiretas: number;
@@ -16,11 +17,11 @@ export type NoRede = {
 };
 export type Rede = {
     escopo: "propria" | "completa";
-    estatisticas: { indicacoesDiretas: number; totalConsultores: number; totalInvestidores: number; emAnalise: number; profundidade: number };
+    estatisticas: { indicacoesDiretas: number; totalContas: number; emAnalise: number; profundidade: number };
     arvore: NoRede[];
 };
-/** `link` é o link único do consultor (a pessoa escolhe investir ou ser consultor); os outros são os antigos por público. */
-export type LinksConvite = { link: string; validadeLink: string; convidarConsultor: string; indicarInvestidor: string; validade: { consultor: string; investidor: string } };
+/** O link de indicação da conta: quem abre se cadastra já ligado a ela. */
+export type LinksConvite = { link: string; validadeLink: string };
 
 export type Posicao = "captador" | "ascendente_1" | "ascendente_2";
 export type Comissao = {
@@ -42,7 +43,7 @@ export type Aporte = {
     id: string;
     investidorId?: string;
     investidorNome: string;
-    /** null: investidor direto da ELEV, sem consultor (aporte sem comissão). */
+    /** null: investidor direto da ELEV, sem indicador (aporte sem comissão). */
     captadorNome: string | null;
     principalCentavos: number;
     dataAporte: string;
@@ -65,7 +66,7 @@ export type ComissaoConsultor = Comissao & { aporteId: string; dataAporte: strin
 export type Solicitacao = {
     id: string;
     status: "pendente" | "aprovada" | "recusada";
-    perfilSolicitado: "consultor" | "usuario";
+    perfilSolicitado: "usuario";
     nome: string;
     cpf: string;
     email: string;
@@ -100,9 +101,11 @@ export type Conta = {
     indicadorNome: string | null;
     documentoId: string | null;
     criadoEm: string;
+    /** 1 = o admin liberou a comissão desta conta (só então ela entra no saque) */
+    comissaoLiberada: number;
 };
 
-export const NOME_PERFIL: Record<Perfil, string> = { admin: "Administrador", consultor: "Consultor", usuario: "Investidor" };
+export const NOME_PERFIL: Record<Perfil, string> = { admin: "Administrador", usuario: "Investidor" };
 /** "20%", "5%", "0,6%": percentual curto, sem casas decimais sobrando. */
 export const pctCurto = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
@@ -138,8 +141,8 @@ export type MeuSaque = {
     taxaCentavos: number;
     chaves: { tipo: "cpf" | "email"; mascara: string }[];
     pedidos: PedidoSaque[];
-    /** de onde vem o saldo: rendimentos (investidor) ou comissões (consultor) */
-    origem?: "rendimentos" | "comissoes";
+    /** comissões já creditadas e liberadas pelo admin (entram no disponível, junto com rendimentos e capital vencido) */
+    comissoesCentavos?: number;
 };
 export type SaqueNaFila = PedidoSaque & { usuarioId: string; usuarioNome: string; analisadoEm: string | null };
 export type FilaSaques = {

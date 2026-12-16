@@ -30,7 +30,7 @@ test.describe("Painel do investidor (Igor)", () => {
 });
 
 /** Premiações ficam na tela de indicação (Minha equipe), não na Visão geral. */
-test.describe("Premiações (Ana, consultora)", () => {
+test.describe("Premiações (Ana)", () => {
     test.use({ storageState: estadoDe("consultor") });
 
     test("ficam em Minha equipe, bloqueadas, com cadeado e selo “Em breve”; o clique não navega", async ({ page }) => {

@@ -1,3 +1,5 @@
+import type { Generated } from "kysely";
+
 /**
  * Tipos das tabelas, usados pelo Kysely para checar cada consulta.
  * Convenções (iguais no SQLite e no Postgres/Supabase):
@@ -6,7 +8,8 @@
  *  - dinheiro em centavos (inteiro) e taxas em pontos-base (1% = 100 bps).
  */
 
-export type Perfil = "admin" | "consultor" | "usuario";
+/** "usuario": toda conta que não é administrador (investe e indica; na tela, "Investidor"). "consultor" só existiu até a migração 0012. */
+export type Perfil = "admin" | "usuario";
 export type StatusConta = "ativo" | "inativo";
 export type TipoConvite = "consultor" | "investidor";
 export type StatusSolicitacao = "pendente" | "aprovada" | "recusada";
@@ -39,7 +42,7 @@ export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimen
     id: string;
     perfil: Perfil;
     status: StatusConta;
-    /** Consultor que indicou: para consultor, o "pai" na rede; para usuário (investidor), o captador. */
+    /** Quem indicou: o "pai" na rede e o executivo (captador) dos aportes desta conta. */
     indicador_id: string | null;
     senha_hash: string | null;
     documento_id: string | null;
@@ -50,6 +53,8 @@ export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimen
     celular: string | null;
     /** chave Pix que o saque já traz marcada; nula = CPF (ou e-mail, para quem não tem CPF) */
     chave_pix_preferida: "cpf" | "email" | null;
+    /** 1 = o administrador liberou a comissão: só então as comissões entram no saldo de saque. */
+    comissao_liberada: Generated<number>;
 }
 
 export interface TabelaSessoes {
@@ -156,7 +161,8 @@ export interface TabelaSolicitacoes extends ColunasDadosPessoais, ColunasConsent
     convite_id: string | null; // convite de consultor…
     convite_geral_id: string | null; // …ou link geral da ELEV (exatamente um dos dois)
     indicador_id: string | null; // nulo no link geral até o admin escolher na aprovação
-    perfil_solicitado: "consultor" | "usuario";
+    /** sempre "usuario" desde o perfil único (a coluna fica para os cadastros antigos) */
+    perfil_solicitado: "usuario";
     documento_id: string;
     status: StatusSolicitacao;
     motivo_recusa: string | null;

@@ -21,7 +21,11 @@ export const rotasAdmin = (app: FastifyInstance, ctx: Contexto) => {
     app.post<{ Params: { id: string } }>("/api/admin/solicitacoes/:id/recusar", soAdmin, async (req) => recusarSolicitacao(ctx, usuarioDe(req), req.params.id, req.body));
 
     app.get("/api/admin/links-gerais", soAdmin, async (req) => linksGerais(ctx, usuarioDe(req)));
-    app.post<{ Params: { tipo: string } }>("/api/admin/links-gerais/:tipo/renovar", soAdmin, async (req) => renovarLinkGeral(ctx, usuarioDe(req), req.params.tipo));
+    // o tipo no caminho vem dos links antigos por público: hoje é um link geral só
+    app.post<{ Params: { tipo: string } }>("/api/admin/links-gerais/:tipo/renovar", soAdmin, async (req) => {
+        if (!["unico", "investidor", "consultor"].includes(req.params.tipo)) throw naoEncontrado("Tipo de link inválido.");
+        return renovarLinkGeral(ctx, usuarioDe(req));
+    });
 
     app.get("/api/admin/contas", soAdmin, async () => ({ itens: await listarContas(ctx.db) }));
     app.post("/api/admin/contas", soAdmin, async (req, res) => {

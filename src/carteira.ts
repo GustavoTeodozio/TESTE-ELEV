@@ -1,5 +1,5 @@
 /**
- * Patrimônio do investidor a partir dos aportes da conta (admin e consultor veem tudo zerado).
+ * Patrimônio do investidor a partir dos aportes da conta (o admin vê tudo zerado).
  * Juros simples de 3% a.m. sobre o principal de cada aporte, contados por mês completo, até o vencimento.
  */
 import { api } from "./api/cliente";
@@ -9,7 +9,7 @@ import { PLANO } from "./data";
 
 export type AporteBase = { principalCentavos: number; dataAporte: string; prazoMeses: number; taxaInvestidorMesBps: number };
 
-/** Só dá os meses do eixo do gráfico de admin e consultor (a linha fica reta em zero): R$ 20.000 em 01/06/2026. */
+/** Só dá os meses do eixo do gráfico do admin (a linha fica reta em zero): R$ 20.000 em 01/06/2026. */
 export const APORTES_EXEMPLO: AporteBase[] = [
     { principalCentavos: 20_000_00, dataAporte: "2026-06-01", prazoMeses: PLANO.prazoMeses, taxaInvestidorMesBps: PLANO.remuneracaoInvestidorMes * 10_000 },
 ];
@@ -71,7 +71,7 @@ export const serieCarteira = (aportes: AporteBase[], hoje = new Date()): PontoCa
     return pontos;
 };
 
-/** Aportes que alimentam o painel: os da conta (investidor); admin e consultor não têm aportes próprios e veem tudo vazio. */
+/** Aportes que alimentam o painel: os da conta (investidor); o admin não tem aportes próprios e vê tudo vazio. */
 export const useAportesDoPainel = (perfil: Perfil) => {
     const real = perfil === "usuario";
     const r = useApi(() => (real ? api<{ itens: Aporte[]; consultorNome?: string | null }>("GET", "/aportes") : Promise.resolve(null)), [real]);

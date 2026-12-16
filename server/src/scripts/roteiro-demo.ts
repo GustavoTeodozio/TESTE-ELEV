@@ -27,28 +27,30 @@ export const montarRedeDemo = async (app: FastifyInstance, admin: { email: strin
 
     // 1. A: criado manualmente pelo administrador
     const a = exigirOk(
-        await adm.formulario("/api/admin/contas", { ...dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "ana@elev.demo"), perfil: "consultor" }, documentoTeste()),
+        await adm.formulario("/api/admin/contas", { ...dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "ana@elev.demo"), perfil: "usuario" }, documentoTeste()),
         "criar A",
     );
     await ativar(a.linkDefinirSenha);
 
-    const viaConvite = async (convidador: string, tipo: "consultor" | "investidor", nome: string, base9: string, email: string) => {
+    // perfil único: um link de indicação por conta; "liberar" = o admin libera a comissão de quem vai indicar
+    const viaConvite = async (convidador: string, liberar: boolean, nome: string, base9: string, email: string) => {
         const quem = await anon.entrar(convidador, SENHA_DEMO);
         const links = exigirOk(await quem.get("/api/equipe/links"), "links");
-        const link = tipo === "consultor" ? links.convidarConsultor : links.indicarInvestidor;
-        exigirOk(await anon.formulario(`/api/convites/${codigoDoLink(link)}/cadastro`, dadosPessoais(nome, gerarCpf(base9), email), documentoTeste()), `cadastro ${nome}`);
+        exigirOk(await anon.formulario(`/api/convites/${codigoDoLink(links.link)}/cadastro`, dadosPessoais(nome, gerarCpf(base9), email), documentoTeste()), `cadastro ${nome}`);
         const pendentes = exigirOk(await adm.get("/api/admin/solicitacoes?status=pendente"), "pendentes");
         const sol = pendentes.itens.find((s: any) => s.email === email);
-        const aprovacao = exigirOk(await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, { perfil: tipo === "consultor" ? "consultor" : "usuario" }), `aprovar ${nome}`);
+        const aprovacao = exigirOk(await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, {}), `aprovar ${nome}`);
         await ativar(aprovacao.linkDefinirSenha);
+        if (liberar) exigirOk(await adm.patch(`/api/admin/contas/${aprovacao.conta.id}`, { comissaoLiberada: true }), `liberar comissão de ${nome}`);
         return aprovacao.conta;
     };
 
-    await viaConvite("ana@elev.demo", "consultor", "Bruno Barreto", "222555888", "bruno@elev.demo");
-    await viaConvite("bruno@elev.demo", "consultor", "Carla Campos", "333666999", "carla@elev.demo");
-    await viaConvite("carla@elev.demo", "investidor", "Igor Investidor", "444777000", "igor@elev.demo");
-    await viaConvite("bruno@elev.demo", "investidor", "Ivo Investidor", "555888111", "ivo@elev.demo");
-    await viaConvite("ana@elev.demo", "investidor", "Iara Investidora", "666999222", "iara@elev.demo");
+    exigirOk(await adm.patch(`/api/admin/contas/${a.contaId}`, { comissaoLiberada: true }), "liberar comissão de A");
+    await viaConvite("ana@elev.demo", true, "Bruno Barreto", "222555888", "bruno@elev.demo");
+    await viaConvite("bruno@elev.demo", true, "Carla Campos", "333666999", "carla@elev.demo");
+    await viaConvite("carla@elev.demo", false, "Igor Investidor", "444777000", "igor@elev.demo");
+    await viaConvite("bruno@elev.demo", false, "Ivo Investidor", "555888111", "ivo@elev.demo");
+    await viaConvite("ana@elev.demo", false, "Iara Investidora", "666999222", "iara@elev.demo");
 
     // lotes da carteira do ciclo 12/2026, abertos pelo administrador
     const lotes: { id: string; tipo: string }[] = [];

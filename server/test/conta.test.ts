@@ -11,9 +11,11 @@ const SAFARI_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
 let t: Awaited<ReturnType<typeof criarAppTeste>>;
 let adm: ClienteApi;
 
-const criarConta = async (nome: string, base9: string, email: string, perfil: "usuario" | "consultor") => {
-    const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais(nome, gerarCpf(base9), email), perfil, consentimentoDeclarado: "true" }, documentoTeste());
+const criarConta = async (nome: string, base9: string, email: string, perfil: "usuario" | "liberado") => {
+    const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais(nome, gerarCpf(base9), email), perfil: "usuario", consentimentoDeclarado: "true" }, documentoTeste());
     expect(c.status, JSON.stringify(c.corpo)).toBe(201);
+    // perfil único: "liberado" = conta com a comissão liberada pelo admin (como os consultores de antes)
+    if (perfil === "liberado") expect((await adm.patch(`/api/admin/contas/${c.corpo.contaId}`, { comissaoLiberada: true })).status).toBe(200);
     await t.anon.post("/api/auth/senha", { token: tokenDoLink(c.corpo.linkDefinirSenha), senha: SENHA });
     return c.corpo.contaId as string;
 };
@@ -67,7 +69,7 @@ describe("Configurações da conta", () => {
     });
 
     it("troca a senha conferindo a atual; os outros aparelhos saem e este continua", async () => {
-        await criarConta("Sérgio Senha", "700800900", "sergio@teste.local", "consultor");
+        await criarConta("Sérgio Senha", "700800900", "sergio@teste.local", "liberado");
         const outro = await entrarCom("sergio@teste.local", SAFARI_IPHONE);
         const este = await entrarCom("sergio@teste.local", CHROME_WIN);
         const errada = await este.post("/api/conta/senha", { senhaAtual: "nao-e-essa-1", novaSenha: "novaSenha2026" });

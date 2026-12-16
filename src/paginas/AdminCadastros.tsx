@@ -85,17 +85,17 @@ const LinkSenha = ({ link, nome, email }: { link: string; nome: string; email: s
     );
 };
 
-type LinksGerais = Record<"unico" | "consultor" | "investidor", { link: string; validade: string }>;
+type LinksGerais = Record<"unico", { link: string; validade: string }>;
 
 const LINKS_GERAIS = [
     {
         tipo: "unico",
         titulo: "Link de cadastro da ELEV",
-        texto: "Um link só, para qualquer grupo. Quem abre escolhe “Quero investir” ou “Quero ser consultor”. Na aprovação você escolhe, se quiser, o consultor (investidor sem consultor fica direto com a ELEV).",
+        texto: "Um link só, para qualquer grupo. Quem se cadastra fica ligado a você, investe e ganha o próprio link de indicação. Na aprovação você pode passar a pessoa para outra da rede.",
     },
 ] as const;
 
-/** Link geral da ELEV (sem consultor indicador): único, a pessoa escolhe se quer investir ou ser consultor. */
+/** Link geral da ELEV: um só; quem se cadastra fica ligado ao admin dono do link. */
 const LinksGeraisElev = () => {
     const links = useApi(() => api<LinksGerais>("GET", "/admin/links-gerais"));
     const [copiado, setCopiado] = useState<string | null>(null);
@@ -174,7 +174,7 @@ const LinksGeraisElev = () => {
 };
 
 const nomeIndicador = (s: Solicitacao) => s.indicadorNome ?? (s.origem === "link_geral" ? "Link geral da ELEV" : "—");
-const nomeOrigem = (s: Solicitacao) => (s.origem === "link_geral" ? "Link geral da ELEV" : "Link de consultor");
+const nomeOrigem = (s: Solicitacao) => (s.origem === "link_geral" ? "Link geral da ELEV" : "Link de indicação");
 
 /** Ações do cabeçalho da página (ficam no PageHeader, fora deste componente). */
 export type AcaoCadastros = "links" | "nova" | null;
@@ -192,11 +192,13 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
         void sols.recarregar();
         void contas.recarregar();
     };
-    const consultores = (contas.dados?.itens ?? []).filter((c) => c.perfil === "consultor" && c.status === "ativo");
+    // quem pode ser indicador: toda conta ativa de investidor (perfil único)
+    const indicadores = (contas.dados?.itens ?? []).filter((c) => c.perfil === "usuario" && c.status === "ativo");
     const pendentes = (sols.dados?.itens ?? []).filter((s) => s.status === "pendente").length;
     const ativas = (contas.dados?.itens ?? []).filter((c) => c.status === "ativo");
     const investidores = ativas.filter((c) => c.perfil === "usuario");
     const semConsultor = investidores.filter((c) => !c.indicadorId).length;
+    const comissaoLiberada = investidores.filter((c) => c.comissaoLiberada === 1).length;
     const kpi = (n: number) => (contas.dados ? String(n) : "…");
 
     const [avisoContas, setAvisoContas] = useState<{ sev: "success" | "error"; texto: string } | null>(null);
@@ -204,7 +206,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
         if (!window.confirm(`Revogar os links de convite de ${c.nome}? Quem tiver os links atuais não conseguirá mais se cadastrar por eles.`)) return;
         try {
             await api("POST", `/admin/contas/${c.id}/convites/revogar`);
-            setAvisoContas({ sev: "success", texto: `Links de ${c.nome} revogados. Novos links aparecem para o consultor quando ele abrir a equipe.` });
+            setAvisoContas({ sev: "success", texto: `Links de ${c.nome} revogados. Um link novo aparece para a pessoa quando ela abrir a Minha equipe.` });
         } catch (e) {
             setAvisoContas({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível revogar." });
         }
@@ -220,8 +222,8 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
             <section aria-label="Indicadores" className="elev-row elev-kpis elev-kpis-visao elev-kpis-cadastros">
                 <KpiCard label="Aguardando análise" value={sols.dados ? String(pendentes) : "…"} icon="pi pi-inbox" contexto={pendentes === 1 ? "cadastro para analisar" : "cadastros para analisar"} />
                 <KpiCard label="Investidores ativos" value={kpi(investidores.length)} icon="pi pi-users" />
-                <KpiCard label="Consultores ativos" value={kpi(consultores.length)} icon="pi pi-sitemap" />
-                <KpiCard label="Sem consultor" value={kpi(semConsultor)} icon="pi pi-user" contexto="investidores direto com a ELEV" />
+                <KpiCard label="Comissão liberada" value={kpi(comissaoLiberada)} icon="pi pi-percentage" contexto="contas que já recebem comissão" />
+                <KpiCard label="Sem indicador" value={kpi(semConsultor)} icon="pi pi-user" contexto="investidores direto com a ELEV" />
             </section>
             <section className="elev-card elev-cadastros" aria-label="Cadastros e contas">
             {aba === 0 && (
@@ -262,7 +264,6 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                                     </span>
                                 )}
                             />
-                            <Column header="Tipo" body={(s: Solicitacao) => (s.perfilSolicitado === "consultor" ? "Consultor" : "Investidor")} />
                             <Column header="Origem" body={nomeOrigem} />
                             <Column
                                 header="Indicado por"
@@ -289,6 +290,16 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                             <Column header="CPF" body={(c: Conta) => cpfFormatado(c.cpf)} />
                             <Column header="Perfil" body={(c: Conta) => NOME_PERFIL[c.perfil]} />
                             <Column header="Indicador" body={(c: Conta) => c.indicadorNome ?? "—"} />
+                            <Column
+                                header="Comissão"
+                                body={(c: Conta) =>
+                                    c.perfil === "admin" ? (
+                                        "—"
+                                    ) : (
+                                        <span className={`elev-pilula ${c.comissaoLiberada ? "is-ativo" : "is-ouro"}`}>{c.comissaoLiberada ? "Liberada" : "Guardada"}</span>
+                                    )
+                                }
+                            />
                             <Column header="Origem" body={(c: Conta) => (c.origem === "convite" ? "Convite" : c.origem === "manual" ? "Manual" : "Sistema")} />
                             <Column
                                 header={<span className="p-hidden-accessible">Ações</span>}
@@ -298,7 +309,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                                             <Button icon="pi pi-id-card" size="small" text rounded aria-label={`Ver documento de ${c.nome}`} onClick={() => void abrirDocumento(c.documentoId!)} />
                                         )}
                                         {c.id !== usuario.id && <Button icon="pi pi-pencil" size="small" text rounded aria-label={`Editar ${c.nome}`} onClick={() => setEditando(c)} />}
-                                        {c.perfil === "consultor" && c.status === "ativo" && (
+                                        {c.perfil === "usuario" && c.status === "ativo" && (
                                             <Button icon="pi pi-ban" size="small" text rounded aria-label={`Revogar links de convite de ${c.nome}`} onClick={() => void revogarLinks(c)} />
                                         )}
                                         {c.id !== usuario.id && <Button icon="pi pi-key" size="small" text rounded aria-label={`Gerar link de senha para ${c.nome}`} onClick={() => void gerarLink(c)} />}
@@ -318,7 +329,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
             {aberta && (
                 <AnaliseSolicitacao
                     sol={aberta}
-                    consultores={consultores}
+                    indicadores={indicadores}
                     onFechar={() => setAberta(null)}
                     onMudou={(s) => {
                         setAberta(s);
@@ -328,7 +339,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
             )}
             {acao === "nova" && (
                 <NovaConta
-                    consultores={consultores}
+                    indicadores={indicadores}
                     onFechar={() => onAcao(null)}
                     onCriada={() => {
                         void contas.recarregar();
@@ -338,7 +349,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
             {editando && (
                 <EditarConta
                     conta={editando}
-                    consultores={consultores}
+                    indicadores={indicadores}
                     onFechar={() => setEditando(null)}
                     onSalva={() => {
                         setEditando(null);
@@ -363,16 +374,15 @@ const Dado = ({ rotulo, valor }: { rotulo: string; valor: string }) => (
 
 const AnaliseSolicitacao = ({
     sol,
-    consultores,
+    indicadores,
     onFechar,
     onMudou,
 }: {
     sol: Solicitacao;
-    consultores: Conta[];
+    indicadores: Conta[];
     onFechar: () => void;
     onMudou: (s: Solicitacao) => void;
 }) => {
-    const [perfil, setPerfil] = useState<"consultor" | "usuario">(sol.perfilSolicitado);
     // Só cadastros do link geral deixam escolher: por padrão ficam com o admin dono do link; quem veio por convite já tem o vínculo fixo.
     const escolheIndicador = sol.status === "pendente" && sol.origem === "link_geral";
     const donoDoLink = sol.indicadorNome ? `${sol.indicadorNome} (admin)` : "o admin";
@@ -393,7 +403,7 @@ const AnaliseSolicitacao = ({
             const r = await api<{ jaAprovada: boolean; linkDefinirSenha: string | null; conta: { id: string; indicadorId: string | null; indicadorNome: string | null } }>(
                 "POST",
                 `/admin/solicitacoes/${sol.id}/aprovar`,
-                escolheIndicador ? { perfil, indicadorId } : { perfil },
+                escolheIndicador ? { indicadorId } : {},
             );
             setResultado({ link: r.linkDefinirSenha, jaAprovada: r.jaAprovada, indicador: r.conta.indicadorNome });
             onMudou({ ...sol, status: "aprovada", usuarioId: r.conta.id, indicadorId: r.conta.indicadorId, indicadorNome: r.conta.indicadorNome });
@@ -425,21 +435,10 @@ const AnaliseSolicitacao = ({
         <Dialog visible onHide={onFechar} header={`Cadastro de ${sol.nome}`} className="elev-dialog elev-analise" style={{ width: "min(640px, 96vw)" }}>
             <p className="elev-analise-origem">
                 <span className="elev-eyebrow-ouro">Análise do cadastro</span>
-                {sol.origem === "link_geral" ? "Veio pelo link geral da ELEV" : "Veio pelo link de um consultor"} · {sol.indicadorNome ?? "sem consultor"}
+                {sol.origem === "link_geral" ? "Veio pelo link geral da ELEV" : "Veio pelo link de indicação de uma pessoa"} · {sol.indicadorNome ?? "sem indicador"}
             </p>
             <dl className="elev-dados">
-                <Dado
-                    rotulo="Veio pelo link"
-                    valor={
-                        sol.origem === "link_geral"
-                            ? sol.perfilSolicitado === "consultor"
-                                ? "Cadastro de consultores (ELEV)"
-                                : "Cadastro de investidores (ELEV)"
-                            : sol.perfilSolicitado === "consultor"
-                              ? "Convidar consultor"
-                              : "Indicar investidor"
-                    }
-                />
+                <Dado rotulo="Veio pelo link" valor={sol.origem === "link_geral" ? "Link geral da ELEV" : "Link de indicação"} />
                 <Dado rotulo="Indicado por" valor={nomeIndicador(sol)} />
                 <Dado rotulo="CPF" valor={cpfFormatado(sol.cpf)} />
                 <Dado rotulo="E-mail" valor={sol.email} />
@@ -473,30 +472,13 @@ const AnaliseSolicitacao = ({
 
             {sol.status !== "recusada" && !recusando && (
                 <div className="elev-analise-acoes">
-                    {sol.status === "pendente" && (
-                        <div className="elev-field">
-                            <span id="perfil-aprovacao" className="elev-rotulo">
-                                Perfil da conta
-                            </span>
-                            <SelectButton
-                                value={perfil}
-                                onChange={(e) => e.value && setPerfil(e.value)}
-                                options={[
-                                    { label: "Investidor", value: "usuario" },
-                                    { label: "Consultor", value: "consultor" },
-                                ]}
-                                aria-labelledby="perfil-aprovacao"
-                                className="elev-select"
-                            />
-                        </div>
-                    )}
                     {escolheIndicador && (
                         <div className="elev-field">
-                            <label htmlFor="aprovacao-indicador">Passar para um consultor (opcional)</label>
+                            <label htmlFor="aprovacao-indicador">Passar para outra pessoa da rede (opcional)</label>
                             <Dropdown
                                 inputId="aprovacao-indicador"
                                 value={indicadorId}
-                                options={consultores}
+                                options={indicadores}
                                 optionLabel="nome"
                                 optionValue="id"
                                 onChange={(e) => {
@@ -518,9 +500,7 @@ const AnaliseSolicitacao = ({
                                 }
                             />
                             <small id="aprovacao-indicador-ajuda" className="elev-muted">
-                                {perfil === "consultor"
-                                    ? `Sem escolher, o novo consultor fica na rede de ${donoDoLink}. Escolhendo, ele entra na rede do consultor escolhido.`
-                                    : `Sem escolher, o investidor fica com ${donoDoLink}, que recebe as comissões de executivo. Escolhendo, as comissões saem do consultor e dos dois acima dele.`}
+                                {`Sem escolher, a pessoa fica com ${donoDoLink}, que recebe as comissões de executivo. Escolhendo, ela entra na rede da pessoa escolhida, e as comissões vão para essa pessoa e para as duas acima dela.`}
                             </small>
                             {erroIndicador && (
                                 <small id="aprovacao-indicador-erro" className="elev-erro-campo">
@@ -558,17 +538,12 @@ const AnaliseSolicitacao = ({
     );
 };
 
-/** Investidor sem consultor fica direto com a ELEV (aportes sem comissão); consultor sem indicador começa uma rede própria. */
-const campoIndicador = (perfil: Perfil) =>
-    perfil === "usuario"
-        ? { rotulo: "Executivo (opcional)", placeholder: SEM_CONSULTOR, limpar: true }
-        : { rotulo: "Indicador (opcional)", placeholder: "Sem indicador", limpar: true };
+/** Investidor sem indicador fica direto com a ELEV (os aportes dele não geram comissão). */
+const CAMPO_INDICADOR = { rotulo: "Indicador (opcional)", placeholder: "Sem indicador (direto ELEV – sem comissão)", limpar: true };
 
-const SEM_CONSULTOR = "Sem consultor (direto ELEV – sem comissão)";
 
 const OPCOES_PERFIL: { label: string; value: Perfil }[] = [
     { label: "Investidor", value: "usuario" },
-    { label: "Consultor", value: "consultor" },
     { label: "Administrador", value: "admin" },
 ];
 
@@ -614,7 +589,7 @@ const CamposAdministrador = ({ valores, onChange, erros }: { valores: DadosAdmin
     );
 };
 
-const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; onFechar: () => void; onCriada: () => void }) => {
+const NovaConta = ({ indicadores, onFechar, onCriada }: { indicadores: Conta[]; onFechar: () => void; onCriada: () => void }) => {
     const [dados, setDados] = useState(DADOS_VAZIOS);
     const [perfil, setPerfil] = useState<Perfil>("usuario");
     const [indicadorId, setIndicadorId] = useState<string | null>(null);
@@ -678,16 +653,16 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
                         </div>
                         {perfil !== "admin" && (
                             <div className="elev-field">
-                                <label htmlFor="nova-indicador">{campoIndicador(perfil).rotulo}</label>
+                                <label htmlFor="nova-indicador">{CAMPO_INDICADOR.rotulo}</label>
                                 <Dropdown
                                     inputId="nova-indicador"
                                     value={indicadorId}
-                                    options={consultores}
+                                    options={indicadores}
                                     optionLabel="nome"
                                     optionValue="id"
                                     onChange={(e) => setIndicadorId(e.value ?? null)}
-                                    placeholder={campoIndicador(perfil).placeholder}
-                                    showClear={campoIndicador(perfil).limpar}
+                                    placeholder={CAMPO_INDICADOR.placeholder}
+                                    showClear={CAMPO_INDICADOR.limpar}
                                     filter
                                     pt={
                                         {
@@ -746,9 +721,10 @@ const NovaConta = ({ consultores, onFechar, onCriada }: { consultores: Conta[]; 
     );
 };
 
-const EditarConta = ({ conta, consultores, onFechar, onSalva }: { conta: Conta; consultores: Conta[]; onFechar: () => void; onSalva: () => void }) => {
+const EditarConta = ({ conta, indicadores, onFechar, onSalva }: { conta: Conta; indicadores: Conta[]; onFechar: () => void; onSalva: () => void }) => {
     const [perfil, setPerfil] = useState<Perfil>(conta.perfil);
     const [indicadorId, setIndicadorId] = useState<string | null>(conta.indicadorId);
+    const [comissaoLiberada, setComissaoLiberada] = useState(conta.comissaoLiberada === 1);
     const [erro, setErro] = useState<string | null>(null);
     const [erroIndicador, setErroIndicador] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
@@ -759,7 +735,7 @@ const EditarConta = ({ conta, consultores, onFechar, onSalva }: { conta: Conta; 
         setErro(null);
         setErroIndicador(null);
         try {
-            await api("PATCH", `/admin/contas/${conta.id}`, { perfil, indicadorId: perfil === "admin" ? null : indicadorId });
+            await api("PATCH", `/admin/contas/${conta.id}`, perfil === "admin" ? { perfil, indicadorId: null } : { perfil, indicadorId, comissaoLiberada });
             onSalva();
         } catch (err) {
             if (err instanceof ErroApi && err.campos.indicadorId) setErroIndicador(err.campos.indicadorId);
@@ -781,19 +757,19 @@ const EditarConta = ({ conta, consultores, onFechar, onSalva }: { conta: Conta; 
                 </div>
                 {perfil !== "admin" && (
                     <div className="elev-field">
-                        <label htmlFor="editar-indicador">{campoIndicador(perfil).rotulo}</label>
+                        <label htmlFor="editar-indicador">{CAMPO_INDICADOR.rotulo}</label>
                         <Dropdown
                             inputId="editar-indicador"
                             value={indicadorId}
-                            options={consultores.filter((c) => c.id !== conta.id)}
+                            options={indicadores.filter((c) => c.id !== conta.id)}
                             optionLabel="nome"
                             optionValue="id"
                             onChange={(e) => {
                                 setIndicadorId(e.value ?? null);
                                 setErroIndicador(null);
                             }}
-                            placeholder={campoIndicador(perfil).placeholder}
-                            showClear={campoIndicador(perfil).limpar}
+                            placeholder={CAMPO_INDICADOR.placeholder}
+                            showClear={CAMPO_INDICADOR.limpar}
                             filter
                             invalid={!!erroIndicador}
                             pt={
@@ -811,6 +787,17 @@ const EditarConta = ({ conta, consultores, onFechar, onSalva }: { conta: Conta; 
                                 {erroIndicador}
                             </small>
                         )}
+                    </div>
+                )}
+                {perfil !== "admin" && (
+                    <div className="elev-aceite">
+                        <Checkbox inputId="editar-comissao" checked={comissaoLiberada} onChange={(e) => setComissaoLiberada(!!e.checked)} aria-describedby="editar-comissao-ajuda" />
+                        <label htmlFor="editar-comissao">
+                            Comissão liberada
+                            <small id="editar-comissao-ajuda" className="elev-muted" style={{ display: "block" }}>
+                                Sem liberar, as comissões desta conta ficam guardadas e não entram no saque. Ao liberar, entram todas, inclusive as que já foram geradas.
+                            </small>
+                        </label>
                     </div>
                 )}
                 <div className="elev-botoes">

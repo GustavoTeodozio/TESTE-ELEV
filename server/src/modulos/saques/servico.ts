@@ -49,10 +49,13 @@ export const saldoDoInvestidor = async (db: Db, usuarioId: string, hoje = hojeIs
 };
 
 /**
- * Quanto o consultor pode sacar: parcelas de comissão já creditadas (a inicial na data do aporte e as mensais a cada
- * aniversário), só de aportes com pagamento confirmado, menos os saques de comissão não recusados.
+ * Comissões já creditadas à conta: a parcela inicial na data do aporte e as mensais a cada aniversário,
+ * só de aportes com pagamento confirmado. Conta sem comissão liberada pelo administrador: zero
+ * (as comissões ficam guardadas e entram quando ele liberar).
  */
-export const saldoDoConsultor = async (db: Db, usuarioId: string, hoje = hojeIso()) => {
+export const comissoesCreditadas = async (db: Db, usuarioId: string, hoje = hojeIso()) => {
+    const conta = await db.selectFrom("usuarios").select("comissao_liberada").where("id", "=", usuarioId).executeTakeFirst();
+    if (conta?.comissao_liberada !== 1) return 0;
     const linhas = await db
         .selectFrom("comissoes_simuladas as c")
         .innerJoin("aportes_simulados as a", "a.id", "c.aporte_id")
@@ -60,24 +63,31 @@ export const saldoDoConsultor = async (db: Db, usuarioId: string, hoje = hojeIso
         .where("c.beneficiario_id", "=", usuarioId)
         .where("a.status", "=", "ativo")
         .execute();
-    const creditadas = linhas.reduce((s, l) => {
+    return linhas.reduce((s, l) => {
         if (l.data_aporte > hoje) return s;
         const meses = mesesCreditados({ data_aporte: l.data_aporte, prazo_meses: Math.min(l.meses, l.prazo_meses) }, hoje);
         return s + l.parcela_inicial_centavos + meses * l.parcela_mensal_centavos;
     }, 0);
-    const pedidos = await db.selectFrom("saques").select("valor_centavos").where("usuario_id", "=", usuarioId).where("status", "!=", "recusado").execute();
-    const sacado = pedidos.reduce((s, p) => s + p.valor_centavos, 0);
-    return {
-        rendimentosCentavos: creditadas, // para o consultor, "rendimentos" são as comissões creditadas
-        capitalLiberadoCentavos: 0,
-        sacadoCentavos: sacado,
-        rendimentoLivreCentavos: Math.max(0, creditadas - sacado),
-        disponivelCentavos: Math.max(0, creditadas - sacado),
-    };
 };
 
-/** Saldo de quem pede: investidor (rendimentos e capital vencido) ou consultor (comissões). */
-const saldoDe = (db: Db, perfil: string, usuarioId: string) => (perfil === "consultor" ? saldoDoConsultor(db, usuarioId) : saldoDoInvestidor(db, usuarioId));
+/**
+ * Perfil único: o disponível para saque é rendimentos + capital vencido + comissões liberadas, menos o já pedido.
+ * Cada pedido é classificado pela primeira fonte que o cobre: rendimento, depois comissão, depois vencimento (capital).
+ */
+export const saldoParaSaque = async (db: Db, usuarioId: string, hoje = hojeIso()) => {
+    const inv = await saldoDoInvestidor(db, usuarioId, hoje);
+    const comissoes = await comissoesCreditadas(db, usuarioId, hoje);
+    const sacadoComissao = (await db.selectFrom("saques").select("valor_centavos").where("usuario_id", "=", usuarioId).where("status", "!=", "recusado").where("tipo", "=", "comissao").execute()).reduce(
+        (s, p) => s + p.valor_centavos,
+        0,
+    );
+    return {
+        ...inv,
+        comissoesCentavos: comissoes,
+        comissaoLivreCentavos: Math.max(0, comissoes - sacadoComissao),
+        disponivelCentavos: Math.max(0, inv.rendimentosCentavos + inv.capitalLiberadoCentavos + comissoes - inv.sacadoCentavos),
+    };
+};
 
 /** Chave Pix mostrada com o meio escondido: ***.482.117-** ou ma***@email.com. */
 export const mascararChave = (tipo: "cpf" | "email", chave: string) =>
@@ -108,12 +118,11 @@ const paraInvestidor = (s: TabelaSaques) => ({
 /** Tela "Saque agora": disponível, chaves Pix da conta, regras e os pedidos já feitos. */
 export const meuSaque = async (ctx: Contexto, eu: UsuarioSessao) => {
     const conta = await contaDe(ctx.db, eu.id);
-    const saldo = await saldoDe(ctx.db, eu.perfil, eu.id);
+    const saldo = await saldoParaSaque(ctx.db, eu.id);
     const pedidos = await ctx.db.selectFrom("saques").selectAll().where("usuario_id", "=", eu.id).orderBy("criado_em", "desc").execute();
     return {
         ...saldo,
         ...REGRAS_SAQUE,
-        origem: eu.perfil === "consultor" ? ("comissoes" as const) : ("rendimentos" as const),
         // a chave preferida (Configurações › Recebimento) vem primeiro: é a que a tela já traz marcada
         chaves: chavesDaConta(conta)
             .sort((x, y) => Number(y.tipo === conta.chave_pix_preferida) - Number(x.tipo === conta.chave_pix_preferida))
@@ -129,7 +138,7 @@ const EsquemaPedido = z.object({
 
 /** Investidor pede um saque: o valor sai do disponível na hora e entra na fila do financeiro. */
 export const pedirSaque = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknown) => {
-    if (eu.perfil !== "usuario" && eu.perfil !== "consultor") throw proibido("Só investidores e consultores pedem saque.");
+    if (eu.perfil !== "usuario") throw proibido("Só investidores pedem saque.");
     const pedido = validar(EsquemaPedido, corpo);
     const conta = await contaDe(ctx.db, eu.id);
     const chave = chavesDaConta(conta).find((c) => c.tipo === pedido.chavePix);
@@ -139,11 +148,12 @@ export const pedirSaque = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknow
         // conferido dentro da transação: dois pedidos ao mesmo tempo não passam do disponível
         // (no Postgres, trava a conta até o fim; no SQLite as transações já são uma de cada vez)
         if (trx.getExecutor().adapter instanceof PostgresAdapter) await sql`select id from usuarios where id = ${eu.id} for update`.execute(trx);
-        const saldo = await saldoDe(trx, eu.perfil, eu.id);
+        const saldo = await saldoParaSaque(trx, eu.id);
         if (pedido.valorCentavos > saldo.disponivelCentavos) {
             throw erroValidacao({ valorCentavos: saldo.disponivelCentavos ? "O valor passa do disponível para saque." : "Você ainda não tem saldo disponível para saque." });
         }
-        const tipo: TipoSaque = eu.perfil === "consultor" ? "comissao" : pedido.valorCentavos <= saldo.rendimentoLivreCentavos ? "rendimento" : "vencimento";
+        const tipo: TipoSaque =
+            pedido.valorCentavos <= saldo.rendimentoLivreCentavos ? "rendimento" : pedido.valorCentavos <= saldo.comissaoLivreCentavos ? "comissao" : "vencimento";
         const saque: TabelaSaques = {
             id: novoId(),
             usuario_id: eu.id,

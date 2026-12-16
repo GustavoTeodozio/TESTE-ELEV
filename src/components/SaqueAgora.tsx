@@ -29,8 +29,8 @@ const PASSOS = [
 ];
 
 /**
- * Tela "Saque agora": o investidor pede o saque dos rendimentos creditados (e do capital dos contratos vencidos);
- * o consultor, das comissões já creditadas. `previa` (admin): tela zerada, sem registrar.
+ * Tela "Saque agora": o investidor pede o saque dos rendimentos creditados, do capital dos contratos vencidos e
+ * das comissões já liberadas (perfil único). `previa` (admin): tela zerada, sem registrar.
  */
 export const SaqueAgora = ({ previa }: { previa: boolean }) => {
     const real = useApi(() => (previa ? Promise.resolve(PREVIA) : api<MeuSaque>("GET", "/saques")), [previa]);
@@ -57,7 +57,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
         setErroServidor(null);
         if (erro || !valor) return document.getElementById("saque-valor")?.focus();
         if (previa) {
-            setFeito(`Prévia: um saque de ${reais(Math.round(valor * 100))} entraria na fila do financeiro. Só investidores e consultores pedem saque.`);
+            setFeito(`Prévia: um saque de ${reais(Math.round(valor * 100))} entraria na fila do financeiro. Só investidores pedem saque.`);
             return;
         }
         setEnviando(true);
@@ -156,9 +156,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                 )}
                 <Button label="Pedir saque" loading={enviando} className="elev-btn-light elev-btn-largo" onClick={() => void pedir()} />
                 <p className="elev-muted elev-letra-miuda">
-                    {dados.origem === "comissoes"
-                        ? "Você pode sacar as comissões já creditadas: a parcela inicial na data do aporte e as mensais a cada mês, só de aportes com pagamento confirmado."
-                        : "Você pode sacar os rendimentos já creditados. O capital de cada contrato fica disponível no vencimento."}{" "}
+                    Você pode sacar os rendimentos já creditados e as comissões liberadas pela ELEV. O capital de cada contrato fica disponível no vencimento.{" "}
                     Ambiente de simulação: nenhum Pix é enviado.
                 </p>
             </section>

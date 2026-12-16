@@ -133,7 +133,7 @@ export type NovoAporteRef = { focar: (valor?: number) => void };
 const SUGESTOES = [1_000, 5_000, 10_000, 50_000];
 
 /** Cartão "Novo aporte" ao lado dos contratos: valor, atalhos, prévia do contrato e confirmação. */
-/** `previa`: admin e consultor veem o cartão como o investidor vê, mas o aporte não é registrado. */
+/** `previa`: o admin vê o cartão como o investidor vê, mas o aporte não é registrado. */
 export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | null; onSalvo: () => void; previa?: boolean }>(({ consultor, onSalvo, previa = false }, ref) => {
     const [valor, setValor] = useState<number | null>(null);
     const [tentou, setTentou] = useState(false);
@@ -235,8 +235,8 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
                     <dd className="elev-valor-ouro">{brl((valor ?? 0) + calc.remuneracaoTotal)}</dd>
                 </div>
                 <div>
-                    <dt>Consultor</dt>
-                    <dd>{previa ? "Consultor do investidor" : (consultor ?? "ELEV (aporte direto)")}</dd>
+                    <dt>Indicado por</dt>
+                    <dd>{previa ? "Quem indicou o investidor" : (consultor ?? "ELEV (aporte direto)")}</dd>
                 </div>
                 </dl>
             </div>

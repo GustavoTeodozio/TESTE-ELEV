@@ -7,12 +7,12 @@ import { estadoDe } from "./personas";
 test.describe("Rede completa (admin)", () => {
     test.use({ storageState: estadoDe("admin") });
 
-    test("investidores aparecem embaixo do consultor; busca acha investidor; sem ponto solto", async ({ page }, info) => {
+    test("investidores aparecem embaixo de quem os indicou; busca acha investidor; sem ponto solto", async ({ page }, info) => {
         await abrirPagina(page, "Rede completa");
         const arvore = page.getByRole("tree", { name: "Rede completa" });
         await page.getByRole("button", { name: "Expandir tudo" }).click();
 
-        // cada investidor dentro do ramo do seu consultor captador
+        // cada investidor dentro do ramo de quem o indicou
         for (const [consultor, investidor] of [
             ["Ana Albuquerque", "Iara Investidora"],
             ["Bruno Barreto", "Ivo Investidor"],
@@ -20,18 +20,18 @@ test.describe("Rede completa (admin)", () => {
         ]) {
             const item = arvore.locator("li[role=treeitem]", { has: page.locator(":scope > .elev-rede-investidor", { hasText: investidor }) });
             await expect(item).toContainText("Investidor · R$");
-            // o item logo acima (li > ul > li) é o consultor captador
+            // o item logo acima (li > ul > li) é quem o indicou
             await expect(item.locator("xpath=../..").locator(":scope > .elev-rede-item")).toContainText(consultor);
         }
-        // Carla não indicou consultores: o espaço do botão fica, sem o ponto
+        // folhas (quem não indicou ninguém): o espaço do botão fica, sem o ponto
         const pontos = await page.locator(".elev-rede-item .elev-no-folha").evaluateAll((els) => els.map((e) => getComputedStyle(e, "::before").content));
         expect(pontos.every((c) => c === "none" || c === "normal")).toBe(true);
 
-        await page.getByLabel("Buscar consultor ou investidor por nome").fill("igor");
+        await page.getByLabel("Buscar pessoa da rede por nome").fill("igor");
         await expect(arvore.getByRole("treeitem").filter({ hasText: "Igor Investidor" })).toHaveCount(4); // Ana › Bruno › Carla › Igor
         await expect(arvore).not.toContainText("Iara Investidora");
 
-        await page.getByLabel("Buscar consultor ou investidor por nome").fill("");
+        await page.getByLabel("Buscar pessoa da rede por nome").fill("");
         await page.screenshot({ path: `test-results/telas/${info.project.name}/admin-rede.png`, fullPage: true });
         expect(await elementosForaDaTela(page), "elementos que passam da borda direita").toEqual([]);
         expect(await textosCortados(page), "textos escondidos por falta de espaço").toEqual([]);

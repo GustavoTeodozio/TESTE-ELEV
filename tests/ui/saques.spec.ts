@@ -130,15 +130,14 @@ test.describe("Saque de verdade: Ivo pede, o admin paga um e recusa outro", () =
     });
 });
 
-test.describe("Saque de comissão — consultora Ana", () => {
+test.describe("Saque de comissão — Ana (comissão liberada)", () => {
     test.use({ storageState: estadoDe("consultor") });
 
     test("“Sacar comissões” abre o saque com as comissões creditadas; o pedido entra como Comissão", async ({ page }, info) => {
         await abrirPagina(page, "Minha equipe");
         await page.getByRole("button", { name: "Sacar comissões" }).click();
         await expect(page.getByRole("heading", { level: 1, name: "Saque agora" })).toBeVisible();
-        await expect(page.getByText("Resgate suas comissões de forma simples.")).toBeVisible();
-        await expect(page.getByText("Você pode sacar as comissões já creditadas")).toBeVisible();
+        await expect(page.getByText("Você pode sacar os rendimentos já creditados e as comissões liberadas pela ELEV.")).toBeVisible();
         // Ana captou Iara (R$ 100.000 em 01/12/2026): parcela inicial de 5% = R$ 5.000 já creditada
         const disponivel = await page.locator(".elev-saque-disponivel strong").textContent();
         expect(Number(disponivel!.replace(/[^\d,]/g, "").replace(",", "."))).toBeGreaterThanOrEqual(5_000);

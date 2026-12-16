@@ -15,10 +15,10 @@ import { KpiCard } from "./KpiCard";
 import { Premiacoes } from "./Premiacoes";
 import { rolavel } from "./Tabelas";
 
-/** Tela "Minha equipe" do consultor, com dados da API (o administrador usa a Rede completa, em paginas/AdminRede). */
+/** Tela "Minha equipe" do investidor (perfil único: toda conta indica), com dados da API (o administrador usa a Rede completa, em paginas/AdminRede). */
 export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
     const rede = useApi(() => api<Rede>("GET", "/equipe"));
-    const comissoes = useApi(() => api<{ itens: ComissaoConsultor[]; totalCicloCentavos: number }>("GET", "/equipe/comissoes"));
+    const comissoes = useApi(() => api<{ itens: ComissaoConsultor[]; totalCicloCentavos: number; liberada: boolean }>("GET", "/equipe/comissoes"));
 
     if (rede.erro) return <Message severity="error" text={rede.erro} />;
     const e = rede.dados?.estatisticas;
@@ -39,7 +39,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                             icon="pi pi-user-plus"
                             contexto="aportes por você, direto"
                         />
-                <KpiCard label="Consultores na rede" value={e ? String(e.totalConsultores) : "…"} icon="pi pi-users" contexto="abaixo de você" />
+                <KpiCard label="Pessoas na rede" value={e ? String(e.totalContas) : "…"} icon="pi pi-users" contexto="abaixo de você" />
                 <KpiCard label="Profundidade" value={e ? `${e.profundidade} ${e.profundidade === 1 ? "nível" : "níveis"}` : "…"} icon="pi pi-sitemap" contexto="da sua rede" />
             </section>
 
@@ -87,6 +87,13 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
 
             <Premiacoes />
 
+            {comissoes.dados && !comissoes.dados.liberada && (
+                <Message
+                    severity="info"
+                    className="elev-aviso-comissao"
+                    text="Suas comissões ficam guardadas até a ELEV liberar a sua conta. Depois disso, elas entram no saque, inclusive as que já foram geradas."
+                />
+            )}
             {comissoes.dados && <ComissoesDoConsultor itens={comissoes.dados.itens} />}
         </>
     );
@@ -94,11 +101,10 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
 
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
 
-/** "2 consultores · 3 investidores · 1 em análise" (só o que existe). */
+/** "5 pessoas · 1 em análise" (só o que existe). */
 const resumoDaRede = (e: Rede["estatisticas"]) => {
     const partes = [
-        e.totalConsultores && plural(e.totalConsultores, "consultor", "consultores"),
-        e.totalInvestidores && plural(e.totalInvestidores, "investidor", "investidores"),
+        e.totalContas && plural(e.totalContas, "pessoa", "pessoas"),
         e.emAnalise && `${e.emAnalise} em análise`,
     ].filter(Boolean);
     return partes.length ? partes.join(" · ") : "Ninguém na rede ainda";
@@ -128,7 +134,6 @@ const NoArvore = ({ no }: { no: NoRede }) => {
                 <span className="elev-no-nome">{no.nome}</span>
                 <span className="elev-no-meta">
                     <Tag value={`Nível ${no.nivel}`} severity="secondary" />
-                    <Tag value={no.perfil === "usuario" ? "Investidor" : "Consultor"} severity="secondary" />
                     <Tag value={st.rotulo} severity={st.tag} />
                 </span>
                 {temFilhos && <span className="elev-muted elev-no-qtd">{no.indicacoesDiretas === 1 ? "1 indicado" : `${no.indicacoesDiretas} indicados`}</span>}
@@ -183,10 +188,10 @@ const LinksDeConvite = () => {
             <div className="elev-card-link-texto">
                 <p className="elev-novo-aporte-eyebrow elev-eyebrow-ouro">Seu link de indicação</p>
                 <h2 className="elev-card-title" id="titulo-link">
-                    Um link, a pessoa escolhe
+                    Compartilhe e ganhe
                 </h2>
                 <p className="elev-muted">
-                    Quem se cadastrar por ele escolhe investir ou ser consultor, e já entra na sua rede.
+                    Quem se cadastrar por ele já entra na sua rede e pode investir e indicar também.
                 </p>
                 {links.dados && <p className="elev-muted elev-link-validade">Válido até {dataBr(links.dados.validadeLink)}</p>}
                 {links.erro && <Message severity="error" text={links.erro} />}

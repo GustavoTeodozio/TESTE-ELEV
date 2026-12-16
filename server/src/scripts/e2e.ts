@@ -37,11 +37,11 @@ await garantirAdminInicial(ctx);
 const app = await construirApp(ctx, { log: false });
 await montarRedeDemo(app, { email: config.ADMIN_EMAIL!, senha: config.ADMIN_SENHA! });
 
-// cadastro pendente: Paula, indicada por Ana como investidora
+// cadastro pendente: Paula, indicada por Ana pelo link de indicação dela
 const ana = await new ClienteApi(app).entrar("ana@elev.demo", SENHA_DEMO);
-const links = (await ana.get("/api/equipe/links")).corpo as { indicarInvestidor: string };
+const links = (await ana.get("/api/equipe/links")).corpo as { link: string };
 const paula = await new ClienteApi(app).formulario(
-    `/api/convites/${links.indicarInvestidor.split("/convite/")[1]}/cadastro`,
+    `/api/convites/${links.link.split("/convite/")[1]}/cadastro`,
     dadosPessoais("Paula Pendente", gerarCpf("777000333"), "paula@elev.demo"),
     documentoTeste(),
 );

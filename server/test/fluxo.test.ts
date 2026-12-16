@@ -4,9 +4,9 @@ import { ADMIN, criarAppTeste } from "./apoio";
 
 /**
  * Verificação da entrega, pelo fluxo normal da API (as mesmas rotas que o frontend usa):
- * 1. cadastro manual pelo admin e cadastro pendente pelos dois tipos de convite
+ * 1. cadastro manual pelo admin e cadastro pendente pelo link de indicação (perfil único: sem escolha de perfil)
  * 2. aprovação preservando o vínculo (inclusive aprovando de novo)
- * 3. Minha equipe: consultor pode, usuário não
+ * 3. Minha equipe: toda conta que não é admin tem a própria
  * 4. árvore A → B → C vista por A e por B
  * 5. comissões nos três cenários de conferência
  * 6. documento só para a administração
@@ -36,14 +36,14 @@ beforeAll(async () => {
 afterAll(() => t.fechar());
 
 describe("1. Cadastro manual e por convite", () => {
-    it("admin cria o consultor A manualmente; A define a senha pelo link e entra", async () => {
-        const r = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "ana@teste.local"), perfil: "consultor" }, documentoTeste());
+    it("admin cria a conta A manualmente; A define a senha pelo link e entra", async () => {
+        const r = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "ana@teste.local"), perfil: "usuario" }, documentoTeste());
         expect(r.status, JSON.stringify(r.corpo)).toBe(201);
         ids.A = r.corpo.contaId;
         expect(r.corpo.linkDefinirSenha).toMatch(/^http:\/\/app\.teste\/definir-senha\?token=/);
         await ativar(r.corpo.linkDefinirSenha);
         const a = await entrar("ana@teste.local");
-        expect((await a.get("/api/auth/eu")).corpo.usuario).toMatchObject({ nome: "Ana Albuquerque", perfil: "consultor" });
+        expect((await a.get("/api/auth/eu")).corpo.usuario).toMatchObject({ nome: "Ana Albuquerque", perfil: "usuario" });
     });
 
     it("o link de senha é de uso único", async () => {
@@ -53,18 +53,16 @@ describe("1. Cadastro manual e por convite", () => {
         expect(repetido.status).toBe(404);
     });
 
-    it("convite de consultor: valida o código no servidor e cria solicitação pendente com o indicador", async () => {
+    it("link de indicação: valida o código no servidor e cria solicitação pendente com o indicador", async () => {
         const a = await entrar("ana@teste.local");
         const links = (await a.get("/api/equipe/links")).corpo;
-        expect(links.convidarConsultor).toMatch(/\/convite\/\w{10}$/);
-        expect(links.indicarInvestidor).toMatch(/\/convite\/\w{10}$/);
-        expect(links.convidarConsultor).not.toBe(links.indicarInvestidor);
+        expect(links).toEqual({ link: expect.stringMatching(/\/convite\/\w{10}$/), validadeLink: expect.any(String) });
 
-        const info = await t.anon.get(`/api/convites/${codigo(links.convidarConsultor)}`);
-        expect(info.corpo).toEqual({ tipo: "consultor", escolhePerfil: true, linkGeral: false, convidadoPor: "Ana Albuquerque", avisoPrivacidadeVersao: expect.any(String) });
+        const info = await t.anon.get(`/api/convites/${codigo(links.link)}`);
+        expect(info.corpo).toEqual({ linkGeral: false, convidadoPor: "Ana Albuquerque", avisoPrivacidadeVersao: expect.any(String) });
 
-        const sol = await cadastrarPorConvite(links.convidarConsultor, "Bruno Barreto", "222555888", "bruno@teste.local");
-        expect(sol).toMatchObject({ status: "pendente", perfilSolicitado: "consultor", indicadorId: ids.A, indicadorNome: "Ana Albuquerque" });
+        const sol = await cadastrarPorConvite(links.link, "Bruno Barreto", "222555888", "bruno@teste.local");
+        expect(sol).toMatchObject({ status: "pendente", perfilSolicitado: "usuario", indicadorId: ids.A, indicadorNome: "Ana Albuquerque" });
         ids.solB = sol.id;
         documentos.B = sol.documentoId;
         // ainda não há conta: não entra
@@ -79,7 +77,7 @@ describe("1. Cadastro manual e por convite", () => {
 
     it("valida CPF, e-mail, campos obrigatórios e documento no servidor", async () => {
         const a = await entrar("ana@teste.local");
-        const link = (await a.get("/api/equipe/links")).corpo.convidarConsultor;
+        const link = (await a.get("/api/equipe/links")).corpo.link;
         const url = `/api/convites/${codigo(link)}/cadastro`;
         const ruim = await t.anon.formulario(url, { ...dadosPessoais("Só", "123.456.789-00", "nao-e-email"), cep: "123", uf: "XX", dataNascimento: "2099-01-01" }, documentoTeste());
         expect(ruim.status).toBe(422);
@@ -97,7 +95,7 @@ describe("1. Cadastro manual e por convite", () => {
 
     it("duplicidade: resposta neutra (igual à de sucesso), sem segunda solicitação, conta ou documento", async () => {
         const a = await entrar("ana@teste.local");
-        const link = (await a.get("/api/equipe/links")).corpo.convidarConsultor;
+        const link = (await a.get("/api/equipe/links")).corpo.link;
         const url = `/api/convites/${codigo(link)}/cadastro`;
         const contar = async () => ({
             sol: (await t.db.selectFrom("solicitacoes_cadastro").select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirstOrThrow()).n,
@@ -113,7 +111,7 @@ describe("1. Cadastro manual e por convite", () => {
         ]) {
             const r = await t.anon.formulario(url, dados, documentoTeste());
             expect(r.status).toBe(201);
-            expect(Object.keys(r.corpo).sort()).toEqual(["protocolo", "tipo"]);
+            expect(Object.keys(r.corpo).sort()).toEqual(["protocolo"]);
             expect(r.corpo.protocolo).toMatch(/^[0-9A-F]{8}$/);
         }
         expect(await contar()).toEqual(antes);
@@ -123,7 +121,7 @@ describe("1. Cadastro manual e por convite", () => {
 
     it("exige o aceite do aviso de privacidade e registra versão, data e IP do consentimento", async () => {
         const a = await entrar("ana@teste.local");
-        const link = (await a.get("/api/equipe/links")).corpo.indicarInvestidor;
+        const link = (await a.get("/api/equipe/links")).corpo.link;
         const { aceitePrivacidade: _, ...semAceite } = dadosPessoais("Lia Lopes", gerarCpf("101202303"), "lia@teste.local");
         const r = await t.anon.formulario(`/api/convites/${codigo(link)}/cadastro`, semAceite, documentoTeste());
         expect(r.status).toBe(422);
@@ -145,15 +143,15 @@ describe("1. Cadastro manual e por convite", () => {
 
 describe("2. Aprovação e vínculo", () => {
     it("aprovar ativa a conta e confirma B como indicação direta de A", async () => {
-        const r = await adm.post(`/api/admin/solicitacoes/${ids.solB}/aprovar`, { perfil: "consultor" });
+        const r = await adm.post(`/api/admin/solicitacoes/${ids.solB}/aprovar`);
         expect(r.status, JSON.stringify(r.corpo)).toBe(200);
-        expect(r.corpo).toMatchObject({ jaAprovada: false, conta: { perfil: "consultor", indicadorId: ids.A, indicadorNome: "Ana Albuquerque" } });
+        expect(r.corpo).toMatchObject({ jaAprovada: false, conta: { perfil: "usuario", indicadorId: ids.A, indicadorNome: "Ana Albuquerque" } });
         ids.B = r.corpo.conta.id;
         await ativar(r.corpo.linkDefinirSenha);
     });
 
     it("aprovar de novo devolve a mesma conta e o mesmo vínculo", async () => {
-        const r = await adm.post(`/api/admin/solicitacoes/${ids.solB}/aprovar`, { perfil: "consultor" });
+        const r = await adm.post(`/api/admin/solicitacoes/${ids.solB}/aprovar`);
         expect(r.corpo).toMatchObject({ jaAprovada: true, linkDefinirSenha: null, conta: { id: ids.B, indicadorId: ids.A } });
         const contas = (await adm.get("/api/admin/contas")).corpo.itens.filter((c: any) => c.email === "bruno@teste.local");
         expect(contas).toHaveLength(1);
@@ -161,15 +159,15 @@ describe("2. Aprovação e vínculo", () => {
 
     it("B convida C; C entra como indicação direta de B", async () => {
         const b = await entrar("bruno@teste.local");
-        const sol = await cadastrarPorConvite((await b.get("/api/equipe/links")).corpo.convidarConsultor, "Carla Campos", "333666999", "carla@teste.local");
+        const sol = await cadastrarPorConvite((await b.get("/api/equipe/links")).corpo.link, "Carla Campos", "333666999", "carla@teste.local");
         expect(sol.indicadorId).toBe(ids.B);
         const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`);
-        expect(r.corpo.conta).toMatchObject({ perfil: "consultor", indicadorId: ids.B });
+        expect(r.corpo.conta).toMatchObject({ perfil: "usuario", indicadorId: ids.B });
         ids.C = r.corpo.conta.id;
         await ativar(r.corpo.linkDefinirSenha);
     });
 
-    it("convite de investidor: aprovado como usuário, o captador fica registrado", async () => {
+    it("quem indicou fica registrado como captador dos indicados", async () => {
         const casos: [string, string, string, string, string][] = [
             ["carla@teste.local", "Igor Investidor", "444777000", "igor@teste.local", "C"],
             ["bruno@teste.local", "Ivo Investidor", "555888111", "ivo@teste.local", "B"],
@@ -177,9 +175,9 @@ describe("2. Aprovação e vínculo", () => {
         ];
         for (const [captador, nome, cpf, email, chave] of casos) {
             const c = await entrar(captador);
-            const sol = await cadastrarPorConvite((await c.get("/api/equipe/links")).corpo.indicarInvestidor, nome, cpf, email);
+            const sol = await cadastrarPorConvite((await c.get("/api/equipe/links")).corpo.link, nome, cpf, email);
             expect(sol.perfilSolicitado).toBe("usuario");
-            const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, { perfil: "usuario" });
+            const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`);
             expect(r.corpo.conta).toMatchObject({ perfil: "usuario", indicadorId: ids[chave] });
             ids[`inv${chave}`] = r.corpo.conta.id;
             documentos[`inv${chave}`] = sol.documentoId;
@@ -189,7 +187,7 @@ describe("2. Aprovação e vínculo", () => {
 
     it("recusar: a solicitação fica registrada e não vira conta", async () => {
         const a = await entrar("ana@teste.local");
-        const sol = await cadastrarPorConvite((await a.get("/api/equipe/links")).corpo.convidarConsultor, "Rui Recusado", "121212121", "rui@teste.local");
+        const sol = await cadastrarPorConvite((await a.get("/api/equipe/links")).corpo.link, "Rui Recusado", "121212121", "rui@teste.local");
         expect((await adm.post(`/api/admin/solicitacoes/${sol.id}/recusar`, { motivo: "Documento ilegível" })).status).toBe(200);
         expect((await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`)).status).toBe(409);
         const contas = (await adm.get("/api/admin/contas")).corpo.itens;
@@ -202,14 +200,14 @@ describe("2. Aprovação e vínculo", () => {
         const ciclo = await adm.patch(`/api/admin/contas/${ids.A}`, { indicadorId: ids.C }); // C está abaixo de A
         expect(ciclo.status).toBe(422);
         expect(ciclo.corpo.erro.campos.indicadorId).toMatch(/ciclo/);
-        const investidorComoIndicador = await adm.patch(`/api/admin/contas/${ids.B}`, { indicadorId: ids.invC });
-        expect(investidorComoIndicador.status).toBe(422);
+        // perfil único: quem só investia também pode ser indicador, mas sem criar ciclo (o investidor de C está abaixo de B)
+        expect((await adm.patch(`/api/admin/contas/${ids.B}`, { indicadorId: ids.invC })).corpo.erro.campos.indicadorId).toMatch(/ciclo/);
     });
 
     it("admin informa o indicador ao criar conta manualmente", async () => {
         const r = await adm.formulario(
             "/api/admin/contas",
-            { ...dadosPessoais("Diego Dias", gerarCpf("777222555"), "diego@teste.local"), perfil: "consultor", indicadorId: ids.C! },
+            { ...dadosPessoais("Diego Dias", gerarCpf("777222555"), "diego@teste.local"), perfil: "usuario", indicadorId: ids.C! },
             documentoTeste(),
         );
         expect(r.status, JSON.stringify(r.corpo)).toBe(201);
@@ -220,12 +218,12 @@ describe("2. Aprovação e vínculo", () => {
 });
 
 describe("3. Acesso à Minha equipe", () => {
-    it("consultor acessa; usuário (investidor) é bloqueado na API; sem login, 401", async () => {
+    it("toda conta acessa a própria equipe e tem link (perfil único); sem login, 401", async () => {
         expect((await (await entrar("ana@teste.local")).get("/api/equipe")).status).toBe(200);
         const inv = await entrar("igor@teste.local");
-        expect((await inv.get("/api/equipe")).status).toBe(403);
-        expect((await inv.get("/api/equipe/links")).status).toBe(403);
-        expect((await inv.get("/api/equipe/comissoes")).status).toBe(403);
+        expect((await inv.get("/api/equipe")).corpo).toMatchObject({ escopo: "propria", arvore: [] });
+        expect((await inv.get("/api/equipe/links")).corpo.link).toMatch(/\/convite\/\w{10}$/);
+        expect((await inv.get("/api/equipe/comissoes")).corpo).toMatchObject({ itens: [], liberada: false });
         expect((await t.anon.get("/api/equipe")).status).toBe(401);
     });
 
@@ -241,13 +239,13 @@ describe("4. Árvore relativa a quem vê", () => {
     /** [nome, nível, perfil, status] de cada nó, filhos logo depois do pai. */
     const achatar = (nos: any[]): [string, number, string, string][] => nos.flatMap((n) => [[n.nome, n.nivel, n.perfil, n.status], ...achatar(n.filhos)]);
 
-    it("para A: consultores B, C, D nos níveis 1 a 3, e cada investidor embaixo de quem o indicou", async () => {
+    it("para A: B, C, D nos níveis 1 a 3, e cada indicado embaixo de quem o indicou", async () => {
         const r = (await (await entrar("ana@teste.local")).get("/api/equipe")).corpo;
-        expect(r.estatisticas).toMatchObject({ indicacoesDiretas: 2, totalConsultores: 3, totalInvestidores: 3, profundidade: 3 });
+        expect(r.estatisticas).toMatchObject({ indicacoesDiretas: 2, totalContas: 6, profundidade: 3 });
         expect(achatar(r.arvore)).toEqual([
-            ["Bruno Barreto", 1, "consultor", "ativo"],
-            ["Carla Campos", 2, "consultor", "ativo"],
-            ["Diego Dias", 3, "consultor", "ativo"],
+            ["Bruno Barreto", 1, "usuario", "ativo"],
+            ["Carla Campos", 2, "usuario", "ativo"],
+            ["Diego Dias", 3, "usuario", "ativo"],
             ["Igor Investidor", 3, "usuario", "ativo"],
             ["Ivo Investidor", 2, "usuario", "ativo"],
             ["Iara Investidora", 1, "usuario", "ativo"],
@@ -257,7 +255,7 @@ describe("4. Árvore relativa a quem vê", () => {
 
     it("para B: só quem está abaixo dele (C, D e os investidores dele e de C), nunca os de A", async () => {
         const r = (await (await entrar("bruno@teste.local")).get("/api/equipe")).corpo;
-        expect(r.estatisticas).toEqual({ indicacoesDiretas: 2, totalConsultores: 2, totalInvestidores: 2, emAnalise: 0, profundidade: 2 });
+        expect(r.estatisticas).toEqual({ indicacoesDiretas: 2, totalContas: 4, emAnalise: 0, profundidade: 2 });
         expect(achatar(r.arvore).map(([nome, nivel]) => [nome, nivel])).toEqual([
             ["Carla Campos", 1],
             ["Diego Dias", 2],
@@ -271,7 +269,7 @@ describe("4. Árvore relativa a quem vê", () => {
         const b = await entrar("bruno@teste.local");
         await cadastrarPorConvite((await b.get("/api/equipe/links")).corpo.link, "Nina Nova", "888333444", "nina@teste.local");
         const deB = (await b.get("/api/equipe")).corpo;
-        expect(deB.estatisticas).toMatchObject({ emAnalise: 1, totalInvestidores: 2 });
+        expect(deB.estatisticas).toMatchObject({ emAnalise: 1, totalContas: 4 });
         expect(achatar(deB.arvore)).toContainEqual(["Nina Nova", 1, "usuario", "em_analise"]);
         // A vê a Nina embaixo do B; o Rui (recusado) não aparece para ninguém
         const deA = (await (await entrar("ana@teste.local")).get("/api/equipe")).corpo;
@@ -285,7 +283,7 @@ describe("4. Árvore relativa a quem vê", () => {
         const r = (await adm.get("/api/equipe")).corpo;
         expect(r.escopo).toBe("completa");
         expect(r.arvore.map((n: any) => n.nome)).toEqual(["Ana Albuquerque"]);
-        expect(r.estatisticas.totalConsultores).toBe(4);
+        expect(r.estatisticas.totalContas).toBe(7);
     });
 });
 
@@ -352,7 +350,7 @@ describe("5. Comissões simuladas — Modelo B sobre o rendimento, 12 meses (R$ 
         expect(r.corpo.erro.campos.valorCentavos).toBe("O aporte mínimo é de R$ 1.000,00.");
     });
 
-    it("o consultor vê as próprias comissões simuladas; histórico guarda as taxas usadas", async () => {
+    it("quem indicou vê as próprias comissões simuladas; histórico guarda as taxas usadas", async () => {
         const ana = (await (await entrar("ana@teste.local")).get("/api/equipe/comissoes")).corpo;
         // Ana: 2º ascendente no aporte de Igor (3.600), ascendente imediato no de Ivo (5.400), captadora no de Iara (12.200)
         expect(ana.totalCicloCentavos).toBe(21_200_00);
@@ -364,8 +362,12 @@ describe("5. Comissões simuladas — Modelo B sobre o rendimento, 12 meses (R$ 
         expect(JSON.stringify(ana)).not.toMatch(/Igor|Ivo|Iara/); // sem dados do investidor
     });
 
-    it("consultor não registra aporte; investidor só vê os próprios", async () => {
-        expect((await (await entrar("carla@teste.local")).post("/api/aportes", { valorCentavos: 1_000_00 })).status).toBe(403);
+    it("quem indica também investe (o captador é quem a indicou); cada um só vê os próprios aportes", async () => {
+        const carla = await entrar("carla@teste.local");
+        const r = await carla.post("/api/aportes", { valorCentavos: 1_000_00 });
+        expect(r.status, JSON.stringify(r.corpo)).toBe(201);
+        expect(r.corpo).toMatchObject({ investidorNome: "Carla Campos", captadorNome: "Bruno Barreto", status: "aguardando_pagamento" });
+        expect((await carla.get("/api/aportes")).corpo.itens).toHaveLength(1);
         const igor = (await (await entrar("igor@teste.local")).get("/api/aportes")).corpo.itens;
         expect(igor).toHaveLength(1);
         expect(igor[0].investidorNome).toBe("Igor Investidor");

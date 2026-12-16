@@ -14,13 +14,15 @@ let outroId: string;
 let consultor: ClienteApi;
 let consultorId: string;
 
-const criarConta = async (nome: string, base9: string, email: string, perfil: "usuario" | "consultor", indicadorId?: string) => {
+const criarConta = async (nome: string, base9: string, email: string, perfil: "usuario" | "liberado", indicadorId?: string) => {
     const c = await adm.formulario(
         "/api/admin/contas",
-        { ...dadosPessoais(nome, gerarCpf(base9), email), perfil, consentimentoDeclarado: "true", ...(indicadorId ? { indicadorId } : {}) },
+        { ...dadosPessoais(nome, gerarCpf(base9), email), perfil: "usuario", consentimentoDeclarado: "true", ...(indicadorId ? { indicadorId } : {}) },
         documentoTeste(),
     );
     expect(c.status, JSON.stringify(c.corpo)).toBe(201);
+    // perfil único: "liberado" = conta com a comissão liberada pelo admin (como os consultores de antes)
+    if (perfil === "liberado") expect((await adm.patch(`/api/admin/contas/${c.corpo.contaId}`, { comissaoLiberada: true })).status).toBe(200);
     await t.anon.post("/api/auth/senha", { token: tokenDoLink(c.corpo.linkDefinirSenha), senha: SENHA });
     return { id: c.corpo.contaId as string, cliente: await t.anon.entrar(email, SENHA) };
 };
@@ -28,7 +30,7 @@ const criarConta = async (nome: string, base9: string, email: string, perfil: "u
 beforeAll(async () => {
     t = await criarAppTeste();
     adm = await t.anon.entrar(ADMIN.email, ADMIN.senha);
-    const c = await criarConta("Clara Consultora", "222333444", "clara@teste.local", "consultor");
+    const c = await criarConta("Clara Consultora", "222333444", "clara@teste.local", "liberado");
     consultor = c.cliente;
     consultorId = c.id;
     inv = (await criarConta("Caio Contrato", "333444555", "caio@teste.local", "usuario", consultorId)).cliente;
@@ -65,7 +67,7 @@ describe("Contrato por aporte e confirmação do pagamento", () => {
         expect(texto).not.toMatch(/\d{3}\.\d{3}\.\d{3}-\d{2}/); // CPF sempre mascarado
         expect((await adm.get(`/api/aportes/${aporteId}/contrato`)).status).toBe(200);
         expect((await outro.get(`/api/aportes/${aporteId}/contrato`)).status).toBe(404);
-        expect((await consultor.get(`/api/aportes/${aporteId}/contrato`)).status).toBe(403);
+        expect((await consultor.get(`/api/aportes/${aporteId}/contrato`)).status).toBe(404); // perfil único: quem indicou também só vê os próprios aportes
     });
 
     it("o admin confirma o pagamento uma vez: o aporte passa a render e a comissão aparece para o consultor", async () => {

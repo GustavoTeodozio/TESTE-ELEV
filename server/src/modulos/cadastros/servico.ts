@@ -43,13 +43,6 @@ export const enviarCadastroPorConvite = async (
         () => validar(EsquemaDadosPessoais.extend(EsquemaConsentimentoTitular.shape), campos),
         arquivo,
     );
-    // o perfil pedido é a escolha da pessoa ("Quero investir" / "Quero ser consultor"); sem escolha, vale o tipo do link.
-    // O vínculo não muda com a escolha: vem do link. O admin confirma o perfil na aprovação.
-    const { perfilDesejado } = validar(z.object({ perfilDesejado: z.enum(["consultor", "usuario"], "Escolha se você quer investir ou ser consultor.").optional() }), {
-        perfilDesejado: campos.perfilDesejado || undefined,
-    });
-    const perfilSolicitado = perfilDesejado ?? (convite.tipo === "consultor" ? "consultor" : "usuario");
-
     // limites de cadastros por IP e por link (contam também os duplicados, para a resposta não variar)
     await consumirLimite(ctx.db, `cadastro-ip:${origem.ip}`, ctx.config.LIMITE_CADASTROS_IP_DIA, DIA, LIMITE_EXCEDIDO);
     const limiteDoLink = convite.origem === "geral" ? ctx.config.LIMITE_CADASTROS_GERAL_DIA : ctx.config.LIMITE_CADASTROS_CONVITE_DIA;
@@ -57,7 +50,7 @@ export const enviarCadastroPorConvite = async (
 
     const neutra = async (motivo: string) => {
         await auditar(ctx.db, { atorId: null, acao: "cadastro.duplicado_ignorado", alvoTipo: "convite", alvoId: convite.id, detalhes: { motivo } });
-        return { protocolo: novoId().slice(0, 8).toUpperCase(), tipo: convite.tipo };
+        return { protocolo: novoId().slice(0, 8).toUpperCase() };
     };
 
     let existente: Awaited<ReturnType<typeof contaExistente>>;
@@ -95,7 +88,7 @@ export const enviarCadastroPorConvite = async (
                     convite_id: convite.origem === "consultor" ? convite.id : null,
                     convite_geral_id: convite.origem === "geral" ? convite.id : null,
                     indicador_id: convite.indicador_id, // quem convidou vem do convite, nunca do formulário (link geral: o admin dono do link)
-                    perfil_solicitado: perfilSolicitado,
+                    perfil_solicitado: "usuario", // perfil único: o cadastro não pergunta mais "investir ou ser consultor"
                     ...paraColunas(dados),
                     cpf: dados.cpf,
                     documento_id: doc.id,
@@ -118,7 +111,7 @@ export const enviarCadastroPorConvite = async (
         if (ehViolacaoUnica(e)) return neutra("cadastro_em_analise_concorrente");
         throw e;
     }
-    return { protocolo: id.slice(0, 8).toUpperCase(), tipo: convite.tipo };
+    return { protocolo: id.slice(0, 8).toUpperCase() };
 };
 
 export const listarSolicitacoes = (ctx: Contexto, status: StatusSolicitacao | "todas") => {
@@ -158,8 +151,7 @@ export const listarSolicitacoes = (ctx: Contexto, status: StatusSolicitacao | "t
 
 const EsquemaAprovacao = z
     .object({
-        perfil: z.enum(["consultor", "usuario"]).optional(),
-        /** Só para cadastros do link geral: passa a conta para este consultor (sem ele, fica com o admin dono do link). */
+        /** Só para cadastros do link geral: passa a conta para esta pessoa da rede (sem ele, fica com o admin dono do link). */
         indicadorId: z.string().min(1).nullable().optional(),
     })
     .default({});
@@ -182,7 +174,7 @@ const EsquemaRecusa = z.object({ motivo: z.string({ error: "Informe o motivo." }
  * Idempotente: aprovar de novo devolve a mesma conta e o mesmo vínculo, sem criar nada.
  */
 export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, solicitacaoId: string, corpo: unknown) => {
-    const { perfil: perfilEscolhido, indicadorId: indicadorEscolhido } = validar(EsquemaAprovacao, corpo ?? {});
+    const { indicadorId: indicadorEscolhido } = validar(EsquemaAprovacao, corpo ?? {});
 
     const resultado = await ctx.db.transaction().execute(async (trx) => {
         // no Postgres, trava a linha: dois cliques em "Aprovar" ao mesmo tempo esperam um pelo outro (no SQLite já é assim)
@@ -196,12 +188,12 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
         if (sol.status === "aprovada" && sol.usuario_id) return { contaId: sol.usuario_id, jaAprovada: true, nova: false };
         if (sol.status === "recusada") throw conflito("solicitacao_recusada", "Esta solicitação já foi recusada.");
 
-        const perfil = perfilEscolhido ?? sol.perfil_solicitado;
-        // convite de consultor: o vínculo vem do convite e não muda aqui.
-        // link geral: fica com o admin dono do link, a não ser que o admin escolha um consultor.
+        const perfil = "usuario" as const; // perfil único: toda conta nova investe e indica
+        // link de indicação de uma pessoa: o vínculo vem do convite e não muda aqui.
+        // link geral: fica com o admin dono do link, a não ser que o admin escolha outra pessoa da rede.
         const doLinkGeral = sol.convite_geral_id !== null;
         if (!doLinkGeral && indicadorEscolhido !== undefined && indicadorEscolhido !== sol.indicador_id) {
-            throw erroValidacao({ indicadorId: "Este cadastro veio pelo link de um consultor: o indicador não pode ser trocado na aprovação." });
+            throw erroValidacao({ indicadorId: "Este cadastro veio pelo link de indicação de uma pessoa: o indicador não pode ser trocado na aprovação." });
         }
         const indicadorId = doLinkGeral ? (indicadorEscolhido ?? sol.indicador_id ?? (await donoDoLinkGeral(trx, sol.convite_geral_id!))) : sol.indicador_id;
         const existente = await contaExistente(trx, sol.cpf, sol.email);
@@ -248,7 +240,7 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
                     consentimento_origem: sol.consentimento_origem,
                 })
                 .execute();
-            if (perfil === "consultor") await garantirConvites(trx, contaId, ctx.config.CONVITE_DIAS);
+            await garantirConvites(trx, contaId, ctx.config.CONVITE_DIAS);
         }
 
         await trx

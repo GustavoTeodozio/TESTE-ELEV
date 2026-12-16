@@ -87,7 +87,7 @@ export const baixarExtratoPdf = (movs: Movimento[], nome: string, periodo: strin
     baixarArquivo(`extrato-elev-${new Date().toISOString().slice(0, 10)}.pdf`, gerarPdf(linhas));
 };
 
-/** Pedidos de saque do investidor (admin e consultor não têm). */
+/** Pedidos de saque do investidor (o admin não tem). */
 const useSaques = (perfil: Perfil) => {
     const r = useApi(() => (perfil === "usuario" ? api<MeuSaque>("GET", "/saques").then((d) => d.pedidos) : Promise.resolve([] as PedidoSaque[])), [perfil]);
     return { saques: r.dados ?? [], carregando: r.carregando };

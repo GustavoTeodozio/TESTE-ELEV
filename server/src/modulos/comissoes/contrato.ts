@@ -3,7 +3,7 @@ import type { ArquivoRecebido } from "../../shared/arquivo";
 import { detectarTipoDocumento } from "../../shared/arquivo";
 import { auditar } from "../../shared/auditoria";
 import { mascararCpf } from "../../shared/cpf";
-import { conflito, erroValidacao, naoEncontrado, proibido } from "../../shared/erros";
+import { conflito, erroValidacao, naoEncontrado } from "../../shared/erros";
 import { agoraIso } from "../../shared/tempo";
 import { gerarPdf, type LinhaPdf } from "../../shared/pdf";
 import { guardarDocumento } from "../documentos/servico";
@@ -21,7 +21,6 @@ const pct = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFra
 
 /** O aporte, se quem pede pode vê-lo (o próprio investidor ou o administrador). */
 const aporteVisivel = async (ctx: Contexto, ator: UsuarioSessao, id: string) => {
-    if (ator.perfil === "consultor") throw proibido();
     const a = await ctx.db.selectFrom("aportes_simulados").selectAll().where("id", "=", id).executeTakeFirst();
     if (!a || (ator.perfil === "usuario" && a.investidor_id !== ator.id)) throw naoEncontrado("Aporte não encontrado.");
     return a;

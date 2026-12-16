@@ -9,9 +9,11 @@ let adm: ClienteApi;
 let inv: ClienteApi;
 let consultor: ClienteApi;
 
-const criarConta = async (nome: string, base9: string, email: string, perfil: "usuario" | "consultor") => {
-    const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais(nome, gerarCpf(base9), email), perfil, consentimentoDeclarado: "true" }, documentoTeste());
+const criarConta = async (nome: string, base9: string, email: string, perfil: "usuario" | "liberado") => {
+    const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais(nome, gerarCpf(base9), email), perfil: "usuario", consentimentoDeclarado: "true" }, documentoTeste());
     expect(c.status, JSON.stringify(c.corpo)).toBe(201);
+    // perfil único: "liberado" = conta com a comissão liberada pelo admin (como os consultores de antes)
+    if (perfil === "liberado") expect((await adm.patch(`/api/admin/contas/${c.corpo.contaId}`, { comissaoLiberada: true })).status).toBe(200);
     await t.anon.post("/api/auth/senha", { token: tokenDoLink(c.corpo.linkDefinirSenha), senha: SENHA });
     return { id: c.corpo.contaId as string, cliente: await t.anon.entrar(email, SENHA) };
 };
@@ -21,7 +23,7 @@ beforeAll(async () => {
     adm = await t.anon.entrar(ADMIN.email, ADMIN.senha);
     const i = await criarConta("Sara Saque", "482117300", "sara@teste.local", "usuario");
     inv = i.cliente;
-    consultor = (await criarConta("Caio Consultor", "123123123", "caio@teste.local", "consultor")).cliente;
+    consultor = (await criarConta("Caio Consultor", "123123123", "caio@teste.local", "liberado")).cliente;
     // R$ 10.000 há 3 meses: 3 × R$ 300 creditados. R$ 1.000 há 13 meses: vencido, 12 × R$ 30 + o capital de volta.
     for (const [valor, meses] of [[10_000_00, 3], [1_000_00, 13]] as const) {
         const r = await adm.post("/api/aportes", { investidorId: i.id, valorCentavos: valor, dataAporte: somarMeses(hojeIso(), -meses) });

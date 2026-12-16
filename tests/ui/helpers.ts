@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-/** Páginas da consultora (persona padrão dos testes): todas as do menu padrão, inclusive Minha equipe. */
+/** Páginas do investidor (persona padrão dos testes: Ana): todas as do menu padrão, inclusive Minha equipe. */
 export const PAGINAS = [
     { id: "overview", menu: "Visão geral" },
     { id: "investimentos", menu: "Meus investimentos" },

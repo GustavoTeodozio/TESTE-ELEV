@@ -51,7 +51,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
     const setPage = (p: PageId) => navegar(caminhoDe(p));
     // "Saque agora" não tem item próprio no menu: fica marcado "Meus investimentos", de onde se chega a ele
     const itemDoMenu: PageId = page === "saque" ? "investimentos" : (page ?? "overview");
-    // "/" é a visão geral do investidor/consultor; o administrador começa em Cadastros
+    // "/" é a visão geral do investidor; o administrador começa em Cadastros
     useEffect(() => {
         if (caminho === "/" && !podeVer(usuario.perfil, "overview")) navegar(inicioDoPerfil(usuario.perfil), { substituir: true });
     }, [caminho, usuario.perfil]);
@@ -71,7 +71,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
     }, [pedidoAporte, page]);
     const [acaoCadastros, setAcaoCadastros] = useState<AcaoCadastros>(null);
 
-    // aportes que alimentam as telas do investidor: os reais da conta; admin e consultor não têm e veem tudo vazio
+    // aportes que alimentam as telas do investidor: os reais da conta; o admin não tem e vê tudo vazio
     const painelAportes = useAportesDoPainel(usuario.perfil);
     const capitalAportado = painelAportes.aportes.reduce((s, a) => s + a.principalCentavos, 0) / 100;
     // Rentabilidade: um mês por vez, do mês do primeiro aporte ao do último vencimento; começa no mês atual
@@ -95,7 +95,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                     ) : (
                     <>
                     <PageHeader
-                        eyebrow={page === "configuracoes" ? "Sua conta" : usuario.perfil === "admin" && !PAGINAS_INVESTIDOR.includes(page) ? "Administração" : page === "equipe" ? "Área do consultor" : "Área do investidor"}
+                        eyebrow={page === "configuracoes" ? "Sua conta" : usuario.perfil === "admin" && !PAGINAS_INVESTIDOR.includes(page) ? "Administração" : "Área do investidor"}
                         acoes={
                             page === "investimentos" ? (
                                 <>
@@ -122,22 +122,21 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                             ) : undefined
                         }
                         {...titulos[page]}
-                        {...(page === "equipe" && usuario.perfil === "admin" ? { title: "Rede completa", description: "Todos os consultores e quem indicou quem." } : {})}
-                        {...(page === "saque" && usuario.perfil === "consultor" ? { description: "Resgate suas comissões de forma simples." } : {})}
+                        {...(page === "equipe" && usuario.perfil === "admin" ? { title: "Rede completa", description: "Todas as contas e quem indicou quem." } : {})}
                         saudacao={page === "overview" ? `Olá, ${usuario.nome.split(/\s+/)[0]}. Seu patrimônio está crescendo.` : undefined}
                     />
                     {usuario.perfil === "admin" && PAGINAS_INVESTIDOR.includes(page) && (
                         <p className="elev-aviso-previa" role="note">
-                            <i className="pi pi-eye" aria-hidden="true" /> Você está vendo a área do investidor como ela aparece para investidores e consultores, sem dados de aportes.
+                            <i className="pi pi-eye" aria-hidden="true" /> Você está vendo a área do investidor como ela aparece para os investidores, sem dados de aportes.
                         </p>
                     )}
 
-                    {/* todos vão ao "Novo aporte"; para admin e consultor o cartão é só uma prévia */}
+                    {/* todos vão ao "Novo aporte"; para o admin o cartão é só uma prévia */}
                     {page === "overview" && <PeriodToolbar onNovoAporte={() => novoAporte()} onSaque={() => setPage("saque")} />}
 
                     {page === "overview" && (
                         <>
-                            {/* os 4 cards do topo: aportes reais (investidor); admin e consultor veem zerado */}
+                            {/* os 4 cards do topo: aportes reais (investidor); o admin vê zerado */}
                             <KpiRow aportes={painelAportes.aportes} visao />
                             <div className="elev-row elev-split elev-visao-linha">
                                 <PatrimonioChart

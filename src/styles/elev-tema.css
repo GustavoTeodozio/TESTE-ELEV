@@ -1034,80 +1034,6 @@ h2,
     font-size: 12.5px;
     font-weight: 600;
 }
-/* cadastro: escolha do perfil em dois cartões */
-.elev-escolha {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-.elev-escolha legend {
-    margin-bottom: 10px;
-    font-size: 14px;
-    font-weight: 600;
-}
-.elev-escolha-opcao {
-    position: relative;
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    padding: 16px 18px;
-    border-radius: 16px;
-    border: 1px solid var(--elev-input-border);
-    background: rgba(5, 5, 4, 0.6);
-    cursor: pointer;
-}
-.elev-escolha-opcao:hover {
-    border-color: rgba(250, 210, 106, 0.5);
-}
-.elev-escolha-opcao.is-marcada {
-    border-color: var(--elev-neon);
-    background: rgba(var(--elev-green-rgb), 0.08);
-}
-/* o rádio de verdade cobre o cartão inteiro (alvo de toque grande); o ponto é só desenho */
-.elev-escolha-opcao input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-}
-.elev-escolha-opcao:has(input:focus-visible) {
-    outline: 2px solid var(--elev-neon);
-    outline-offset: 2px;
-}
-.elev-escolha-ponto {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    margin-top: 2px;
-    border-radius: 50%;
-    border: 2px solid var(--elev-input-border);
-    background: var(--elev-text);
-    box-sizing: border-box;
-}
-.elev-escolha-opcao.is-marcada .elev-escolha-ponto {
-    border: 5px solid var(--elev-neon);
-    background: var(--elev-on-neon);
-    box-shadow: 0 0 10px rgba(var(--elev-green-rgb), 0.5);
-}
-.elev-escolha-opcao strong {
-    display: block;
-    font-size: 15px;
-    margin-bottom: 4px;
-}
-.elev-escolha-opcao > span:last-child {
-    color: var(--elev-muted);
-    font-size: 13px;
-    line-height: 1.4;
-}
-.elev-escolha.is-invalida .elev-escolha-opcao {
-    border-color: var(--elev-red);
-}
 /* criar senha: regras conferidas enquanto digita */
 .elev-regras-senha {
     list-style: none;
@@ -1160,11 +1086,6 @@ h2,
     .elev-acesso .elev-login-card h1,
     .elev-acesso .elev-publica-card h1 {
         font-size: 28px;
-    }
-}
-@media (max-width: 560px) {
-    .elev-escolha {
-        grid-template-columns: 1fr;
     }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2368,10 +2289,9 @@ button.elev-rail-embreve-link:focus-visible {
     border-radius: 999px;
     font-size: 13.5px;
 }
-.elev-lista-regras {
-    margin: 0 0 12px;
-    padding-left: 20px;
-    color: var(--elev-text-2);
+.elev-aviso-comissao {
+    width: 100%;
+    justify-content: flex-start;
 }
 @media (max-width: 1024px) {
     .elev-rail .elev-rail-cartao {
