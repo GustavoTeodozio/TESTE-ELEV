@@ -60,7 +60,7 @@ export type Aporte = {
     status?: "aguardando_pagamento" | "ativo";
     pagamentoConfirmadoEm?: string | null;
     contratoAssinadoEm?: string | null;
-    /** Pago pela InfinitePay: método, valor pago (maior que o aporte se o cartão foi parcelado com juros) e o comprovante. */
+    /** Pago online: método, valor pago (maior que o aporte se o cartão foi parcelado com juros) e o comprovante. */
     pagamento?: PagamentoAporte | null;
 };
 export type PagamentoAporte = { metodo: "pix" | "credit_card" | null; valorPagoCentavos: number | null; comprovanteUrl: string | null; pagoEm: string | null };

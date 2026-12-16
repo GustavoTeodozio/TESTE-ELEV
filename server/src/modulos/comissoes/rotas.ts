@@ -13,7 +13,7 @@ export const rotasAportes = (app: FastifyInstance, ctx: Contexto) => {
         const eu = usuarioDe(req);
         const meus = req.query.meus === "1";
         const itens = await listarAportes(ctx, eu, meus);
-        const pagamentoOnline = !!ctx.pagamentos; // o botão "Pagar com Pix ou cartão" só aparece com a InfinitePay ligada
+        const pagamentoOnline = !!ctx.pagamentos; // o botão "Pagar com Pix ou cartão" só aparece com o pagamento online ligado
         if (eu.perfil !== "usuario" && !meus) return { itens, pagamentoOnline };
         // consultor que receberia o próximo aporte (aparece na prévia do contrato); null = aporte direto ELEV
         const consultor = await ctx.db

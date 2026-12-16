@@ -29,7 +29,7 @@ export const mesesCreditados = (a: Pick<Aporte, "dataAporte" | "prazoMeses">, ho
 };
 const encerrado = (a: Aporte, hoje = new Date()) => deISO(a.vencimento) <= hoje;
 
-/** Abre o checkout da InfinitePay (o servidor cria o link ou reaproveita o que ainda vale). */
+/** Abre o checkout da empresa de pagamento (o servidor cria o link ou reaproveita o que ainda vale). */
 export const irParaPagamento = async (aporteId: string) => {
     const r = await api<{ url: string }>("POST", `/aportes/${aporteId}/pagamento`);
     window.location.assign(r.url);
@@ -101,7 +101,7 @@ export const BotoesContrato = ({ a }: { a: Aporte }) => {
     );
 };
 
-/** "Pagar": abre o checkout da InfinitePay para o aporte que ainda aguarda pagamento. */
+/** "Pagar": abre o checkout de pagamento para o aporte que ainda aguarda pagamento. */
 const BotaoPagar = ({ a }: { a: Aporte }) => {
     const [abrindo, setAbrindo] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
@@ -136,8 +136,9 @@ const BotaoPagar = ({ a }: { a: Aporte }) => {
 };
 
 /**
- * Volta do checkout: a InfinitePay manda a pessoa para /investimentos?pagamento=<aporte>&transaction_nsu=...&slug=...
- * O servidor confere o pagamento na hora; depois o endereço fica limpo.
+ * Volta do checkout: a empresa de pagamento manda a pessoa para /investimentos?pagamento=<aporte>&...
+ * A tela repassa os outros parâmetros como vieram (quem sabe lê-los é o servidor) e o servidor confere na hora;
+ * depois o endereço fica limpo.
  */
 export const RetornoPagamento = ({ onConferido }: { onConferido: () => void }) => {
     const [aviso, setAviso] = useState<{ tipo: "success" | "info"; texto: string } | null>(null);
@@ -148,19 +149,16 @@ export const RetornoPagamento = ({ onConferido }: { onConferido: () => void }) =
         if (!aporteId || feito.current) return;
         feito.current = true;
         history.replaceState(null, "", location.pathname);
-        const transactionNsu = busca.get("transaction_nsu");
-        const slug = busca.get("slug");
-        if (!transactionNsu || !slug) {
-            setAviso({ tipo: "info", texto: "Quando o pagamento for aprovado, o aporte aparece como Ativo em Meus contratos." });
-            return;
-        }
-        setAviso({ tipo: "info", texto: "Recebemos seu pagamento. Estamos confirmando…" });
-        api<{ situacao: string }>("POST", `/aportes/${aporteId}/pagamento/conferir`, { transactionNsu, slug, receiptUrl: busca.get("receipt_url") })
+        busca.delete("pagamento");
+        setAviso({ tipo: "info", texto: "Conferindo seu pagamento…" });
+        api<{ situacao: string }>("POST", `/aportes/${aporteId}/pagamento/conferir`, Object.fromEntries(busca))
             .then((r) =>
                 setAviso(
                     r.situacao === "confirmado" || r.situacao === "ja_confirmado"
                         ? { tipo: "success", texto: "Pagamento confirmado. Seu aporte está ativo e já começa a render." }
-                        : { tipo: "info", texto: "Recebemos seu pagamento e estamos confirmando. Avisamos no sino assim que estiver ativo." },
+                        : r.situacao === "sem_dados"
+                          ? { tipo: "info", texto: "Quando o pagamento for aprovado, o aporte aparece como Ativo em Meus contratos." }
+                          : { tipo: "info", texto: "Recebemos seu pagamento e estamos confirmando. Avisamos no sino assim que estiver ativo." },
                 ),
             )
             .catch(() => setAviso({ tipo: "info", texto: "Recebemos seu pagamento e estamos confirmando. Avisamos no sino assim que estiver ativo." }))
@@ -347,6 +345,14 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
                 </div>
                 </dl>
             </div>
+            {valor !== null && valor >= PLANO.limiteCompliance && (
+                <Message
+                    severity="warn"
+                    role="note"
+                    className="elev-msg-bloco"
+                    text={`Aportes a partir de ${brl(PLANO.limiteCompliance)} passam pela análise de compliance da ELEV.`}
+                />
+            )}
             {erroServidor && <Message severity="error" text={erroServidor} className="elev-msg-bloco" />}
             {feito && (
                 <p role="status" className="elev-aporte-feito">
@@ -356,7 +362,7 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
             <Button label={pagamentoOnline ? "Confirmar e pagar" : "Confirmar aporte"} loading={enviando} className="elev-btn-light elev-btn-largo" onClick={confirmar} />
             <p className="elev-muted elev-letra-miuda">
                 {pagamentoOnline
-                    ? "O contrato é gerado ao confirmar e fica em Meus contratos. Você paga por Pix ou cartão no checkout da InfinitePay; o aporte começa a render quando o pagamento é confirmado. No cartão parcelado, os juros ficam por sua conta."
+                    ? "O contrato é gerado ao confirmar e fica em Meus contratos. Você paga por Pix ou cartão no checkout de pagamento; o aporte começa a render quando o pagamento é confirmado. No cartão parcelado, os juros ficam por sua conta."
                     : "O contrato é gerado ao confirmar e fica disponível em Meus contratos. Ambiente de simulação: nenhum valor é cobrado."}
             </p>
         </section>

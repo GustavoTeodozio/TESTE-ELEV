@@ -7,19 +7,19 @@ import { conflito, ErroApp, naoEncontrado } from "../../shared/erros";
 import { novoId } from "../../shared/ids";
 import { agoraIso } from "../../shared/tempo";
 import { idsDosAdmins, notificar } from "../notificacoes/servico";
-import type { GatewayPagamento, MetodoPagamento } from "./infinitepay";
+import type { AvisoPagamento, GatewayPagamento, MetodoPagamento } from "./gateway";
 
 /**
  * Pagamento do aporte. Dois caminhos ativam um aporte "aguardando_pagamento":
  * - o administrador clica em "Confirmar pagamento" (TED, depósito ou qualquer pagamento por fora);
- * - a InfinitePay avisa (webhook) ou a pessoa volta do checkout, e o servidor CONFERE o pagamento na InfinitePay.
- * Nenhum aviso vale sem a conferência: o webhook não tem assinatura.
+ * - a empresa de pagamento avisa (webhook) ou a pessoa volta do checkout, e o servidor CONFERE o pagamento na empresa.
+ * Nenhum aviso vale sem a conferência. O que é próprio de cada empresa fica no arquivo dela (veja gateway.ts).
  */
 
 const brl = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const NOME_METODO: Record<MetodoPagamento, string> = { pix: "Pix", credit_card: "cartão" };
 
-type DadosPagamento = { pagamentoId: string; transacaoNsu: string; metodo: MetodoPagamento | null; valorPagoCentavos: number | null; comprovanteUrl: string | null };
+type DadosPagamento = { provedor: string; pagamentoId: string; transacaoNsu: string; metodo: MetodoPagamento | null; valorPagoCentavos: number | null; comprovanteUrl: string | null };
 
 /**
  * Passa o aporte para "ativo" (rende, entra no saldo e gera comissão) e avisa no sino.
@@ -49,7 +49,7 @@ export const ativarAporte = async (db: Kysely<BancoDeDados>, aporteId: string, o
                 .set({ status: "pago", transacao_nsu: p.transacaoNsu, metodo: p.metodo, valor_pago_centavos: p.valorPagoCentavos, comprovante_url: p.comprovanteUrl, pago_em: agora })
                 .where("id", "=", p.pagamentoId)
                 .execute();
-            await auditar(trx, { atorId: null, acao: "aporte.pagamento_confirmado", alvoTipo: "aporte", alvoId: aporteId, detalhes: { via: "infinitepay", metodo: p.metodo, transacaoNsu: p.transacaoNsu } });
+            await auditar(trx, { atorId: null, acao: "aporte.pagamento_confirmado", alvoTipo: "aporte", alvoId: aporteId, detalhes: { via: p.provedor, metodo: p.metodo, transacaoNsu: p.transacaoNsu } });
             const via = p.metodo ? ` via ${NOME_METODO[p.metodo]}` : "";
             await notificar(trx, await idsDosAdmins(trx), { tipo: "aporte_pago", titulo: "Aporte pago", texto: `${a.nome} pagou ${brl(a.principal_centavos)}${via}.`, link: "/admin/comissoes" });
         } else {
@@ -70,12 +70,12 @@ const gateway = (ctx: Contexto): GatewayPagamento => {
     return ctx.pagamentos;
 };
 
-/** Endereço público da API para o webhook (a InfinitePay só chama HTTPS público). */
-const urlWebhook = (ctx: Contexto) => `${(ctx.config.API_PUBLICA_URL ?? ctx.config.APP_URL).replace(/\/$/, "")}/api/pagamentos/infinitepay/webhook`;
+/** Endereço público da API para o webhook (as empresas só chamam HTTPS público). */
+const urlWebhook = (ctx: Contexto, g: GatewayPagamento) => `${(ctx.config.API_PUBLICA_URL ?? ctx.config.APP_URL).replace(/\/$/, "")}/api/pagamentos/${g.provedor}/webhook`;
 
 /**
  * Link de pagamento do aporte da própria pessoa. Reaproveita o link aberto que ainda vale por mais de 10 minutos;
- * senão cria outro (um link da InfinitePay não pode ser cancelado nem prorrogado).
+ * senão cria outro (um link de pagamento pode não ter como ser cancelado nem prorrogado).
  */
 export const linkDePagamento = async (ctx: Contexto, eu: UsuarioSessao, aporteId: string) => {
     const g = gateway(ctx);
@@ -109,7 +109,7 @@ export const linkDePagamento = async (ctx: Contexto, eu: UsuarioSessao, aporteId
             valorCentavos: a.principal_centavos,
             cliente: { nome: a.nome, email: a.email, telefone: a.celular },
             retornoUrl: retorno,
-            webhookUrl: urlWebhook(ctx),
+            webhookUrl: urlWebhook(ctx, g),
             validoAte,
         })
         .catch(() => {
@@ -118,8 +118,8 @@ export const linkDePagamento = async (ctx: Contexto, eu: UsuarioSessao, aporteId
     const registro: TabelaPagamentos = {
         id: novoId(),
         aporte_id: a.id,
-        provedor: "infinitepay",
-        slug: link.slug,
+        provedor: g.provedor,
+        slug: link.referencia,
         url: link.url,
         valor_centavos: a.principal_centavos,
         valido_ate: validoAte,
@@ -132,66 +132,50 @@ export const linkDePagamento = async (ctx: Contexto, eu: UsuarioSessao, aporteId
         criado_em: agoraIso(),
     };
     await ctx.db.insertInto("pagamentos").values(registro).execute();
-    await auditar(ctx.db, { atorId: eu.id, acao: "pagamento.link_criado", alvoTipo: "aporte", alvoId: a.id, detalhes: { slug: link.slug, validoAte } });
+    await auditar(ctx.db, { atorId: eu.id, acao: "pagamento.link_criado", alvoTipo: "aporte", alvoId: a.id, detalhes: { provedor: g.provedor, referencia: link.referencia, validoAte } });
     return { url: link.url, validoAte };
-};
-
-/** O que chega da InfinitePay, pelo webhook ou pelos parâmetros do endereço de retorno. */
-const EsquemaAviso = z.object({
-    order_nsu: z.string().min(1).max(100),
-    transaction_nsu: z.string().min(1).max(200),
-    slug: z.string().min(1).max(200),
-    receipt_url: z.string().max(1000).optional().nullable(),
-});
-
-/** Só aceita comprovante da própria InfinitePay (o link é mostrado ao investidor e ao admin). */
-const comprovanteSeguro = (url: string | null | undefined) => {
-    if (!url) return null;
-    try {
-        const u = new URL(url);
-        return u.protocol === "https:" && (u.hostname === "infinitepay.io" || u.hostname.endsWith(".infinitepay.io")) ? u.toString() : null;
-    } catch {
-        return null;
-    }
 };
 
 export type ResultadoConferencia = "confirmado" | "ja_confirmado" | "nao_pago" | "ignorado";
 
 /**
- * Confere um aviso na InfinitePay e, se o pagamento é verdadeiro e do valor do aporte, ativa o aporte.
+ * Confere um aviso na empresa de pagamento e, se o pagamento é verdadeiro e do valor do aporte, ativa o aporte.
  * Idempotente: o mesmo aviso repetido não faz nada a mais.
  */
-export const conferirAviso = async (ctx: Contexto, dados: unknown): Promise<ResultadoConferencia> => {
+export const conferirAviso = async (ctx: Contexto, aviso: AvisoPagamento | null): Promise<ResultadoConferencia> => {
     const g = gateway(ctx);
-    const r = EsquemaAviso.safeParse(dados);
-    if (!r.success) return "ignorado";
-    const aviso = r.data;
-    // o link precisa ser um dos nossos e deste aporte
-    const pag = await ctx.db.selectFrom("pagamentos").selectAll().where("slug", "=", aviso.slug).where("aporte_id", "=", aviso.order_nsu).executeTakeFirst();
+    if (!aviso) return "ignorado";
+    // o link precisa ser um dos nossos, desta empresa e deste aporte
+    const pag = await ctx.db
+        .selectFrom("pagamentos")
+        .selectAll()
+        .where("provedor", "=", g.provedor)
+        .where("slug", "=", aviso.referencia)
+        .where("aporte_id", "=", aviso.pedidoId)
+        .executeTakeFirst();
     if (!pag) return "ignorado";
     if (pag.status === "pago") return "ja_confirmado";
 
-    const c = await g.conferir({ pedidoId: aviso.order_nsu, transacaoNsu: aviso.transaction_nsu, slug: aviso.slug });
+    const c = await g.conferir(aviso);
     if (!c.pago) return "nao_pago";
-    // conta o valor cobrado (amount), não o pago: o parcelamento com juros fica por conta da pessoa
+    // conta o valor cobrado, não o pago: o parcelamento com juros fica por conta da pessoa
     if (c.valorCentavos !== null && c.valorCentavos < pag.valor_centavos) {
         await auditar(ctx.db, { atorId: null, acao: "pagamento.valor_divergente", alvoTipo: "aporte", alvoId: pag.aporte_id, detalhes: { esperado: pag.valor_centavos, recebido: c.valorCentavos } });
         return "nao_pago";
     }
-    const ativou = await ativarAporte(ctx.db, pag.aporte_id, {
-        pagamento: {
-            pagamentoId: pag.id,
-            transacaoNsu: aviso.transaction_nsu,
-            metodo: c.metodo,
-            valorPagoCentavos: c.valorPagoCentavos ?? c.valorCentavos,
-            comprovanteUrl: comprovanteSeguro(aviso.receipt_url),
-        },
-    });
-    if (!ativou) {
+    const dados: DadosPagamento = {
+        provedor: g.provedor,
+        pagamentoId: pag.id,
+        transacaoNsu: aviso.transacaoId,
+        metodo: c.metodo,
+        valorPagoCentavos: c.valorPagoCentavos ?? c.valorCentavos,
+        comprovanteUrl: aviso.comprovanteUrl,
+    };
+    if (!(await ativarAporte(ctx.db, pag.aporte_id, { pagamento: dados }))) {
         // o admin já tinha confirmado à mão: guarda o comprovante mesmo assim
         await ctx.db
             .updateTable("pagamentos")
-            .set({ status: "pago", transacao_nsu: aviso.transaction_nsu, metodo: c.metodo, valor_pago_centavos: c.valorPagoCentavos ?? c.valorCentavos, comprovante_url: comprovanteSeguro(aviso.receipt_url), pago_em: agoraIso() })
+            .set({ status: "pago", transacao_nsu: dados.transacaoNsu, metodo: dados.metodo, valor_pago_centavos: dados.valorPagoCentavos, comprovante_url: dados.comprovanteUrl, pago_em: agoraIso() })
             .where("id", "=", pag.id)
             .execute();
         return "ja_confirmado";
@@ -199,17 +183,29 @@ export const conferirAviso = async (ctx: Contexto, dados: unknown): Promise<Resu
     return "confirmado";
 };
 
-/** A pessoa voltou do checkout: confere o pagamento do próprio aporte na hora (sem esperar o webhook). */
+/** O aviso que chega pelo webhook, lido pela empresa escolhida. */
+export const conferirWebhook = (ctx: Contexto, corpo: unknown) => conferirAviso(ctx, gateway(ctx).lerWebhook(corpo));
+
+/** Parâmetros do endereço de volta, como a tela os repassa (texto curto, poucos campos). */
+const EsquemaRetorno = z.record(z.string().max(60), z.string().max(1000)).refine((o) => Object.keys(o).length <= 30);
+
+/**
+ * A pessoa voltou do checkout: confere o pagamento do próprio aporte na hora (sem esperar o webhook).
+ * A tela manda os parâmetros do endereço de volta como vieram; quem sabe lê-los é a empresa.
+ * "sem_dados": a volta não trouxe nada para conferir (a pessoa pode ter desistido); o webhook ainda pode confirmar.
+ */
 export const conferirRetorno = async (ctx: Contexto, eu: UsuarioSessao, aporteId: string, corpo: unknown) => {
     const a = await ctx.db.selectFrom("aportes_simulados").select(["investidor_id", "status"]).where("id", "=", aporteId).executeTakeFirst();
     if (!a || a.investidor_id !== eu.id) throw naoEncontrado("Aporte não encontrado.");
     if (a.status === "ativo") return { situacao: "ja_confirmado" as const };
-    const c = (corpo ?? {}) as Record<string, unknown>;
-    const situacao = await conferirAviso(ctx, { order_nsu: aporteId, transaction_nsu: c.transactionNsu, slug: c.slug, receipt_url: c.receiptUrl }).catch(() => "nao_pago" as const);
+    const r = EsquemaRetorno.safeParse(corpo ?? {});
+    const aviso = r.success ? gateway(ctx).lerRetorno(aporteId, r.data) : null;
+    if (!aviso) return { situacao: "sem_dados" as const };
+    const situacao = await conferirAviso(ctx, aviso).catch(() => "nao_pago" as const);
     return { situacao };
 };
 
-/** Pagamento pago do aporte (para "Ver comprovante"); null se não foi pago pela InfinitePay. */
+/** Pagamento pago do aporte (para "Ver comprovante"); null se não foi pago online. */
 export const pagamentoDoAporte = async (db: Kysely<BancoDeDados>, aporteId: string) => {
     const p = await db
         .selectFrom("pagamentos")

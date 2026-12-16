@@ -78,7 +78,7 @@ export const useAportesDoPainel = (perfil: Perfil) => {
         contratos,
         todos,
         consultor: r.dados?.consultorNome ?? null,
-        /** InfinitePay ligada no servidor: aparece o botão "Pagar com Pix ou cartão". */
+        /** Pagamento online ligado no servidor: aparece o botão "Pagar com Pix ou cartão". */
         pagamentoOnline: r.dados?.pagamentoOnline ?? false,
         carregando: r.carregando && !r.dados,
         erro: r.erro,

@@ -1,22 +1,26 @@
 ﻿import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Conferencia, GatewayPagamento, PedidoLink } from "../src/modulos/pagamentos/infinitepay";
-import { criarInfinitePay } from "../src/modulos/pagamentos/infinitepay";
+import type { AvisoPagamento, Conferencia, GatewayPagamento, PedidoLink } from "../src/modulos/pagamentos/gateway";
+import { criarInfinitePay, leituraInfinitePay } from "../src/modulos/pagamentos/infinitepay";
 import { webhooksEmAndamento } from "../src/modulos/pagamentos/rotas";
 import { type ClienteApi, dadosPessoais, documentoTeste, gerarCpf, tokenDoLink } from "../src/scripts/cliente-inject";
 import { ADMIN, criarAppTeste } from "./apoio";
 
 const SENHA = "senha-teste-123";
 
-/** InfinitePay de mentira: guarda os links criados e responde a conferência como o teste mandar. */
+/**
+ * InfinitePay de mentira: guarda os links criados e responde a conferência como o teste mandar.
+ * A leitura do webhook e da volta do checkout é a de verdade.
+ */
 const criarGatewayFalso = () => {
     const links: PedidoLink[] = [];
-    const conferencias: { pedidoId: string; transacaoNsu: string; slug: string }[] = [];
+    const conferencias: AvisoPagamento[] = [];
     let resposta: Conferencia = { pago: true, valorCentavos: null, valorPagoCentavos: null, metodo: "pix" };
     const gateway: GatewayPagamento = {
+        ...leituraInfinitePay,
         async criarLink(p) {
             links.push(p);
             const slug = `slug${links.length}`;
-            return { url: `https://checkout.infinitepay.io/elevinvest/${slug}`, slug };
+            return { url: `https://checkout.infinitepay.io/elevinvest/${slug}`, referencia: slug };
         },
         async conferir(c) {
             conferencias.push(c);
@@ -96,6 +100,16 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         expect((await inv.get(`/api/aportes/${id}`)).corpo.status).toBe("aguardando_pagamento");
     });
 
+    it("aviso no endereço de outra empresa de pagamento é ignorado", async () => {
+        const id = await novoAporte(inv);
+        await inv.post(`/api/aportes/${id}/pagamento`);
+        const antes = falso.conferencias.length;
+        expect((await t.anon.post("/api/pagamentos/outra/webhook", { order_nsu: id, transaction_nsu: "x", invoice_slug: `slug${falso.links.length}` })).status).toBe(200);
+        await esperarWebhooks();
+        expect(falso.conferencias.length).toBe(antes);
+        expect((await inv.get(`/api/aportes/${id}`)).corpo.status).toBe("aguardando_pagamento");
+    });
+
     it("pago menos que o aporte: não ativa e fica na auditoria", async () => {
         const id = await novoAporte(inv, 3_000_00);
         await inv.post(`/api/aportes/${id}/pagamento`);
@@ -116,7 +130,7 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         const aviso = { order_nsu: id, transaction_nsu: "t3", invoice_slug: slug, receipt_url: "https://recibo.infinitepay.io/abc", capture_method: "credit_card", amount: 5_000_00, paid_amount: 5_400_00 };
         expect((await t.anon.post("/api/pagamentos/infinitepay/webhook", aviso)).status).toBe(200);
         await esperarWebhooks();
-        expect(falso.conferencias.at(-1)).toEqual({ pedidoId: id, transacaoNsu: "t3", slug });
+        expect(falso.conferencias.at(-1)).toEqual({ pedidoId: id, transacaoId: "t3", referencia: slug, comprovanteUrl: "https://recibo.infinitepay.io/abc" });
 
         const a = (await inv.get(`/api/aportes/${id}`)).corpo;
         expect(a.status).toBe("ativo");
@@ -156,11 +170,14 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         const id = await novoAporte(inv);
         await inv.post(`/api/aportes/${id}/pagamento`);
         const slug = `slug${falso.links.length}`;
-        expect((await outro.post(`/api/aportes/${id}/pagamento/conferir`, { transactionNsu: "t5", slug })).status).toBe(404);
-        const r = await inv.post(`/api/aportes/${id}/pagamento/conferir`, { transactionNsu: "t5", slug, receiptUrl: "https://recibo.infinitepay.io/t5" });
+        expect((await outro.post(`/api/aportes/${id}/pagamento/conferir`, { transaction_nsu: "t5", slug })).status).toBe(404);
+        // a volta sem os dados do pagamento (a pessoa desistiu) não confere nada
+        expect((await inv.post(`/api/aportes/${id}/pagamento/conferir`, {})).corpo).toEqual({ situacao: "sem_dados" });
+        // a tela repassa os parâmetros do endereço de volta como vieram
+        const r = await inv.post(`/api/aportes/${id}/pagamento/conferir`, { transaction_nsu: "t5", slug, receipt_url: "https://recibo.infinitepay.io/t5" });
         expect(r.corpo).toEqual({ situacao: "confirmado" });
         expect((await inv.get(`/api/aportes/${id}`)).corpo.status).toBe("ativo");
-        expect((await inv.post(`/api/aportes/${id}/pagamento/conferir`, { transactionNsu: "t5", slug })).corpo).toEqual({ situacao: "ja_confirmado" });
+        expect((await inv.post(`/api/aportes/${id}/pagamento/conferir`, { transaction_nsu: "t5", slug })).corpo).toEqual({ situacao: "ja_confirmado" });
     });
 
     it("o admin continua confirmando à mão (TED, depósito) e a pessoa é avisada no sino", async () => {
@@ -195,7 +212,7 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         expect((await inv.post(`/api/aportes/${id}/pagamento`)).status).toBe(404);
 
         falso.responder({ valorCentavos: 3_000_00, valorPagoCentavos: 3_000_00, metodo: "pix" });
-        const c = await adm.post(`/api/aportes/${id}/pagamento/conferir`, { transactionNsu: "t6", slug: `slug${falso.links.length}` });
+        const c = await adm.post(`/api/aportes/${id}/pagamento/conferir`, { transaction_nsu: "t6", slug: `slug${falso.links.length}` });
         expect(c.corpo).toEqual({ situacao: "confirmado" });
         expect((await adm.get(`/api/aportes/${id}`)).corpo.status).toBe("ativo");
 
@@ -243,7 +260,7 @@ describe("Cliente da InfinitePay", () => {
             webhookUrl: "https://app/api/pagamentos/infinitepay/webhook",
             validoAte: "2027-01-01T00:00:00.000Z",
         });
-        expect(link).toEqual({ url: "https://checkout.infinitepay.io/elevinvest/AbC123", slug: "AbC123" });
+        expect(link).toEqual({ url: "https://checkout.infinitepay.io/elevinvest/AbC123", referencia: "AbC123" });
         const enviado = JSON.parse(String(chamadas[0]!.init.body));
         expect(chamadas[0]!.url).toBe("https://api.checkout.infinitepay.io/links");
         expect((chamadas[0]!.init.headers as Record<string, string>)["X-Api-Key"]).toBe("chave-teste");
@@ -254,6 +271,6 @@ describe("Cliente da InfinitePay", () => {
             customer: { phone_number: "+5511988887777" },
             options: { single_payment: true, require_delivery_address: false, payment_methods_enabled: ["pix", "credit_card"] },
         });
-        expect(await g.conferir({ pedidoId: "ap1", transacaoNsu: "t", slug: "AbC123" })).toEqual({ pago: true, valorCentavos: 100000, valorPagoCentavos: 100000, metodo: "pix" });
+        expect(await g.conferir({ pedidoId: "ap1", transacaoId: "t", referencia: "AbC123", comprovanteUrl: null })).toEqual({ pago: true, valorCentavos: 100000, valorPagoCentavos: 100000, metodo: "pix" });
     });
 });

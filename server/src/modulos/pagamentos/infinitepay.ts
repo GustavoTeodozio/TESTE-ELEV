@@ -1,33 +1,13 @@
+import type { AvisoPagamento, GatewayPagamento, MetodoPagamento } from "./gateway";
+
 /**
  * Cliente da API de checkout da InfinitePay (https://www.infinitepay.io/checkout-documentacao).
  * - Criar link: POST /links, com valores em centavos. A resposta traz só a URL; o slug é o fim dela.
  * - Conferir: POST /payment_check. O webhook não tem assinatura, então todo aviso é conferido aqui antes de valer.
+ * - Webhook: { order_nsu, transaction_nsu, invoice_slug, receipt_url, ... }.
+ * - Volta do checkout: /investimentos?pagamento=<aporte>&transaction_nsu=...&slug=...&receipt_url=...
  * Não existe ambiente de testes: todo link é real. Nos testes automáticos, o Contexto recebe um gateway falso.
  */
-
-export type MetodoPagamento = "pix" | "credit_card";
-
-export type PedidoLink = {
-    pedidoId: string; // order_nsu: o id do aporte
-    descricao: string;
-    valorCentavos: number;
-    cliente: { nome: string; email: string; telefone: string | null };
-    retornoUrl: string;
-    webhookUrl: string;
-    validoAte: string; // ISO
-};
-
-export type Conferencia = {
-    pago: boolean;
-    valorCentavos: number | null; // amount: o valor cobrado (o do aporte)
-    valorPagoCentavos: number | null; // paid_amount: maior que amount quando o cartão foi parcelado com juros
-    metodo: MetodoPagamento | null;
-};
-
-export interface GatewayPagamento {
-    criarLink(p: PedidoLink): Promise<{ url: string; slug: string }>;
-    conferir(c: { pedidoId: string; transacaoNsu: string; slug: string }): Promise<Conferencia>;
-}
 
 const BASE = "https://api.checkout.infinitepay.io";
 const TEMPO_LIMITE_MS = 10_000;
@@ -42,6 +22,43 @@ const telefoneE164 = (t: string | null) => {
 
 const metodoDe = (v: unknown): MetodoPagamento | null => (v === "pix" || v === "credit_card" ? v : null);
 const inteiro = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
+/** Texto não vazio e de tamanho razoável; qualquer outra coisa vira null. */
+const texto = (v: unknown, max: number) => (typeof v === "string" && v.length > 0 && v.length <= max ? v : null);
+
+/** Só aceita comprovante da própria InfinitePay (o link é mostrado ao investidor e ao admin). */
+const comprovanteSeguro = (url: unknown) => {
+    const s = texto(url, 1000);
+    if (!s) return null;
+    try {
+        const u = new URL(s);
+        return u.protocol === "https:" && (u.hostname === "infinitepay.io" || u.hostname.endsWith(".infinitepay.io")) ? u.toString() : null;
+    } catch {
+        return null;
+    }
+};
+
+const montarAviso = (pedido: unknown, transacao: unknown, slug: unknown, recibo: unknown): AvisoPagamento | null => {
+    const pedidoId = texto(pedido, 100);
+    const transacaoId = texto(transacao, 200);
+    const referencia = texto(slug, 200);
+    if (!pedidoId || !transacaoId || !referencia) return null;
+    return { pedidoId, transacaoId, referencia, comprovanteUrl: comprovanteSeguro(recibo) };
+};
+
+/**
+ * Peças que não dependem da chave (ler o webhook e a volta do checkout).
+ * Separadas para os testes usarem a leitura de verdade com um gateway falso.
+ */
+export const leituraInfinitePay = {
+    provedor: "infinitepay",
+    lerWebhook(corpo: unknown) {
+        const b = (corpo ?? {}) as Record<string, unknown>;
+        return montarAviso(b.order_nsu, b.transaction_nsu, b.invoice_slug ?? b.slug, b.receipt_url);
+    },
+    lerRetorno(pedidoId: string, p: Record<string, string>) {
+        return montarAviso(pedidoId, p.transaction_nsu, p.slug, p.receipt_url);
+    },
+} satisfies Pick<GatewayPagamento, "provedor" | "lerWebhook" | "lerRetorno">;
 
 export const criarInfinitePay = (opcoes: { handle: string; chave: string; fetch?: typeof fetch }): GatewayPagamento => {
     const f = opcoes.fetch ?? fetch;
@@ -52,11 +69,12 @@ export const criarInfinitePay = (opcoes: { handle: string; chave: string; fetch?
             body: JSON.stringify(corpo),
             signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
         });
-        const texto = await r.text();
-        if (!r.ok) throw new Error(`InfinitePay ${caminho} respondeu ${r.status}: ${texto.slice(0, 300)}`);
-        return JSON.parse(texto) as Record<string, unknown>;
+        const resposta = await r.text();
+        if (!r.ok) throw new Error(`InfinitePay ${caminho} respondeu ${r.status}: ${resposta.slice(0, 300)}`);
+        return JSON.parse(resposta) as Record<string, unknown>;
     };
     return {
+        ...leituraInfinitePay,
         async criarLink(p) {
             const telefone = telefoneE164(p.cliente.telefone);
             const r = await chamar("/links", {
@@ -71,10 +89,10 @@ export const criarInfinitePay = (opcoes: { handle: string; chave: string; fetch?
             const url = typeof r.url === "string" ? r.url : "";
             const slug = (url.split("?")[0] ?? "").split("/").filter(Boolean).pop() ?? "";
             if (!url.startsWith("https://") || !slug) throw new Error("InfinitePay /links não devolveu a URL do link.");
-            return { url, slug };
+            return { url, referencia: slug };
         },
-        async conferir(c) {
-            const r = await chamar("/payment_check", { handle: opcoes.handle, order_nsu: c.pedidoId, transaction_nsu: c.transacaoNsu, slug: c.slug });
+        async conferir(a) {
+            const r = await chamar("/payment_check", { handle: opcoes.handle, order_nsu: a.pedidoId, transaction_nsu: a.transacaoId, slug: a.referencia });
             return { pago: r.paid === true, valorCentavos: inteiro(r.amount), valorPagoCentavos: inteiro(r.paid_amount), metodo: metodoDe(r.capture_method) };
         },
     };

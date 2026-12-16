@@ -13,6 +13,7 @@ export const PLANO = {
     prazoMeses: 12,
     remuneracaoInvestidorMes: 0.03, // 3% a.m., juros simples, sem capitalização
     aporteMinimo: 1000, // R$ 1.000,00
+    limiteCompliance: 20000, // a partir de R$ 20.000,00 o aporte passa pela análise de compliance (hoje só um aviso na tela)
     indicacaoDireta: 0.05, // pago uma única vez ao captador direto
     // fatias do rendimento mensal do investidor (3% a.m. do principal)
     rendimentoCaptador: 0.2, // 20% do rendimento = 0,60% a.m. do principal

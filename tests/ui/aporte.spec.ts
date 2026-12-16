@@ -45,6 +45,20 @@ test.describe("Novo aporte em Meus investimentos", () => {
         await expect(cartao(page)).toContainText("R$ 136.000,00"); // total no vencimento
     });
 
+    test("a partir de R$ 20.000,00 aparece o aviso de compliance; abaixo, não", async ({ page }) => {
+        const aviso = cartao(page).getByText("passam pela análise de compliance");
+        await page.getByLabel("Valor do aporte").fill("19999");
+        await page.getByLabel("Valor do aporte").blur();
+        await expect(aviso).toHaveCount(0);
+        await page.getByLabel("Valor do aporte").fill("20000");
+        await page.getByLabel("Valor do aporte").blur();
+        await expect(aviso).toBeVisible();
+        await expect(aviso).toContainText("Aportes a partir de R$ 20.000,00");
+        await cartao(page).getByRole("button", { name: "R$ 50.000" }).click();
+        await expect(aviso).toBeVisible();
+        await page.screenshot({ path: "test-results/aviso-compliance.png" });
+    });
+
     test("atalhos de valor preenchem o campo", async ({ page }) => {
         await cartao(page).getByRole("button", { name: "R$ 10.000" }).click();
         await expect(cartao(page).getByRole("button", { name: "R$ 10.000" })).toHaveAttribute("aria-pressed", "true");

@@ -39,7 +39,7 @@ const cadeiaRemunerada = async (ctx: Contexto, captadorId: string): Promise<Bene
  * Nenhum valor é cobrado nem pago (modo de simulação).
  * - Conta comum (perfil usuário, toda conta que não é admin): sempre para si mesma.
  * - Administrador: para o investidor escolhido (lançado já confirmado), ou para si mesmo com `paraMim`
- *   (aguarda o pagamento pela InfinitePay ou a confirmação manual, como o de qualquer investidor).
+ *   (aguarda o pagamento online ou a confirmação manual, como o de qualquer investidor).
  */
 export const criarAporteSimulado = async (ctx: Contexto, ator: UsuarioSessao, corpo: unknown) => {
     const pedido = validar(EsquemaAporte, corpo);
@@ -156,7 +156,7 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
         status: a.status,
         pagamentoConfirmadoEm: a.pagamento_confirmado_em,
         contratoAssinadoEm: a.contrato_assinado_em,
-        // pago pela InfinitePay: método, valor pago e o link do comprovante (só o investidor e o admin veem)
+        // pago online: método, valor pago e o link do comprovante (só o investidor e o admin veem)
         pagamento: await pagamentoDoAporte(ctx.db, a.id),
     };
     if (ator.perfil !== "admin") return base;

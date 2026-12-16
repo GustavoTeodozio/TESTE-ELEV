@@ -3,11 +3,11 @@ import type { Armazenamento } from "./armazenamento/armazenamento";
 import type { Config } from "./config";
 import type { Db } from "./db/conexao";
 import type { Perfil } from "./db/tipos";
-import type { GatewayPagamento } from "./modulos/pagamentos/infinitepay";
+import type { GatewayPagamento } from "./modulos/pagamentos/gateway";
 
 /**
  * Dependências que os módulos recebem (injetadas: os testes passam um banco em memória).
- * `pagamentos`: a InfinitePay, ou null quando o pagamento online está desligado (sem chave no .env).
+ * `pagamentos`: a empresa de pagamento escolhida, ou null quando o pagamento online está desligado (sem chave no .env).
  */
 export type Contexto = { db: Db; armazenamento: Armazenamento; antivirus: VerificadorArquivos; config: Config; pagamentos?: GatewayPagamento | null };
 

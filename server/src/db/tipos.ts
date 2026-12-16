@@ -204,17 +204,17 @@ export interface TabelaAportes {
     contrato_assinado_em: string | null;
 }
 
-/** Link de pagamento de um aporte (InfinitePay). "pago" só depois de conferido na própria InfinitePay. */
+/** Link de pagamento de um aporte. "pago" só depois de conferido na própria empresa de pagamento. */
 export interface TabelaPagamentos {
     id: string;
     aporte_id: string;
-    provedor: "infinitepay";
-    slug: string;
+    provedor: string; // a empresa ("infinitepay"), como em GatewayPagamento.provedor
+    slug: string; // a referência do link na empresa
     url: string;
     valor_centavos: number;
     valido_ate: string;
     status: "aberto" | "pago";
-    transacao_nsu: string | null;
+    transacao_nsu: string | null; // o id da transação na empresa
     metodo: "pix" | "credit_card" | null;
     valor_pago_centavos: number | null; // maior que o valor quando o cartão foi parcelado com juros
     comprovante_url: string | null;

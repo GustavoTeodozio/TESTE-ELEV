@@ -44,7 +44,9 @@ const Esquema = z.object({
     /** Validade do link geral da ELEV (do administrador), em dias. */
     CONVITE_GERAL_DIAS: z.coerce.number().int().positive().default(90),
 
-    /** Pagamento do aporte pela InfinitePay. Sem a chave, o pagamento online fica desligado e só o admin confirma. */
+    /** Empresa que recebe o pagamento do aporte (veja modulos/pagamentos/montar.ts). Sem a chave dela, só o admin confirma. */
+    PAGAMENTO_PROVEDOR: z.enum(["infinitepay"]).default("infinitepay"),
+    /** InfinitePay: o usuário da conta e a chave da API (gerada no painel da InfinitePay). */
     INFINITEPAY_HANDLE: z.string().default("elevinvest"),
     INFINITEPAY_CHAVE: z.string().optional(),
     /** Endereço público da API, para o webhook (HTTPS). Vazio: o mesmo de APP_URL (o /api vai para a API). */
