@@ -64,4 +64,4 @@ export type Aporte = {
 export const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 export const AVISO_LEGAL =
-    "ELEV INVEST • Protótipo com dados fictícios. Rendimento de até 3% ao mês, em juros simples, com contrato fixo de 12 meses e restituição do principal no vencimento. Aportes, retiradas e remuneração da rede não estão habilitados. Sujeito à validação jurídica e operacional.";
+    "ELEV Invest - Rendimento pré fixado de 3% ao mês, com contrato por 12 meses. Liquidez imediata dentro das regras do contrato.";
