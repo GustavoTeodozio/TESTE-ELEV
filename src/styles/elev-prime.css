@@ -1830,7 +1830,7 @@ button.elev-login-link:focus-visible {
 }
 @media (max-width: 560px) {
     .elev-form-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
     .elev-col-2 {
         grid-column: auto;

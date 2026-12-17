@@ -88,3 +88,27 @@ test.describe("Tela de login", () => {
         await expect(page).toHaveURL(/\/login/); // a sessão acabou de verdade
     });
 });
+
+test.describe("Telas de acesso no celular (iPhone)", () => {
+    // tamanhos de iPhone: SE, 13/14, 15 Pro Max
+    for (const tela of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
+        test(`${tela.width}px: o formulário ocupa a tela toda e nada passa da borda`, async ({ page }, info) => {
+            test.skip(info.project.name !== "celular", "só no celular");
+            await page.setViewportSize(tela);
+            for (const caminho of ["/login", "/definir-senha?token=x"]) {
+                await page.goto(caminho);
+                const area = page.locator(".elev-acesso-area");
+                await expect(area).toBeVisible();
+                const caixa = (await area.boundingBox())!;
+                expect(caixa.width, `${caminho}: largura do formulário`).toBeGreaterThan(tela.width - 40);
+                const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                expect(sobra, `${caminho}: rolagem para o lado`).toBe(0);
+                // abaixo de 16 px, o Safari do iPhone dá zoom ao tocar no campo
+                const fontes = await page.$$eval("input:not([type=checkbox]):not([type=radio])", (els) => els.map((e) => parseFloat(getComputedStyle(e).fontSize)));
+                for (const px of fontes) expect(px, `${caminho}: letra dos campos`).toBeGreaterThanOrEqual(16);
+            }
+            await page.goto("/login");
+            await page.screenshot({ path: info.outputPath(`login-${tela.width}.png`), fullPage: true });
+        });
+    }
+});

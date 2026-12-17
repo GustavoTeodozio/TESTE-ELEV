@@ -1065,11 +1065,8 @@ h2,
 }
 @media (max-width: 900px) {
     .elev-acesso,
-    .elev-acesso > * {
-    min-width: 0;
-}
-.elev-acesso.is-largo {
-        grid-template-columns: 1fr;
+    .elev-acesso.is-largo {
+        grid-template-columns: minmax(0, 1fr);
         padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
     }
     .elev-acesso-logo-celular {
@@ -1086,6 +1083,15 @@ h2,
     .elev-acesso .elev-login-card h1,
     .elev-acesso .elev-publica-card h1 {
         font-size: 28px;
+    }
+}
+/* iPhone: o Safari dá zoom sozinho ao tocar num campo com letra menor que 16 px */
+@media (max-width: 900px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select,
+    .p-inputtext {
+        font-size: 16px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
