@@ -44,7 +44,7 @@ export const contaExistente = async (db: Banco, cpf: string, email: string) => {
     return porCpf ?? porEmail ?? null;
 };
 
-/** Link para a pessoa criar a própria senha (o sistema não envia e-mail no modo de simulação: o admin repassa). */
+/** Link para a pessoa criar a própria senha (o sistema ainda não envia e-mail: o admin repassa). */
 export const gerarLinkSenha = async (ctx: Contexto, usuarioId: string) => {
     const { token, hash } = novoToken();
     // só o link mais recente vale: os anteriores ainda não usados são invalidados

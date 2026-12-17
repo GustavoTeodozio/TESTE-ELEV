@@ -26,7 +26,7 @@ if (await garantirAdminInicial(ctx)) console.log(`Administrador inicial criado: 
 
 const app = await construirApp(ctx);
 await app.listen({ port: config.PORT, host: config.HOST });
-console.log(`API da ELEV em http://${config.HOST}:${config.PORT} (modo de simulação)`);
+console.log(`API da ELEV em http://${config.HOST}:${config.PORT}`);
 
 const encerrar = async () => {
     await app.close();

@@ -64,8 +64,6 @@ const Esquema = z.object({
 });
 
 export type Config = z.infer<typeof Esquema> & {
-    /** Sempre verdadeiro: captação, pagamentos e saques reais ficam desligados até a validação jurídica prevista no PDF. */
-    modoSimulacao: true;
     cookieSeguro: boolean;
     /** APP_URL + CORS_ORIGENS, sem barra no fim. */
     origensPermitidas: string[];
@@ -83,5 +81,5 @@ export const carregarConfig = (env: Record<string, string | undefined> = process
         throw new Error("Configuração inválida:\nDOCUMENTOS_CHAVE é obrigatória em produção (gere com: openssl rand -base64 32)");
     }
     const origensPermitidas = [r.data.APP_URL, ...r.data.CORS_ORIGENS.split(",")].map((o) => o.trim().replace(/\/$/, "")).filter(Boolean);
-    return { ...r.data, modoSimulacao: true, cookieSeguro: r.data.NODE_ENV === "production", origensPermitidas };
+    return { ...r.data, cookieSeguro: r.data.NODE_ENV === "production", origensPermitidas };
 };

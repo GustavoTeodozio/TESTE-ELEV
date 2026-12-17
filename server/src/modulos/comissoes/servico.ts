@@ -10,7 +10,7 @@ import { pagamentoDoAporte } from "../pagamentos/servico";
 import { ascendentes } from "../rede/servico";
 import { aplicarBps, APORTE_MINIMO_CENTAVOS, type Beneficiario, calcularComissoes, calcularRendimentoInvestidor, PLANO_VIGENTE } from "./modelo-a";
 
-const MAX_CENTAVOS = 100_000_000_00; // R$ 100 milhões por aporte simulado
+const MAX_CENTAVOS = 100_000_000_00; // R$ 100 milhões por aporte
 /** Aporte de teste do administrador com a própria conta: a partir de R$ 1,00, para testar o pagamento real. */
 export const APORTE_MINIMO_ADMIN_CENTAVOS = 1_00;
 
@@ -22,7 +22,7 @@ const EsquemaAporte = z.object({
         .number({ error: "Informe o valor do aporte." })
         .int("Valor em centavos inteiros.")
         .min(APORTE_MINIMO_ADMIN_CENTAVOS, "O aporte mínimo é de R$ 1,00.")
-        .max(MAX_CENTAVOS, "Valor acima do limite da simulação."),
+        .max(MAX_CENTAVOS, "Valor acima do limite por aporte."),
     dataAporte: z
         .string()
         .regex(/^\d{4}-\d{2}-\d{2}$/, "Use o formato AAAA-MM-DD.")

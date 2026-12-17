@@ -31,7 +31,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                             value={comissoes.dados ? reais(comissaoDoMes(comissoes.dados.itens)) : "…"}
                             icon="pi pi-percentage"
                             tone="green"
-                            contexto="inicial + residuais (simulação)"
+                            contexto="inicial + residuais"
                         />
                         <KpiCard
                             label="Investidores captados"
@@ -297,7 +297,7 @@ const ComissoesDoConsultor = ({ itens }: { itens: ComissaoConsultor[] }) => (
                 <strong>2º ascendente</strong> · 10% do rendimento
             </li>
         </ul>
-        <DataTable value={itens} dataKey="aporteId" size="small" responsiveLayout="stack" breakpoint="760px" pt={rolavel("Comissões simuladas")} emptyMessage="Nenhum aporte simulado na sua rede ainda.">
+        <DataTable value={itens} dataKey="aporteId" size="small" responsiveLayout="stack" breakpoint="760px" pt={rolavel("Comissões da rede")} emptyMessage="Nenhum aporte na sua rede ainda.">
             <Column header="Aporte" body={(c: ComissaoConsultor) => <span className="elev-forte">{reais(c.principalCentavos)}</span>} />
             <Column header="Data" body={(c: ComissaoConsultor) => dataBr(c.dataAporte)} />
             <Column header="Executivo" body={(c: ComissaoConsultor) => c.captadorNome} />
@@ -306,6 +306,6 @@ const ComissoesDoConsultor = ({ itens }: { itens: ComissaoConsultor[] }) => (
             <Column header="Mensal" align="right" body={(c: ComissaoConsultor) => `${c.meses} × ${reais(c.parcelaMensalCentavos)} (${c.percentualRendimentoBps != null ? `${pctCurto(c.percentualRendimentoBps)} do rendimento` : `${pctCurto(c.taxaMensalBps)} a.m.`})`} />
             <Column header="Total do ciclo" align="right" body={(c: ComissaoConsultor) => <strong className="elev-forte">{reais(c.totalCentavos)}</strong>} />
         </DataTable>
-        <p className="elev-muted elev-letra-miuda">Aportes antigos seguem o Modelo A. Ambiente de simulação: nada é pago.</p>
+        <p className="elev-muted elev-letra-miuda">Aportes antigos seguem o Modelo A.</p>
     </section>
 );

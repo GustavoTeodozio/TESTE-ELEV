@@ -140,7 +140,7 @@ export const Rentabilidade = ({ aportes, mes, hoje = new Date() }: { aportes: Ap
             `Total do mês: ${reais(credMes)}`,
             `Acumulado no contrato: ${reais(acumulado)}`,
             "",
-            `Rendimento fixo de ${taxa} ao mês, juros simples, contrato de ${PLANO.prazoMeses} meses. Ambiente de simulação.`,
+            `Rendimento fixo de ${taxa} ao mês, juros simples, contrato de ${PLANO.prazoMeses} meses.`,
         ].join("\n");
     const relatorio = () =>
         [

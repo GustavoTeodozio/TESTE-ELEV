@@ -12,7 +12,7 @@ import { aplicarBps } from "./modelo-a";
 import { detalharAporte } from "./servico";
 
 /**
- * Contrato de cada aporte: o PDF gerado pelo sistema (minuta, ambiente de simulação), a confirmação do pagamento
+ * Contrato de cada aporte: o PDF gerado pelo sistema, a confirmação do pagamento
  * pelo administrador e o PDF assinado, que o administrador anexa e o investidor baixa.
  */
 
@@ -42,7 +42,7 @@ export const contratoPdf = async (ctx: Contexto, ator: UsuarioSessao, id: string
         { texto: "ELEV INVEST", tamanho: 18, negrito: true },
         { texto: "Contrato de participação na carteira", tamanho: 13, negrito: true, espaco: 4 },
         { texto: `Contrato nº ${a.id.slice(0, 8).toUpperCase()} · emitido em ${dataBr(agoraIso())}`, tamanho: 9 },
-        { texto: "MINUTA PARA AMBIENTE DE SIMULAÇÃO: sem valor jurídico, sujeita à validação jurídica e operacional.", tamanho: 9, negrito: true, espaco: 6 },
+        { texto: "ELEV Invest - Rendimento pré fixado de 3% ao mês, com contrato por 12 meses. Liquidez imediata dentro das regras do contrato.", tamanho: 9, negrito: true, espaco: 6 },
 
         { texto: "1. Partes", tamanho: 11, negrito: true, espaco: 14 },
         { texto: "CONTRATADA: ELEV Investing (razão social, CNPJ e endereço a preencher pela ELEV).", espaco: 4 },

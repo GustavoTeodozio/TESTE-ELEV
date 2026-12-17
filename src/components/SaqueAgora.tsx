@@ -178,7 +178,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                 <Button label="Pedir saque" loading={enviando} disabled={aberto && !previa} className="elev-btn-light elev-btn-largo" onClick={() => void pedir()} />
                 <p className="elev-muted elev-letra-miuda">
                     Você pode sacar os rendimentos já creditados e as comissões liberadas pela ELEV. O capital de cada contrato fica disponível no vencimento.{" "}
-                    Ambiente de simulação: nenhum Pix é enviado.
+                    O Pix é feito pela ELEV depois que o pedido é aprovado.
                 </p>
             </section>
 

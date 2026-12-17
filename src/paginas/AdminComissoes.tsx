@@ -69,7 +69,6 @@ const DistribuicaoAporte = ({ aporte }: { aporte: Aporte }) => {
                         {aporte.captadorNome ? `executivo ${aporte.captadorNome}` : "direto ELEV, sem indicador (sem comissão)"}
                     </p>
                 </div>
-                <span className="elev-pilula is-ouro">Simulação</span>
             </div>
             <DataTable value={linhas} dataKey="posicao" className="elev-table" size="small" emptyMessage="Sem beneficiários: aporte direto com a ELEV." pt={rolavel(`Comissões do aporte de ${aporte.investidorNome}`)}>
                 <Column header="Beneficiário" body={(c: Comissao) => <span className="elev-forte">{c.beneficiarioNome}</span>} />
@@ -128,7 +127,7 @@ export const AdminComissoes = () => {
             if (err instanceof ErroApi) {
                 setErros(err.campos);
                 setErro(err.message);
-            } else setErro("Não foi possível simular.");
+            } else setErro("Não foi possível lançar o aporte.");
         } finally {
             setEnviando(false);
         }
@@ -151,7 +150,7 @@ export const AdminComissoes = () => {
             <div className="elev-row elev-comissoes-linha">
                 <section className="elev-card elev-simular" aria-labelledby="titulo-simular">
                     <h2 className="elev-card-title" id="titulo-simular">
-                        Simular aporte
+                        Lançar aporte
                     </h2>
                     <form onSubmit={simular} noValidate className="elev-simular-form">
                         <div className="elev-field">
@@ -181,7 +180,7 @@ export const AdminComissoes = () => {
                             <InputText id="sim-data" type="date" value={data} onChange={(e) => setData(e.target.value)} invalid={!!erros.dataAporte} />
                             {erros.dataAporte && <small className="elev-erro-campo">{erros.dataAporte}</small>}
                         </div>
-                        <Button type="submit" label="Simular" className="elev-btn-light elev-btn-neon" loading={enviando} />
+                        <Button type="submit" label="Lançar" className="elev-btn-light elev-btn-neon" loading={enviando} />
                     </form>
                     {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
                     <div className="elev-regra-atual">
@@ -206,7 +205,7 @@ export const AdminComissoes = () => {
                     <DistribuicaoAporte aporte={aberto} />
                 ) : (
                     <section className="elev-card" aria-label="Distribuição">
-                        <p className="elev-vazio">{aportes.carregando ? "Carregando…" : "Nenhum aporte simulado ainda. Simule um ao lado."}</p>
+                        <p className="elev-vazio">{aportes.carregando ? "Carregando…" : "Nenhum aporte ainda. Lance um ao lado."}</p>
                     </section>
                 )}
             </div>
@@ -224,7 +223,7 @@ export const AdminComissoes = () => {
                     size="small"
                     responsiveLayout="stack"
                     breakpoint="760px"
-                    emptyMessage="Nenhum aporte simulado ainda."
+                    emptyMessage="Nenhum aporte ainda."
                     pt={rolavel("Tabela de aportes registrados")}
                 >
                     <Column header="Investidor" body={(a: Aporte) => <span className="elev-forte">{a.investidorNome}</span>} />

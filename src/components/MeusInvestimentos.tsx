@@ -365,7 +365,7 @@ export const NovoAporteCard = forwardRef<NovoAporteRef, { consultor: string | nu
             <p className="elev-muted elev-letra-miuda">
                 {pagamentoOnline
                     ? "O contrato é gerado ao confirmar e fica em Meus contratos. Você paga por Pix ou cartão no checkout de pagamento; o aporte começa a render quando o pagamento é confirmado. No cartão parcelado, os juros ficam por sua conta."
-                    : "O contrato é gerado ao confirmar e fica disponível em Meus contratos. Ambiente de simulação: nenhum valor é cobrado."}
+                    : "O contrato é gerado ao confirmar e fica disponível em Meus contratos. O aporte começa a render quando a ELEV confirma o pagamento."}
             </p>
         </section>
     );

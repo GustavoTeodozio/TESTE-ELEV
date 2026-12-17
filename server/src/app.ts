@@ -71,8 +71,7 @@ export const construirApp = async (ctx: Contexto, opcoes: { log?: boolean } = {}
 
     app.get("/api/status", async () => ({
         ok: true,
-        modoSimulacao: ctx.config.modoSimulacao,
-        aviso: "Ambiente de simulação: captação, pagamentos e saques reais estão desativados até a validação jurídica.",
+        aviso: "ELEV Invest - Rendimento pré fixado de 3% ao mês, com contrato por 12 meses. Liquidez imediata dentro das regras do contrato.",
         plano: MODELO_A_REVISADO.nome,
     }));
 

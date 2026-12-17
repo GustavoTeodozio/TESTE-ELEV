@@ -1648,18 +1648,6 @@ button.elev-login-link:focus-visible {
     clip: rect(0 0 0 0);
     white-space: nowrap;
 }
-.elev-faixa-simulacao {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 8px 14px;
-    border: 1px solid var(--elev-gold-bg);
-    border-radius: 10px;
-    background: #1d2f1f;
-    color: var(--elev-gold-text);
-    font-size: 13px;
-}
 .elev-msg-bloco {
     width: 100%;
     justify-content: flex-start;

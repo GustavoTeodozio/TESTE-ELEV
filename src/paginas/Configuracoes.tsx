@@ -492,7 +492,7 @@ const SecaoNotificacoes = ({ inicial }: { inicial: Notificacoes }) => {
                     </label>
                 ))}
             </fieldset>
-            <p className="elev-muted elev-letra-miuda">Ambiente de simulação: as preferências ficam salvas, mas nenhuma mensagem é enviada ainda.</p>
+            <p className="elev-muted elev-letra-miuda">As preferências ficam salvas. Por enquanto, os avisos chegam só pelo sino.</p>
             {status && (
                 <p role="status" className={status.ok ? "elev-aporte-feito" : "elev-erro-campo"}>
                     {status.texto}

@@ -82,7 +82,7 @@ export const baixarExtratoPdf = (movs: Movimento[], nome: string, periodo: strin
             tamanho: 9,
         })),
         ...(movs.length ? [] : [{ texto: "Nenhuma movimentação no período.", tamanho: 10 }]),
-        { texto: "Ambiente de simulação: valores demonstrativos, sem captação nem pagamento real.", tamanho: 8, espaco: 14 },
+        { texto: "ELEV Invest - Rendimento pré fixado de 3% ao mês, com contrato por 12 meses. Liquidez imediata dentro das regras do contrato.", tamanho: 8, espaco: 14 },
     ];
     baixarArquivo(`extrato-elev-${new Date().toISOString().slice(0, 10)}.pdf`, gerarPdf(linhas));
 };

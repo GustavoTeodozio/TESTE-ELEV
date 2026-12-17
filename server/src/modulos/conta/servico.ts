@@ -244,7 +244,7 @@ export const meusDados = async (ctx: Contexto, eu: UsuarioSessao) => {
     await auditar(ctx.db, { atorId: eu.id, acao: "conta.dados_baixados", alvoTipo: "usuario", alvoId: eu.id });
     return {
         geradoEm: agoraIso(),
-        aviso: "Cópia dos seus dados na ELEV Invest (ambiente de simulação).",
+        aviso: "Cópia dos seus dados na ELEV Invest.",
         cadastro: {
             nome: u.nome,
             cpf: u.cpf,

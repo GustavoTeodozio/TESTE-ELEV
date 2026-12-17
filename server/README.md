@@ -4,10 +4,10 @@ Backend separado do frontend. Ele cuida de:
 - contas, perfis e sessões;
 - convites e cadastros;
 - rede de consultores;
-- aportes e comissões simuladas;
+- aportes e comissões;
 - documentos de identificação.
 
-**Modo simulação:** captação, pagamentos e saques reais ficam desativados. A API calcula e registra os valores, mas não movimenta dinheiro.
+**Pagamentos:** o aporte é pago pela InfinitePay (Pix ou cartão) ou confirmado à mão pelo admin. O saque é registrado no sistema e o Pix é feito pelo admin, fora do sistema.
 
 ## Rodar localmente
 

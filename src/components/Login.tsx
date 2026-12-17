@@ -13,7 +13,7 @@ import { MolduraAcesso } from "./PainelAcesso";
 type Etapa = "entrar" | "recuperar" | "enviado";
 
 /** Tela de login: entra pela API (sessão em cookie httpOnly). A recuperação de senha ainda é só visual
- *  (sem envio de e-mail na simulação: o administrador gera o link de nova senha). */
+ *  (o sistema ainda não envia e-mail: o administrador gera o link de nova senha). */
 export const Login = () => {
     const [etapa, setEtapa] = useState<Etapa>("entrar");
     const [email, setEmail] = useState("");

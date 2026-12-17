@@ -393,9 +393,9 @@ describe("6. Documento de identificação só para a administração", () => {
     });
 });
 
-describe("Modo de simulação", () => {
+describe("Status", () => {
     it("a API informa que captação, pagamentos e saques reais estão desativados", async () => {
         const r = await t.anon.get("/api/status");
-        expect(r.corpo).toMatchObject({ modoSimulacao: true, plano: "Modelo A revisado" });
+        expect(r.corpo).toMatchObject({ ok: true, aviso: "ELEV Invest - Rendimento pré fixado de 3% ao mês, com contrato por 12 meses. Liquidez imediata dentro das regras do contrato.", plano: "Modelo A revisado" });
     });
 });

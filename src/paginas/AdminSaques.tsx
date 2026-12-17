@@ -161,7 +161,7 @@ export const AdminSaques = () => {
                         }
                     />
                 </DataTable>
-                <p className="elev-muted elev-letra-miuda">Ambiente de simulação: “pagar” só registra o pagamento, nenhum Pix é enviado.</p>
+                <p className="elev-muted elev-letra-miuda">“Pagar” só registra o pagamento: o Pix é feito por você, fora do sistema.</p>
             </section>
 
             {recusando && (

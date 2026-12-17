@@ -111,7 +111,7 @@ test.describe("Minha equipe: comissões como fatia do rendimento", () => {
 
     test("Ana vê 10% do rendimento no aporte de Igor (2º ascendente)", async ({ page }) => {
         await page.goto("/equipe");
-        const tabela = page.getByRole("region", { name: "Comissões simuladas" });
+        const tabela = page.getByRole("region", { name: "Comissões da rede" });
         await expect(tabela).toContainText("12 × R$ 300,00 (10% do rendimento)");
         await expect(tabela).not.toContainText("a.m.)");
     });

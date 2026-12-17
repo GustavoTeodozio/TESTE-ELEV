@@ -106,7 +106,7 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
                         )}
                         <Button type="submit" label="Enviar cadastro" loading={enviando} className="elev-btn-light elev-btn-largo" />
                         <p className="elev-muted elev-letra-miuda">
-                            Seus dados e o documento ficam visíveis só para a administração da ELEV. Ambiente de simulação: nenhuma captação, pagamento ou saque real.
+                            Seus dados e o documento ficam visíveis só para a administração da ELEV. ELEV Invest - Rendimento pré fixado de 3% ao mês, com contrato por 12 meses. Liquidez imediata dentro das regras do contrato.
                         </p>
                     </form>
                 )}
