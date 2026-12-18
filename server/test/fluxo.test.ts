@@ -93,7 +93,7 @@ describe("1. Cadastro manual e por convite", () => {
         expect(docFalso.corpo.erro.campos.documento).toMatch(/Formato não aceito/);
     });
 
-    it("duplicidade: resposta neutra (igual à de sucesso), sem segunda solicitação, conta ou documento", async () => {
+    it("duplicidade: a pessoa recebe o aviso, nada vira solicitação e o admin vê o barrado", async () => {
         const a = await entrar("ana@teste.local");
         const link = (await a.get("/api/equipe/links")).corpo.link;
         const url = `/api/convites/${codigo(link)}/cadastro`;
@@ -103,20 +103,26 @@ describe("1. Cadastro manual e por convite", () => {
             usu: (await t.db.selectFrom("usuarios").select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirstOrThrow()).n,
         });
         const antes = await contar();
-        // mesmo CPF de um cadastro em análise; mesmo CPF+e-mail de uma conta existente; CPF de uma conta e e-mail de outra
-        for (const dados of [
-            dadosPessoais("Bruno Barreto", gerarCpf("222555888"), "outro@teste.local"),
-            dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "ana@teste.local"),
-            dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "bruno@teste.local"),
-        ]) {
+        // mesmo CPF de um cadastro em análise; mesmo CPF+e-mail de uma conta existente; CPF de uma conta e e-mail de quem só tem cadastro em análise
+        const casos: [ReturnType<typeof dadosPessoais>, string, RegExp][] = [
+            [dadosPessoais("Bruno Barreto", gerarCpf("222555888"), "outro@teste.local"), "cadastro_em_analise", /cadastro em análise/],
+            [dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "ana@teste.local"), "conta_existente", /já tem uma conta/],
+            [dadosPessoais("Ana Albuquerque", gerarCpf("111444777"), "bruno@teste.local"), "conta_existente", /já tem uma conta/],
+        ];
+        for (const [dados, motivo, texto] of casos) {
             const r = await t.anon.formulario(url, dados, documentoTeste());
-            expect(r.status).toBe(201);
-            expect(Object.keys(r.corpo).sort()).toEqual(["protocolo"]);
-            expect(r.corpo.protocolo).toMatch(/^[0-9A-F]{8}$/);
+            expect(r.status, JSON.stringify(r.corpo)).toBe(409);
+            expect(r.corpo.erro.codigo).toBe(motivo);
+            expect(r.corpo.erro.mensagem).toMatch(texto);
         }
         expect(await contar()).toEqual(antes);
-        const ignorados = await t.db.selectFrom("auditoria").select("detalhes").where("acao", "=", "cadastro.duplicado_ignorado").execute();
-        expect(ignorados.length).toBe(3);
+
+        const barrados = (await adm.get("/api/admin/cadastros-barrados")).corpo.itens;
+        expect(barrados).toHaveLength(3);
+        expect(barrados.map((b: any) => b.motivo).sort()).toEqual(["cadastro_em_analise", "conta_existente", "conta_existente"]);
+        expect(barrados[0]).toMatchObject({ origem: "convite", indicadorNome: expect.any(String) });
+        expect(barrados.every((b: any) => b.indicadorNome === barrados[0].indicadorNome)).toBe(true);
+        expect((await a.get("/api/admin/cadastros-barrados")).status).toBe(403);
     });
 
     it("exige o aceite do aviso de privacidade e registra versão, data e IP do consentimento", async () => {

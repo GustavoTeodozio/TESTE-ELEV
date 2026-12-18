@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { alvosPequenos, elementosForaDaTela, menu } from "./helpers";
 import { estadoDe, SEM_SESSAO } from "./personas";
+import { emailPara, senhaDoEmail } from "./emails";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const axe = async (page: import("@playwright/test").Page) => {
@@ -71,6 +72,75 @@ test.describe("Investidor que só investia (Igor): perfil único", () => {
       expect((await page.request.get(rota)).status(), rota).toBe(200);
     }
     expect((await page.request.get("/api/admin/solicitacoes")).status()).toBe(403);
+  });
+});
+
+test.describe("Link próprio na Visão geral", () => {
+  test.use({ storageState: estadoDe("usuario") });
+
+  test("no celular e no tablet o investidor vê o próprio link na Visão geral; no computador ele fica só no menu", async ({
+    page,
+  }, info) => {
+    await page.goto("/");
+    const proprio = (await (await page.request.get("/api/equipe/links")).json()).link as string;
+    const cartao = page.getByRole("region", { name: "Envie este link, que é só seu" });
+    if (info.project.name === "desktop") {
+      await expect(cartao).toBeHidden();
+      return;
+    }
+    await expect(cartao).toBeVisible();
+    await expect(cartao).toContainText(proprio.replace(/^https?:\/\//, ""));
+    await expect(cartao).toContainText("Não repasse o link que você recebeu");
+    const href = await cartao.getByRole("link", { name: "Enviar pelo WhatsApp" }).getAttribute("href");
+    expect(href).toContain(encodeURIComponent(proprio));
+    expect(await axe(page)).toEqual([]);
+    expect(await elementosForaDaTela(page), "elementos saindo da tela").toEqual([]);
+    expect(await alvosPequenos(page), "alvos de toque").toEqual([]);
+  });
+});
+
+test.describe("Cadastro barrado", () => {
+  test.use({ storageState: estadoDe("admin") });
+
+  test("CPF que já tem conta: a pessoa vê o aviso e o admin vê o barrado", async ({ page, browser }, info) => {
+    test.skip(info.project.name !== "desktop", "grava um barrado: roda uma vez só");
+    const links = await (await page.request.get("/api/admin/links-gerais")).json();
+    const contas = (await (await page.request.get("/api/admin/contas")).json()).itens as { nome: string; cpf: string | null; email: string; perfil: string }[];
+    const ja = contas.find((c) => c.perfil === "usuario" && c.cpf)!;
+
+    const anon = await browser.newContext({ storageState: SEM_SESSAO });
+    const pub = await anon.newPage();
+    await pub.goto(new URL(links.unico.link).pathname);
+    await pub.getByLabel("Nome completo", { exact: true }).fill("Repetido Teste");
+    await pub.getByLabel("CPF", { exact: true }).fill(ja.cpf!);
+    await pub.getByLabel("Data de nascimento", { exact: true }).fill("1990-05-06");
+    await pub.getByLabel("E-mail", { exact: true }).fill("repetido.barrado@elev.demo");
+    await pub.getByLabel("CEP", { exact: true }).fill("01310100");
+    await pub.getByLabel("Endereço (rua, avenida…)").fill("Avenida Paulista");
+    await pub.getByLabel("Número", { exact: true }).fill("10");
+    await pub.getByLabel("Bairro", { exact: true }).fill("Bela Vista");
+    await pub.getByLabel("Cidade", { exact: true }).fill("São Paulo");
+    await pub.locator(".p-dropdown", { has: pub.locator("#convite-uf") }).click();
+    await pub.getByRole("option", { name: "SP", exact: true }).click();
+    await pub.locator("#convite-documento").setInputFiles({
+      name: "rg.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("89504E470D0A1A0A0000000D4948445200000001000000010806000000", "hex"),
+    });
+    await pub.getByText("e autorizo o tratamento dos meus dados").click();
+    await pub.getByRole("button", { name: "Enviar cadastro" }).click();
+    await expect(pub.getByText("Este CPF ou e-mail já tem uma conta na ELEV.")).toBeVisible();
+    await expect(pub.getByRole("heading", { name: "Cadastro enviado" })).toHaveCount(0);
+    await anon.close();
+
+    await page.goto("/admin/cadastros");
+    await page.getByRole("tab", { name: /^Barrados/ }).click();
+    const linha = page.getByRole("row").filter({ hasText: "Repetido Teste" });
+    await expect(linha).toContainText("repetido.barrado@elev.demo");
+    await expect(linha).toContainText("CPF ou e-mail já tem conta");
+    await expect(linha).toContainText("Direto ELEV");
+    expect(await axe(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/telas/${info.project.name}/admin-barrados.png`, fullPage: true });
   });
 });
 
@@ -432,7 +502,7 @@ test.describe("Administrador", () => {
     });
   });
 
-  test("aprova Paula: conta ativa, vínculo com Ana e link de senha; aprovar de novo não duplica", async ({
+  test("aprova Paula: conta ativa, vínculo com Ana e acesso por e-mail; aprovar de novo não duplica", async ({
     page,
   }, info) => {
     test.skip(
@@ -460,16 +530,16 @@ test.describe("Administrador", () => {
     await expect(dialogo).toContainText(
       "Conta ativada, vinculada a Ana Albuquerque.",
     );
+    // o acesso vai sozinho por e-mail (senha provisória de 8 caracteres): nada para o admin repassar
+    await expect(dialogo).toContainText(
+      "Login e senha provisória enviados para paula@elev.demo",
+    );
     await expect(
       dialogo.getByLabel(/Link para a pessoa criar a senha/),
-    ).toHaveValue(/\/definir-senha\?token=/);
-    // envio do acesso: WhatsApp com a mensagem pronta e e-mail endereçado à pessoa, ambos com o link
-    const envio = dialogo.getByRole("group", { name: "Enviar o acesso" });
-    const whats = await envio.getByRole("link", { name: "Enviar por WhatsApp" }).getAttribute("href");
-    expect(decodeURIComponent(whats!)).toMatch(/^https:\/\/wa\.me\/\?text=Olá, Paula! .*\/definir-senha\?token=/);
-    const mail = await envio.getByRole("link", { name: "Enviar por e-mail" }).getAttribute("href");
-    expect(mail).toMatch(/^mailto:paula%40elev\.demo\?subject=/);
-    expect(decodeURIComponent(mail!)).toContain("/definir-senha?token=");
+    ).toHaveCount(0);
+    const email = await emailPara("paula@elev.demo");
+    expect(email.texto).toContain("Olá, Paula!");
+    expect(senhaDoEmail(email)).toMatch(/^[a-zA-Z2-9]{8}$/);
     await dialogo.getByRole("button", { name: "Aprovar de novo" }).click();
     await expect(dialogo).toContainText(
       "Já estava aprovada: mesma conta e mesmo vínculo",
@@ -672,10 +742,11 @@ test.describe("Link geral da ELEV", () => {
       ).toBeVisible();
       await anon.close();
 
-      // aparece em Solicitações já ligado ao admin; na análise o admin pode passar para o Bruno
+      // aparece em Solicitações direto com a ELEV (nenhum admin como indicador); na análise o admin pode passar para o Bruno
       await page.reload();
       const linha = page.getByRole("row").filter({ hasText: "Gabriel Geral" });
       await expect(linha).toContainText("Link geral da ELEV");
+      await expect(linha).toContainText("Direto ELEV");
       await linha
         .getByRole("button", { name: "Analisar cadastro de Gabriel Geral" })
         .click();
@@ -683,11 +754,11 @@ test.describe("Link geral da ELEV", () => {
         name: "Cadastro de Gabriel Geral",
       });
       await expect(dialogo).toContainText("Link geral da ELEV");
-      // passar é opcional: sem escolher, a pessoa fica com o admin dono do link (que recebe a comissão)
+      // passar é opcional: sem escolher, a pessoa fica direto com a ELEV (sem comissão para admin)
       await expect(
         dialogo.getByLabel("Passar para outra pessoa da rede (opcional)"),
       ).toBeVisible();
-      await expect(dialogo).toContainText(/Fica com .+ \(admin\)/);
+      await expect(dialogo).toContainText("Fica direto com a ELEV");
       await expect(
         dialogo.getByRole("button", { name: "Aprovar", exact: true }),
       ).toBeEnabled();
@@ -706,9 +777,9 @@ test.describe("Link geral da ELEV", () => {
       await expect(dialogo).toContainText(
         "Conta ativada, vinculada a Bruno Barreto.",
       );
-      await expect(
-        dialogo.getByLabel(/Link para a pessoa criar a senha/),
-      ).toHaveValue(/\/definir-senha\?token=/);
+      await expect(dialogo).toContainText(
+        "Login e senha provisória enviados para gabriel.geral@elev.demo",
+      );
       await page.keyboard.press("Escape");
 
       await page.getByRole("tab", { name: "Contas" }).click();

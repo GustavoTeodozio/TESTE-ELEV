@@ -11,7 +11,7 @@ import { Message } from "primereact/message";
 import { SelectButton } from "primereact/selectbutton";
 import { TabPanel, TabView } from "primereact/tabview";
 import { api, cpfFormatado, dataBr, ErroApi } from "../api/cliente";
-import { type Conta, NOME_PERFIL, type Perfil, type Solicitacao, type Usuario } from "../api/tipos";
+import { type CadastroBarrado, type Conta, NOME_PERFIL, type Perfil, type Solicitacao, type Usuario } from "../api/tipos";
 import { useApi } from "../api/useApi";
 import { DADOS_VAZIOS, FormDadosPessoais, montarFormulario } from "../components/FormDadosPessoais";
 import { rolavel } from "../components/Tabelas";
@@ -91,11 +91,11 @@ const LINKS_GERAIS = [
     {
         tipo: "unico",
         titulo: "Link de cadastro da ELEV",
-        texto: "Um link só, para qualquer grupo. Quem se cadastra fica ligado a você, investe e ganha o próprio link de indicação. Na aprovação você pode passar a pessoa para outra da rede.",
+        texto: "Um link só, para qualquer grupo. Quem se cadastra fica direto com a ELEV, no primeiro nível da rede, investe e ganha o próprio link de indicação. Na aprovação você pode passar a pessoa para alguém da rede.",
     },
 ] as const;
 
-/** Link geral da ELEV: um só; quem se cadastra fica ligado ao admin dono do link. */
+/** Link geral da ELEV: um só; quem se cadastra fica direto com a ELEV (sem indicador), a não ser que o admin escolha alguém na aprovação. */
 const LinksGeraisElev = () => {
     const links = useApi(() => api<LinksGerais>("GET", "/admin/links-gerais"));
     const [copiado, setCopiado] = useState<string | null>(null);
@@ -174,7 +174,13 @@ const LinksGeraisElev = () => {
 };
 
 const nomeIndicador = (s: Solicitacao) => s.indicadorNome ?? (s.origem === "link_geral" ? "Link geral da ELEV" : "—");
-const nomeOrigem = (s: Solicitacao) => (s.origem === "link_geral" ? "Link geral da ELEV" : "Link de indicação");
+const MOTIVO_BARRADO: Record<CadastroBarrado["motivo"], string> = {
+    conta_existente: "CPF ou e-mail já tem conta",
+    cadastro_em_analise: "Já tem cadastro em análise",
+    cpf_e_email_de_contas_diferentes: "CPF e e-mail de contas diferentes",
+};
+
+const nomeOrigem = (s: Pick<Solicitacao, "origem">) => (s.origem === "link_geral" ? "Link geral da ELEV" : "Link de indicação");
 
 /** Ações do cabeçalho da página (ficam no PageHeader, fora deste componente). */
 export type AcaoCadastros = "links" | "nova" | null;
@@ -184,6 +190,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
     const [filtro, setFiltro] = useState<"pendente" | "todas">("pendente");
     const sols = useApi(() => api<{ itens: Solicitacao[] }>("GET", `/admin/solicitacoes?status=${filtro}`), [filtro]);
     const contas = useApi(() => api<{ itens: Conta[] }>("GET", "/admin/contas"));
+    const barrados = useApi(() => api<{ itens: CadastroBarrado[] }>("GET", "/admin/cadastros-barrados"));
     const [aberta, setAberta] = useState<Solicitacao | null>(null);
     const [editando, setEditando] = useState<Conta | null>(null);
     const [linkGerado, setLinkGerado] = useState<{ nome: string; email: string; link: string } | null>(null);
@@ -191,6 +198,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
     const recarregarTudo = () => {
         void sols.recarregar();
         void contas.recarregar();
+        void barrados.recarregar();
     };
     // quem pode ser indicador: toda conta ativa de investidor (perfil único)
     const indicadores = (contas.dados?.itens ?? []).filter((c) => c.perfil === "usuario" && c.status === "ativo");
@@ -319,6 +327,37 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                         </DataTable>
                     </div>
                 </TabPanel>
+                <TabPanel header={`Barrados${barrados.dados ? ` (${barrados.dados.itens.length})` : ""}`}>
+                    <div>
+                        <p className="elev-muted">
+                            Quem tentou se cadastrar com um CPF ou e-mail que já tinha conta ou cadastro em análise. A pessoa viu o aviso na tela e nada foi gravado como cadastro.
+                        </p>
+                        {barrados.erro && <Message severity="error" text={barrados.erro} />}
+                        <DataTable
+                            value={barrados.dados?.itens ?? []}
+                            loading={barrados.carregando}
+                            dataKey="id"
+                            emptyMessage="Nenhum cadastro barrado."
+                            className="elev-table" responsiveLayout="stack" breakpoint="760px" size="small"
+                            pt={rolavel("Cadastros barrados")}
+                        >
+                            <Column
+                                header="Nome"
+                                body={(b: CadastroBarrado) => (
+                                    <span className="elev-nome-cpf">
+                                        <span className="elev-forte">{b.nome}</span>
+                                        <span className="elev-muted">{cpfMascarado(b.cpf)}</span>
+                                    </span>
+                                )}
+                            />
+                            <Column header="E-mail" field="email" />
+                            <Column header="Motivo" body={(b: CadastroBarrado) => MOTIVO_BARRADO[b.motivo]} />
+                            <Column header="Origem" body={nomeOrigem} />
+                            <Column header="Indicado por" body={(b: CadastroBarrado) => b.indicadorNome ?? (b.origem === "link_geral" ? "Direto ELEV" : "—")} />
+                            <Column header="Tentou em" body={(b: CadastroBarrado) => dataBr(b.criadoEm)} />
+                        </DataTable>
+                    </div>
+                </TabPanel>
             </TabView>
             </section>
 
@@ -383,15 +422,14 @@ const AnaliseSolicitacao = ({
     onFechar: () => void;
     onMudou: (s: Solicitacao) => void;
 }) => {
-    // Só cadastros do link geral deixam escolher: por padrão ficam com o admin dono do link; quem veio por convite já tem o vínculo fixo.
+    // Só cadastros do link geral deixam escolher: por padrão ficam direto com a ELEV; quem veio pelo link de uma pessoa já tem o vínculo fixo.
     const escolheIndicador = sol.status === "pendente" && sol.origem === "link_geral";
-    const donoDoLink = sol.indicadorNome ? `${sol.indicadorNome} (admin)` : "o admin";
     const [indicadorId, setIndicadorId] = useState<string | null>(null);
     const [motivo, setMotivo] = useState("");
     const [recusando, setRecusando] = useState(false);
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
-    const [resultado, setResultado] = useState<{ link: string | null; jaAprovada: boolean; indicador: string | null } | null>(null);
+    const [resultado, setResultado] = useState<{ link: string | null; jaAprovada: boolean; indicador: string | null; emailEnviado: boolean; emailFalhou: boolean } | null>(null);
 
     const [erroIndicador, setErroIndicador] = useState<string | null>(null);
 
@@ -400,12 +438,18 @@ const AnaliseSolicitacao = ({
         setErro(null);
         setErroIndicador(null);
         try {
-            const r = await api<{ jaAprovada: boolean; linkDefinirSenha: string | null; conta: { id: string; indicadorId: string | null; indicadorNome: string | null } }>(
+            const r = await api<{
+                jaAprovada: boolean;
+                linkDefinirSenha: string | null;
+                emailEnviado?: boolean;
+                emailFalhou?: boolean;
+                conta: { id: string; indicadorId: string | null; indicadorNome: string | null };
+            }>(
                 "POST",
                 `/admin/solicitacoes/${sol.id}/aprovar`,
                 escolheIndicador ? { indicadorId } : {},
             );
-            setResultado({ link: r.linkDefinirSenha, jaAprovada: r.jaAprovada, indicador: r.conta.indicadorNome });
+            setResultado({ link: r.linkDefinirSenha, jaAprovada: r.jaAprovada, indicador: r.conta.indicadorNome, emailEnviado: !!r.emailEnviado, emailFalhou: !!r.emailFalhou });
             onMudou({ ...sol, status: "aprovada", usuarioId: r.conta.id, indicadorId: r.conta.indicadorId, indicadorNome: r.conta.indicadorNome });
         } catch (e) {
             if (e instanceof ErroApi && e.campos.indicadorId) setErroIndicador(e.campos.indicadorId);
@@ -435,7 +479,7 @@ const AnaliseSolicitacao = ({
         <Dialog visible onHide={onFechar} header={`Cadastro de ${sol.nome}`} className="elev-dialog elev-analise" style={{ width: "min(640px, 96vw)" }}>
             <p className="elev-analise-origem">
                 <span className="elev-eyebrow-ouro">Análise do cadastro</span>
-                {sol.origem === "link_geral" ? "Veio pelo link geral da ELEV" : "Veio pelo link de indicação de uma pessoa"} · {sol.indicadorNome ?? "sem indicador"}
+                {sol.origem === "link_geral" ? "Veio pelo link geral da ELEV" : "Veio pelo link de indicação de uma pessoa"} · {sol.indicadorNome ?? (sol.origem === "link_geral" ? "direto com a ELEV" : "sem indicador")}
             </p>
             <dl className="elev-dados">
                 <Dado rotulo="Veio pelo link" valor={sol.origem === "link_geral" ? "Link geral da ELEV" : "Link de indicação"} />
@@ -464,6 +508,12 @@ const AnaliseSolicitacao = ({
                                 : `Conta ativada${resultado.indicador ? `, vinculada a ${resultado.indicador}` : ""}.`
                         }
                     />
+                    {resultado.emailEnviado && (
+                        <p className="elev-aporte-feito">
+                            <i className="pi pi-envelope" aria-hidden="true" /> Login e senha provisória enviados para <strong>{sol.email}</strong>. No primeiro acesso, a pessoa cria a própria senha.
+                        </p>
+                    )}
+                    {resultado.emailFalhou && <Message severity="warn" text="Não foi possível enviar o e-mail com o acesso. Repasse o link abaixo para a pessoa criar a senha." className="elev-msg-bloco" />}
                     {resultado.link && <LinkSenha link={resultado.link} nome={sol.nome} email={sol.email} />}
                 </div>
             )}
@@ -485,7 +535,7 @@ const AnaliseSolicitacao = ({
                                     setIndicadorId(e.value ?? null);
                                     setErroIndicador(null);
                                 }}
-                                placeholder={`Fica com ${donoDoLink}`}
+                                placeholder="Fica direto com a ELEV"
                                 showClear
                                 filter
                                 invalid={!!erroIndicador}
@@ -500,7 +550,7 @@ const AnaliseSolicitacao = ({
                                 }
                             />
                             <small id="aprovacao-indicador-ajuda" className="elev-muted">
-                                {`Sem escolher, a pessoa fica com ${donoDoLink}, que recebe as comissões de executivo. Escolhendo, ela entra na rede da pessoa escolhida, e as comissões vão para essa pessoa e para as duas acima dela.`}
+                                Sem escolher, a pessoa fica direto com a ELEV, no primeiro nível da rede, e os aportes dela não geram comissão. Escolhendo, ela entra na rede da pessoa escolhida, e as comissões vão para essa pessoa e para as duas acima dela.
                             </small>
                             {erroIndicador && (
                                 <small id="aprovacao-indicador-erro" className="elev-erro-campo">

@@ -1,0 +1,41 @@
+import type { Mensagem } from "./correio";
+
+const html = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** E-mail da conta aprovada: o endereço de entrada, o e-mail e a senha provisória (trocada no primeiro acesso). */
+export const mensagemDeAcesso = (a: { nome: string; email: string; senha: string; appUrl: string }): Mensagem => {
+    const primeiro = a.nome.trim().split(/\s+/)[0] ?? a.nome;
+    const entrar = `${a.appUrl.replace(/\/$/, "")}/login`;
+    const texto = [
+        `Olá, ${primeiro}!`,
+        "",
+        "Seu cadastro na ELEV Invest foi aprovado. Estes são os seus dados de acesso:",
+        "",
+        `Endereço: ${entrar}`,
+        `E-mail: ${a.email}`,
+        `Senha provisória: ${a.senha}`,
+        "",
+        "No primeiro acesso, o sistema vai pedir que você crie uma senha nova, só sua.",
+        "Não compartilhe esta senha com ninguém. A ELEV nunca pede a sua senha por telefone ou mensagem.",
+        "",
+        "Se você não fez este cadastro, responda este e-mail.",
+        "",
+        "ELEV Invest",
+    ].join("\n");
+    const corpo = `<!DOCTYPE html>
+<html lang="pt-BR"><body style="margin:0;padding:24px;background:#f4f4f1;font-family:Arial,Helvetica,sans-serif;color:#1d1d1b">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px">
+<tr><td style="padding:28px 28px 8px"><p style="margin:0;font-size:20px;font-weight:bold;letter-spacing:2px">ELEV INVEST</p></td></tr>
+<tr><td style="padding:8px 28px 28px;font-size:15px;line-height:1.5">
+<p>Olá, ${html(primeiro)}!</p>
+<p>Seu cadastro na ELEV Invest foi aprovado. Estes são os seus dados de acesso:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0;padding:16px;background:#f4f4f1;border-radius:8px;width:100%">
+<tr><td style="padding:4px 0;color:#5c5c57">E-mail</td><td style="padding:4px 0;font-weight:bold">${html(a.email)}</td></tr>
+<tr><td style="padding:4px 0;color:#5c5c57">Senha provisória</td><td style="padding:4px 0;font-weight:bold;font-family:Consolas,monospace;font-size:17px;letter-spacing:1px">${html(a.senha)}</td></tr>
+</table>
+<p style="margin:24px 0"><a href="${html(entrar)}" style="display:inline-block;padding:12px 28px;background:#14ff00;color:#0a0a0a;border-radius:999px;font-weight:bold;text-decoration:none">Entrar na ELEV Invest</a></p>
+<p>No primeiro acesso, o sistema vai pedir que você crie uma senha nova, só sua.</p>
+<p style="color:#5c5c57;font-size:13px">Não compartilhe esta senha com ninguém. A ELEV nunca pede a sua senha por telefone ou mensagem. Se você não fez este cadastro, responda este e-mail.</p>
+</td></tr></table></body></html>`;
+    return { para: a.email, assunto: "Seu acesso à ELEV Invest", texto, html: corpo };
+};

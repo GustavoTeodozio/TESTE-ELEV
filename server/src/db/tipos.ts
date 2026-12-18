@@ -55,6 +55,8 @@ export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimen
     chave_pix_preferida: "cpf" | "email" | null;
     /** 1 = o administrador liberou a comissão: só então as comissões entram no saldo de saque. */
     comissao_liberada: Generated<number>;
+    /** 1 = entrou com a senha provisória do e-mail e ainda precisa criar a própria senha. */
+    trocar_senha: Generated<number>;
 }
 
 export interface TabelaSessoes {
@@ -267,6 +269,20 @@ export interface TabelaSaques {
     pago_em: string | null;
 }
 
+/** Formulário de convite barrado (CPF ou e-mail já com conta ou cadastro em análise). */
+export type MotivoBarrado = "conta_existente" | "cadastro_em_analise" | "cpf_e_email_de_contas_diferentes";
+export interface TabelaCadastrosBarrados {
+    id: string;
+    nome: string;
+    cpf: string;
+    email: string;
+    motivo: MotivoBarrado;
+    convite_id: string | null;
+    convite_geral_id: string | null;
+    indicador_id: string | null;
+    criado_em: string;
+}
+
 export interface BancoDeDados {
     usuarios: TabelaUsuarios;
     sessoes: TabelaSessoes;
@@ -285,4 +301,5 @@ export interface BancoDeDados {
     lotes: TabelaLotes;
     pagamentos: TabelaPagamentos;
     notificacoes: TabelaNotificacoes;
+    cadastros_barrados: TabelaCadastrosBarrados;
 }

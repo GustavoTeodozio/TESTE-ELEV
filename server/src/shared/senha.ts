@@ -1,4 +1,4 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 
 const N = 16384;
 const R = 8;
@@ -22,4 +22,21 @@ export const conferirSenha = async (senha: string, armazenado: string | null) =>
     const esperado = partes?.[5] ? Buffer.from(partes[5], "base64") : randomBytes(TAMANHO);
     const obtido = await derivar(senha, sal);
     return !!armazenado && obtido.length === esperado.length && timingSafeEqual(obtido, esperado);
+};
+
+/** Sem letras e números que se confundem (0/O, 1/l/I) e sem símbolos: a pessoa digita copiando do e-mail. */
+const LETRAS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+const NUMEROS = "23456789";
+
+/** Senha provisória de 8 caracteres, sorteada com `randomInt` (criptográfico), com ao menos 2 letras e 2 números. */
+export const gerarSenhaProvisoria = (tamanho = 8) => {
+    const todos = LETRAS + NUMEROS;
+    const sorteia = (de: string) => de[randomInt(de.length)]!;
+    const c = [sorteia(LETRAS), sorteia(LETRAS), sorteia(NUMEROS), sorteia(NUMEROS)];
+    while (c.length < tamanho) c.push(sorteia(todos));
+    for (let i = c.length - 1; i > 0; i--) {
+        const j = randomInt(i + 1);
+        [c[i], c[j]] = [c[j]!, c[i]!];
+    }
+    return c.join("");
 };

@@ -1,6 +1,7 @@
 /** "usuario": toda conta que não é admin (perfil único: investe e indica); na tela aparece como "Investidor". */
 export type Perfil = "admin" | "usuario";
-export type Usuario = { id: string; nome: string; email: string; perfil: Perfil };
+/** `trocarSenha`: entrou com a senha provisória do e-mail e precisa criar a própria antes de usar o painel. */
+export type Usuario = { id: string; nome: string; email: string; perfil: Perfil; trocarSenha?: boolean };
 
 /**
  * `perfil` "usuario" = conta comum (investe e pode ter indicados); "admin" só na rede completa, como raiz de quem entrou pelo link geral.
@@ -92,6 +93,18 @@ export type Solicitacao = {
     criadoEm: string;
     consentimentoVersao: string | null;
     consentimentoEm: string | null;
+};
+/** Formulário de convite barrado: o CPF ou o e-mail já tinham conta ou cadastro em análise. */
+export type CadastroBarrado = {
+    id: string;
+    nome: string;
+    cpf: string;
+    email: string;
+    motivo: "conta_existente" | "cadastro_em_analise" | "cpf_e_email_de_contas_diferentes";
+    indicadorId: string | null;
+    indicadorNome: string | null;
+    origem: "convite" | "link_geral";
+    criadoEm: string;
 };
 export type Conta = {
     id: string;

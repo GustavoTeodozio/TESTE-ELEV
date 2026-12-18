@@ -4,7 +4,7 @@ import type { Contexto } from "../../contexto";
 import { lerFormulario } from "../../shared/multipart";
 import { validar } from "../../shared/validacao";
 import { exigir, usuarioDe } from "../auth/guardas";
-import { aprovarSolicitacao, listarSolicitacoes, recusarSolicitacao } from "../cadastros/servico";
+import { aprovarSolicitacao, listarBarrados, listarSolicitacoes, recusarSolicitacao } from "../cadastros/servico";
 import { atualizarConta, criarAdministrador, criarContaManual, gerarLinkSenha, listarContas } from "../contas/servico";
 import { linksGerais, renovarLinkGeral, revogarConvites } from "../convites/servico";
 import { lerDocumento } from "../documentos/servico";
@@ -17,6 +17,7 @@ export const rotasAdmin = (app: FastifyInstance, ctx: Contexto) => {
     const soAdmin = { preHandler: exigir("admin") };
 
     app.get("/api/admin/solicitacoes", soAdmin, async (req) => ({ itens: await listarSolicitacoes(ctx, validar(FiltroStatus, req.query).status) }));
+    app.get("/api/admin/cadastros-barrados", soAdmin, async () => ({ itens: await listarBarrados(ctx) }));
     app.post<{ Params: { id: string } }>("/api/admin/solicitacoes/:id/aprovar", soAdmin, async (req) => aprovarSolicitacao(ctx, usuarioDe(req), req.params.id, req.body));
     app.post<{ Params: { id: string } }>("/api/admin/solicitacoes/:id/recusar", soAdmin, async (req) => recusarSolicitacao(ctx, usuarioDe(req), req.params.id, req.body));
 

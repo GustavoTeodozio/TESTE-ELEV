@@ -6,6 +6,7 @@ import { inicioDoPerfil } from "./navegacao";
 import { PaginaConvite } from "./paginas/Convite";
 import { PaginaDefinirSenha } from "./paginas/DefinirSenha";
 import { PaginaPrivacidade } from "./paginas/Privacidade";
+import { PaginaTrocarSenha } from "./paginas/TrocarSenha";
 import { navegar, useCaminho } from "./rotas";
 import { useSessao } from "./sessao";
 
@@ -52,6 +53,8 @@ export const Raiz = () => {
                 </main>
             </div>
         );
+    // entrou com a senha provisória do e-mail: cria a própria senha antes de ver o painel
+    if (usuario?.trocarSenha) return <PaginaTrocarSenha usuario={usuario} onSair={() => void sair().then(() => navegar("/login", { substituir: true }))} />;
     if (caminho === "/login" || !usuario) return usuario ? <Aguarde texto="Entrando…" /> : <Login />;
 
     return (

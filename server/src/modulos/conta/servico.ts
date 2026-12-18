@@ -170,7 +170,7 @@ export const trocarSenha = async (ctx: Contexto, eu: UsuarioSessao, sessaoAtual:
     if (novaSenha === senhaAtual) throw erroValidacao({ novaSenha: "A nova senha precisa ser diferente da atual." });
     const hash = await gerarHashSenha(novaSenha);
     const saiu = await ctx.db.transaction().execute(async (trx) => {
-        await trx.updateTable("usuarios").set({ senha_hash: hash, atualizado_em: agoraIso() }).where("id", "=", eu.id).execute();
+        await trx.updateTable("usuarios").set({ senha_hash: hash, trocar_senha: 0, atualizado_em: agoraIso() }).where("id", "=", eu.id).execute();
         let q = trx.deleteFrom("sessoes").where("usuario_id", "=", eu.id);
         if (sessaoAtual) q = q.where("id", "!=", sessaoAtual);
         const r = await q.executeTakeFirst();

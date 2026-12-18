@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import type { Contexto, UsuarioSessao } from "../../contexto";
 import { ehPostgres } from "../../db/conexao";
-import type { StatusSolicitacao } from "../../db/tipos";
+import type { MotivoBarrado, StatusSolicitacao } from "../../db/tipos";
 import { type ArquivoRecebido, validarFormularioComDocumento } from "../../shared/arquivo";
 import { auditar } from "../../shared/auditoria";
 import { conflito, ehViolacaoUnica, ErroApp, erroValidacao, naoEncontrado } from "../../shared/erros";
@@ -10,13 +10,19 @@ import { consumirLimite, DIA, HORA } from "../../shared/limites";
 import { novoId } from "../../shared/ids";
 import { agoraIso } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
-import { contaExistente, gerarLinkSenha } from "../contas/servico";
+import { contaExistente, enviarAcessoPorEmail, gerarLinkSenha } from "../contas/servico";
 import { garantirConvites, validarConvite } from "../convites/servico";
 import { guardarDocumento } from "../documentos/servico";
 import { validarIndicador } from "../rede/servico";
 import { AVISO_PRIVACIDADE_VERSAO, EsquemaConsentimentoTitular, EsquemaDadosPessoais, paraColunas } from "./dados-pessoais";
 
 export type OrigemRequisicao = { ip: string; userAgent: string };
+
+const MENSAGEM_BARRADO: Record<MotivoBarrado, string> = {
+    conta_existente: "Este CPF ou e-mail já tem uma conta na ELEV. Entre pelo login ou fale com quem te convidou.",
+    cadastro_em_analise: "Já existe um cadastro em análise com este CPF ou e-mail. Aguarde a aprovação ou fale com quem te convidou.",
+    cpf_e_email_de_contas_diferentes: "Este CPF e este e-mail já estão em contas diferentes na ELEV. Confira os dados ou fale com quem te convidou.",
+};
 
 const LIMITE_EXCEDIDO = "Recebemos muitos cadastros deste endereço ou deste link hoje. Tente de novo amanhã ou fale com quem te convidou.";
 
@@ -28,8 +34,9 @@ export const limitarTentativasDeCadastro = (ctx: Contexto, ip: string) =>
  * Formulário enviado por um link de convite. Só cria uma solicitação PENDENTE:
  * a conta passa a existir quando o administrador aprova.
  *
- * Resposta neutra: se o CPF ou o e-mail já têm conta ou cadastro em análise, a resposta é igual à de sucesso
- * (com um protocolo qualquer) e nada é gravado. Assim o formulário público não serve para descobrir quem é cliente.
+ * CPF ou e-mail que já têm conta ou cadastro em análise: nada vira solicitação, a pessoa recebe o aviso (409)
+ * e a tentativa fica em `cadastros_barrados`, para o admin ver em Cadastros › Barrados.
+ * Decidido em 18/12/2026: o aviso claro vale mais que esconder quem já é cliente (antes a resposta era neutra).
  */
 export const enviarCadastroPorConvite = async (
     ctx: Contexto,
@@ -48,32 +55,40 @@ export const enviarCadastroPorConvite = async (
     const limiteDoLink = convite.origem === "geral" ? ctx.config.LIMITE_CADASTROS_GERAL_DIA : ctx.config.LIMITE_CADASTROS_CONVITE_DIA;
     await consumirLimite(ctx.db, `cadastro-convite:${convite.id}`, limiteDoLink, DIA, LIMITE_EXCEDIDO);
 
-    const neutra = async (motivo: string) => {
-        await auditar(ctx.db, { atorId: null, acao: "cadastro.duplicado_ignorado", alvoTipo: "convite", alvoId: convite.id, detalhes: { motivo } });
-        return { protocolo: novoId().slice(0, 8).toUpperCase() };
+    const barrar = async (motivo: MotivoBarrado): Promise<never> => {
+        await ctx.db
+            .insertInto("cadastros_barrados")
+            .values({
+                id: novoId(),
+                nome: dados.nome,
+                cpf: dados.cpf,
+                email: dados.email,
+                motivo,
+                convite_id: convite.origem === "consultor" ? convite.id : null,
+                convite_geral_id: convite.origem === "geral" ? convite.id : null,
+                indicador_id: convite.indicador_id,
+                criado_em: agoraIso(),
+            })
+            .execute();
+        await auditar(ctx.db, { atorId: null, acao: "cadastro.barrado", alvoTipo: "convite", alvoId: convite.id, detalhes: { motivo } });
+        throw conflito(motivo, MENSAGEM_BARRADO[motivo]);
     };
 
     let existente: Awaited<ReturnType<typeof contaExistente>>;
     try {
         existente = await contaExistente(ctx.db, dados.cpf, dados.email);
     } catch (e) {
-        if (e instanceof ErroApp && e.status === 409) return neutra("cpf_e_email_de_contas_diferentes");
+        if (e instanceof ErroApp && e.status === 409) return barrar("cpf_e_email_de_contas_diferentes");
         throw e;
     }
-    if (existente) {
-        await ctx.antivirus.verificar(documento.conteudo); // mesmo trabalho do caminho normal (tempo de resposta parecido)
-        return neutra("conta_existente");
-    }
+    if (existente) return barrar("conta_existente");
     const pendente = await ctx.db
         .selectFrom("solicitacoes_cadastro")
         .select("id")
         .where("status", "=", "pendente")
         .where((eb) => eb.or([eb("cpf", "=", dados.cpf), eb("email", "=", dados.email)]))
         .executeTakeFirst();
-    if (pendente) {
-        await ctx.antivirus.verificar(documento.conteudo);
-        return neutra("cadastro_em_analise");
-    }
+    if (pendente) return barrar("cadastro_em_analise");
 
     const doc = await guardarDocumento(ctx, documento);
     const id = novoId();
@@ -108,7 +123,7 @@ export const enviarCadastroPorConvite = async (
         });
     } catch (e) {
         await doc.desfazer();
-        if (ehViolacaoUnica(e)) return neutra("cadastro_em_analise_concorrente");
+        if (ehViolacaoUnica(e)) return barrar("cadastro_em_analise");
         throw e;
     }
     return { protocolo: id.slice(0, 8).toUpperCase() };
@@ -149,24 +164,32 @@ export const listarSolicitacoes = (ctx: Contexto, status: StatusSolicitacao | "t
     return q.execute();
 };
 
+/** Formulários barrados (CPF ou e-mail já em uso), mais recentes primeiro, com o link por onde vieram. */
+export const listarBarrados = (ctx: Contexto) =>
+    ctx.db
+        .selectFrom("cadastros_barrados as b")
+        .leftJoin("usuarios as i", "i.id", "b.indicador_id")
+        .select([
+            "b.id",
+            "b.nome",
+            "b.cpf",
+            "b.email",
+            "b.motivo",
+            "b.indicador_id as indicadorId",
+            "i.nome as indicadorNome",
+            sql<"convite" | "link_geral">`case when b.convite_geral_id is null then 'convite' else 'link_geral' end`.as("origem"),
+            "b.criado_em as criadoEm",
+        ])
+        .orderBy("b.criado_em", "desc")
+        .limit(500)
+        .execute();
+
 const EsquemaAprovacao = z
     .object({
-        /** Só para cadastros do link geral: passa a conta para esta pessoa da rede (sem ele, fica com o admin dono do link). */
+        /** Só para cadastros do link geral: passa a conta para esta pessoa da rede (sem ele, fica direto com a ELEV). */
         indicadorId: z.string().min(1).nullable().optional(),
     })
     .default({});
-/** Admin (ativo) que criou o link geral. Para cadastros feitos antes de o link geral ligar a pessoa ao admin. */
-const donoDoLinkGeral = async (db: Parameters<typeof validarIndicador>[0], conviteGeralId: string) => {
-    const r = await db
-        .selectFrom("convites_gerais as g")
-        .innerJoin("usuarios as a", "a.id", "g.criado_por")
-        .select("a.id")
-        .where("g.id", "=", conviteGeralId)
-        .where("a.perfil", "=", "admin")
-        .where("a.status", "=", "ativo")
-        .executeTakeFirst();
-    return r?.id ?? null;
-};
 const EsquemaRecusa = z.object({ motivo: z.string({ error: "Informe o motivo." }).trim().min(3, "Informe o motivo.").max(500) });
 
 /**
@@ -190,12 +213,13 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
 
         const perfil = "usuario" as const; // perfil único: toda conta nova investe e indica
         // link de indicação de uma pessoa: o vínculo vem do convite e não muda aqui.
-        // link geral: fica com o admin dono do link, a não ser que o admin escolha outra pessoa da rede.
         const doLinkGeral = sol.convite_geral_id !== null;
         if (!doLinkGeral && indicadorEscolhido !== undefined && indicadorEscolhido !== sol.indicador_id) {
             throw erroValidacao({ indicadorId: "Este cadastro veio pelo link de indicação de uma pessoa: o indicador não pode ser trocado na aprovação." });
         }
-        const indicadorId = doLinkGeral ? (indicadorEscolhido ?? sol.indicador_id ?? (await donoDoLinkGeral(trx, sol.convite_geral_id!))) : sol.indicador_id;
+        // link geral: direto com a ELEV (sem indicador), a não ser que o admin escolha uma pessoa da rede.
+        // Também vale para cadastros antigos do link geral que ficaram gravados com o admin como indicador.
+        const indicadorId = doLinkGeral ? (indicadorEscolhido ?? null) : sol.indicador_id;
         const existente = await contaExistente(trx, sol.cpf, sol.email);
         const agora = agoraIso();
         let contaId: string;
@@ -259,9 +283,19 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
         .where("u.id", "=", resultado.contaId)
         .executeTakeFirstOrThrow();
     const { senha_hash, ...publico } = conta;
-    // link para definir a senha só na primeira aprovação de uma conta sem senha (depois: "gerar novo link")
-    const linkDefinirSenha = !resultado.jaAprovada && !senha_hash ? await gerarLinkSenha(ctx, conta.id) : null;
-    return { conta: publico, jaAprovada: resultado.jaAprovada, linkDefinirSenha };
+    // primeira aprovação de uma conta sem senha: o acesso vai por e-mail (senha provisória).
+    // Sem e-mail configurado, ou se o envio falhar, o admin recebe o link de criar senha para repassar (como antes).
+    let emailEnviado = false;
+    let emailFalhou = false;
+    let linkDefinirSenha: string | null = null;
+    if (!resultado.jaAprovada && !senha_hash) {
+        if (ctx.correio) {
+            emailEnviado = await enviarAcessoPorEmail(ctx, ator, conta);
+            emailFalhou = !emailEnviado;
+        }
+        if (!emailEnviado) linkDefinirSenha = await gerarLinkSenha(ctx, conta.id);
+    }
+    return { conta: publico, jaAprovada: resultado.jaAprovada, linkDefinirSenha, emailEnviado, emailFalhou };
 };
 
 export const recusarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, solicitacaoId: string, corpo: unknown) => {

@@ -71,10 +71,9 @@ describe("Link geral da ELEV", () => {
         expect((await t.anon.get(`/api/convites/${codigo(link)}`)).corpo).toMatchObject({ linkGeral: true, convidadoPor: "ELEV Investing" });
     });
 
-    it("cadastro pelo link geral fica pendente já ligado ao admin dono do link (campos extras são ignorados)", async () => {
+    it("cadastro pelo link geral fica pendente direto com a ELEV, sem admin como indicador (campos extras são ignorados)", async () => {
         const sol = await cadastrar(link, "Gabi Geral", "707808909", "gabi@teste.local");
-        expect(sol).toMatchObject({ status: "pendente", origem: "link_geral", perfilSolicitado: "usuario", indicadorId: adminId });
-        expect(sol.indicadorNome).toBeTruthy();
+        expect(sol).toMatchObject({ status: "pendente", origem: "link_geral", perfilSolicitado: "usuario", indicadorId: null, indicadorNome: null });
         const inv = await cadastrar(link, "Hugo Geral", "808909101", "hugo@teste.local", { interesse: "consultor", perfil: "admin" });
         expect(inv.perfilSolicitado).toBe("usuario");
     });
@@ -91,16 +90,23 @@ describe("Link geral da ELEV", () => {
         expect(todas.find((s: any) => s.id === sol.id).indicadorNome).toBe("Carlos Consultor");
     });
 
-    it("conta do link geral aprovada sem escolher indicador fica com o admin, que recebe a comissão de executivo", async () => {
-        const sol = await cadastrar(link, "Sergio Do Admin", "919293949", "sergio@teste.local");
+    it("conta do link geral aprovada sem escolher indicador fica direto com a ELEV: nenhum admin recebe comissão", async () => {
+        const sol = await cadastrar(link, "Sergio Direto", "919293949", "sergio@teste.local");
         const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, {});
         expect(r.status, JSON.stringify(r.corpo)).toBe(200);
-        expect(r.corpo.conta).toMatchObject({ perfil: "usuario", indicadorId: adminId });
+        expect(r.corpo.conta).toMatchObject({ perfil: "usuario", indicadorId: null });
 
         const ap = await adm.post("/api/aportes", { investidorId: r.corpo.conta.id, valorCentavos: 10_000_00 });
         expect(ap.status, JSON.stringify(ap.corpo)).toBe(201);
-        expect(ap.corpo.comissoes).toHaveLength(1);
-        expect(ap.corpo.comissoes[0]).toMatchObject({ beneficiarioId: adminId, posicao: "captador" });
+        expect(ap.corpo.comissoes).toHaveLength(0);
+    });
+
+    it("cadastro antigo do link geral gravado com o admin como indicador também fica direto com a ELEV na aprovação", async () => {
+        const sol = await cadastrar(link, "Olga Antiga", "121314151", "olga@teste.local");
+        await t.db.updateTable("solicitacoes_cadastro").set({ indicador_id: adminId }).where("id", "=", sol.id).execute();
+        const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, {});
+        expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+        expect(r.corpo.conta.indicadorId).toBeNull();
     });
 
     it("Nova conta sem indicador é aceita (direto ELEV); com captador, o vínculo fica gravado", async () => {
@@ -113,28 +119,24 @@ describe("Link geral da ELEV", () => {
         expect(contas.find((c: any) => c.email === "vitor@teste.local").indicadorId).toBe(consultorId);
     });
 
-    it("conta do link geral fica abaixo do admin; o admin aparece como raiz na rede completa", async () => {
+    it("conta do link geral fica no primeiro nível da rede completa, logo abaixo da ELEV; o admin não aparece", async () => {
         const sol = (await adm.get("/api/admin/solicitacoes")).corpo.itens.find((s: any) => s.email === "gabi@teste.local");
         const r = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`);
         expect(r.status).toBe(200);
-        expect(r.corpo.conta.indicadorId).toBe(adminId);
+        expect(r.corpo.conta.indicadorId).toBeNull();
         expect(r.corpo.linkDefinirSenha).toMatch(/definir-senha/);
         const rede = (await adm.get("/api/equipe")).corpo;
-        const raiz = rede.arvore.find((n: any) => n.id === adminId);
-        expect(raiz).toMatchObject({ perfil: "admin", nivel: 1 });
-        expect(raiz.filhos.map((n: any) => n.nome)).toContain("Gabi Geral");
-        // a Gabi não aparece de novo no topo
-        expect(rede.arvore.filter((n: any) => n.nome === "Gabi Geral")).toHaveLength(0);
+        expect(rede.arvore.find((n: any) => n.nome === "Gabi Geral")).toMatchObject({ nivel: 1 });
+        expect(rede.arvore.find((n: any) => n.id === adminId)).toBeUndefined();
     });
 
-    it("o admin acima de quem indicou recebe como 1º ascendente", async () => {
+    it("quem veio pelo link geral indica pelo próprio link: a comissão fica com ela, sem admin acima", async () => {
         const gabiId = (await adm.get("/api/admin/contas")).corpo.itens.find((c: any) => c.email === "gabi@teste.local").id;
         const inv = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Lia Da Gabi", gerarCpf("303404505"), "lia@teste.local"), perfil: "usuario", indicadorId: gabiId }, documentoTeste());
         expect(inv.status, JSON.stringify(inv.corpo)).toBe(201);
         const ap = await adm.post("/api/aportes", { investidorId: inv.corpo.contaId, valorCentavos: 10_000_00 });
         expect(ap.corpo.comissoes.map((c: any) => [c.beneficiarioId, c.posicao])).toEqual([
             [gabiId, "captador"],
-            [adminId, "ascendente_1"],
         ]);
     });
 

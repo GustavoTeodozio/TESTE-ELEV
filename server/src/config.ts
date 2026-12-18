@@ -54,6 +54,15 @@ const Esquema = z.object({
     /** Validade de cada link de pagamento, em horas. Vencido, a pessoa pede outro ao clicar em "Pagar". */
     PAGAMENTO_LINK_HORAS: z.coerce.number().int().positive().max(24 * 30).default(24),
 
+    /** E-mail (SMTP) para mandar o acesso das contas aprovadas. Sem SMTP_SENHA, o envio fica desligado e o admin repassa o link. */
+    SMTP_HOST: z.string().default("smtp.titan.email"), // e-mail do domínio é o Titan (MX mx1.titan.email), revendido pela Hostinger
+    SMTP_PORTA: z.coerce.number().int().positive().default(465),
+    SMTP_USUARIO: z.string().default("contato@elev-invest.com"),
+    SMTP_SENHA: z.string().optional(),
+    /** Quem aparece como remetente. Vazio: o próprio SMTP_USUARIO. */
+    EMAIL_REMETENTE: z.string().optional(),
+    EMAIL_NOME: z.string().default("ELEV Invest"),
+
     /** Limites de tentativas (guardados no banco, valem para todas as instâncias). */
     LIMITE_LOGIN_FALHAS: z.coerce.number().int().positive().default(8), // por e-mail + IP, em 15 min
     LIMITE_LOGIN_FALHAS_IP: z.coerce.number().int().positive().default(30), // por IP, em 15 min

@@ -8,6 +8,8 @@ type Sessao = {
     erroConexao: string | null;
     entrar: (email: string, senha: string) => Promise<Usuario>;
     sair: () => Promise<void>;
+    /** A senha provisória foi trocada: libera o painel. */
+    senhaTrocada: () => void;
 };
 
 const Contexto = createContext<Sessao | null>(null);
@@ -40,7 +42,9 @@ export const SessaoProvider = ({ children }: { children: ReactNode }) => {
         setUsuario(null);
     }, []);
 
-    return <Contexto.Provider value={{ usuario, carregando, erroConexao, entrar, sair }}>{children}</Contexto.Provider>;
+    const senhaTrocada = useCallback(() => setUsuario((u) => (u ? { ...u, trocarSenha: false } : u)), []);
+
+    return <Contexto.Provider value={{ usuario, carregando, erroConexao, entrar, sair, senhaTrocada }}>{children}</Contexto.Provider>;
 };
 
 export const useSessao = () => {

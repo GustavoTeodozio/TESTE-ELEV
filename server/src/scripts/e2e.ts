@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { montarArquivos } from "../armazenamento/montar";
@@ -7,6 +7,8 @@ import { carregarConfig } from "../config";
 import { criarDb } from "../db/conexao";
 import { migrarParaUltima } from "../db/migrar";
 import { garantirAdminInicial } from "../modulos/auth/servico";
+import type { Contexto } from "../contexto";
+import type { Correio } from "../modulos/email/correio";
 import { ClienteApi, dadosPessoais, documentoTeste, gerarCpf } from "./cliente-inject";
 import { montarRedeDemo, SENHA_DEMO } from "./roteiro-demo";
 
@@ -32,7 +34,15 @@ const config = carregarConfig({
 });
 const db = criarDb(config.DB_PATH);
 await migrarParaUltima(db);
-const ctx = { db, ...montarArquivos(config), config };
+// e-mails de mentira: cada mensagem vira um arquivo <endereço>.json na pasta E2E_EMAILS, que os testes de tela leem
+const pastaEmails = process.env.E2E_EMAILS;
+if (pastaEmails) {
+    rmSync(pastaEmails, { recursive: true, force: true });
+    mkdirSync(pastaEmails, { recursive: true });
+}
+const correio: Correio | null = pastaEmails ? { enviar: async (m) => writeFileSync(join(pastaEmails, `${m.para}.json`), JSON.stringify(m)) } : null;
+// sem e-mail enquanto a rede de demonstração é montada (ela ativa as contas pelo link de criar senha); liga antes de abrir a porta
+const ctx: Contexto = { db, ...montarArquivos(config), config, correio: null };
 await garantirAdminInicial(ctx);
 const app = await construirApp(ctx, { log: false });
 await montarRedeDemo(app, { email: config.ADMIN_EMAIL!, senha: config.ADMIN_SENHA! });
@@ -55,5 +65,6 @@ const admE2e = await new ClienteApi(app).entrar(config.ADMIN_EMAIL!, config.ADMI
 const confirmado = await admE2e.post(`/api/admin/aportes/${antigo.corpo.id}/confirmar-pagamento`);
 if (confirmado.status !== 200) throw new Error(`Confirmação do aporte antigo falhou: ${confirmado.status} ${JSON.stringify(confirmado.corpo)}`);
 
+ctx.correio = correio;
 await app.listen({ port: config.PORT, host: "127.0.0.1" });
 console.log(`API e2e em http://127.0.0.1:${config.PORT}`);

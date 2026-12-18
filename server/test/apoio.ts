@@ -14,7 +14,7 @@ import { ClienteApi } from "../src/scripts/cliente-inject";
 export const ADMIN = { email: "admin@teste.local", senha: "senha-admin-teste" };
 
 /** App completo com banco em memória e pasta temporária para documentos. */
-export const criarAppTeste = async (opcoes: { env?: Record<string, string>; extras?: Partial<Pick<Contexto, "antivirus" | "pagamentos">> } = {}) => {
+export const criarAppTeste = async (opcoes: { env?: Record<string, string>; extras?: Partial<Pick<Contexto, "antivirus" | "pagamentos" | "correio">> } = {}) => {
     const { env = {}, extras = {} } = opcoes;
     const pasta = mkdtempSync(join(tmpdir(), "elev-teste-"));
     const config = carregarConfig({

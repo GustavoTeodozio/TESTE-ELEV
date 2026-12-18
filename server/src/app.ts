@@ -54,6 +54,13 @@ export const construirApp = async (ctx: Contexto, opcoes: { log?: boolean } = {}
     app.decorateRequest("usuario", null);
     app.decorateRequest("sessaoId", null);
     app.addHook("onRequest", carregarSessao(ctx));
+    // entrou com a senha provisória do e-mail: até criar a própria senha, só pode ver quem é, trocar a senha ou sair
+    const LIVRES_NA_TROCA = new Set(["/api/auth/eu", "/api/auth/logout", "/api/conta/senha", "/api/status"]);
+    app.addHook("preHandler", async (req) => {
+        if (!req.usuario?.trocarSenha) return;
+        if (LIVRES_NA_TROCA.has(req.url.split("?")[0]!)) return;
+        throw new ErroApp(403, "trocar_senha", "Crie a sua senha nova para continuar.");
+    });
 
     app.setErrorHandler((erro: FastifyError | ErroApp, req, res) => {
         if (erro instanceof ErroApp) {

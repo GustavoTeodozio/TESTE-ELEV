@@ -48,7 +48,7 @@ export const entrar = async (ctx: Contexto, corpo: unknown, ip: string, userAgen
         throw muitasTentativas("Muitas tentativas. Aguarde alguns minutos e tente de novo.");
     }
 
-    const conta = await ctx.db.selectFrom("usuarios").select(["id", "nome", "email", "perfil", "status", "senha_hash"]).where("email", "=", email).executeTakeFirst();
+    const conta = await ctx.db.selectFrom("usuarios").select(["id", "nome", "email", "perfil", "status", "senha_hash", "trocar_senha"]).where("email", "=", email).executeTakeFirst();
     const ok = await conferirSenha(senha, conta?.senha_hash ?? null);
     if (!conta || !ok || conta.status !== "ativo") {
         await registrarTentativa(ctx.db, chaveConta, JANELA_LOGIN);
@@ -64,7 +64,7 @@ export const entrar = async (ctx: Contexto, corpo: unknown, ip: string, userAgen
         .insertInto("sessoes")
         .values({ id: novoId(), usuario_id: conta.id, token_hash: hash, expira_em: expiraEm, criado_em: agora, aparelho: descreverAparelho(userAgent), ultimo_uso_em: agora })
         .execute();
-    const usuario: UsuarioSessao = { id: conta.id, nome: conta.nome, email: conta.email, perfil: conta.perfil };
+    const usuario: UsuarioSessao = { id: conta.id, nome: conta.nome, email: conta.email, perfil: conta.perfil, trocarSenha: conta.trocar_senha === 1 };
     return { token, expiraEm, usuario };
 };
 
@@ -76,7 +76,7 @@ export const sessaoDoToken = async (ctx: Contexto, token: string): Promise<{ usu
     const linha = await ctx.db
         .selectFrom("sessoes as s")
         .innerJoin("usuarios as u", "u.id", "s.usuario_id")
-        .select(["s.id as sessaoId", "s.ultimo_uso_em", "u.id", "u.nome", "u.email", "u.perfil", "u.status"])
+        .select(["s.id as sessaoId", "s.ultimo_uso_em", "u.id", "u.nome", "u.email", "u.perfil", "u.status", "u.trocar_senha"])
         .where("s.token_hash", "=", hashToken(token))
         .where("s.expira_em", ">", agora)
         .executeTakeFirst();
@@ -84,7 +84,7 @@ export const sessaoDoToken = async (ctx: Contexto, token: string): Promise<{ usu
     if (!linha.ultimo_uso_em || Date.parse(agora) - Date.parse(linha.ultimo_uso_em) > 5 * MINUTO) {
         await ctx.db.updateTable("sessoes").set({ ultimo_uso_em: agora }).where("id", "=", linha.sessaoId).execute();
     }
-    return { usuario: { id: linha.id, nome: linha.nome, email: linha.email, perfil: linha.perfil }, sessaoId: linha.sessaoId };
+    return { usuario: { id: linha.id, nome: linha.nome, email: linha.email, perfil: linha.perfil, trocarSenha: linha.trocar_senha === 1 }, sessaoId: linha.sessaoId };
 };
 
 /** Usuário dono do token de sessão (válido e com conta ativa), ou null. */
@@ -98,7 +98,7 @@ export const definirSenha = async (ctx: Contexto, corpo: unknown) => {
     const hash = await gerarHashSenha(senha);
     const agora = agoraIso();
     await ctx.db.transaction().execute(async (trx) => {
-        await trx.updateTable("usuarios").set({ senha_hash: hash, atualizado_em: agora }).where("id", "=", alvo.usuario_id).execute();
+        await trx.updateTable("usuarios").set({ senha_hash: hash, trocar_senha: 0, atualizado_em: agora }).where("id", "=", alvo.usuario_id).execute();
         await trx.updateTable("tokens_senha").set({ usado_em: agora }).where("usuario_id", "=", alvo.usuario_id).where("usado_em", "is", null).execute();
         await trx.deleteFrom("sessoes").where("usuario_id", "=", alvo.usuario_id).execute();
         await auditar(trx, { atorId: alvo.usuario_id, acao: "senha.definida", alvoTipo: "usuario", alvoId: alvo.usuario_id });

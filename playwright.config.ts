@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { PASTA_EMAILS } from "./tests/ui/emails";
 
 /**
  * Testes de UX/UI: rodam o app no Microsoft Edge já instalado (sem baixar navegador)
@@ -31,7 +32,7 @@ export default defineConfig({
         {
             command: "npm --prefix server run e2e",
             url: "http://127.0.0.1:3334/api/status",
-            env: { PORT: "3334", APP_URL: "http://localhost:5180" },
+            env: { PORT: "3334", APP_URL: "http://localhost:5180", E2E_EMAILS: PASTA_EMAILS },
             reuseExistingServer: false,
         },
         {

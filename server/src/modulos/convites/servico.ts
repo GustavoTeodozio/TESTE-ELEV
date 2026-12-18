@@ -57,11 +57,11 @@ export const revogarConvites = async (ctx: Contexto, ator: UsuarioSessao, consul
 
 /**
  * Convite válido: de uma conta (link de indicação) ou o link geral da ELEV. `indicador_id` é quem fica como indicador de quem se cadastrar:
- * a conta dona do link, ou o administrador que criou o link geral (nulo só se esse admin não estiver mais ativo).
+ * a conta dona do link. Pelo link geral não há indicador: a pessoa fica direto com a ELEV (nenhum admin entra na rede nem recebe comissão).
  */
 export type ConviteValido =
     | { origem: "consultor"; id: string; tipo: TipoConvite; consultor_id: string; consultor_nome: string; indicador_id: string }
-    | { origem: "geral"; id: string; tipo: TipoConvite; consultor_id: null; consultor_nome: null; indicador_id: string | null };
+    | { origem: "geral"; id: string; tipo: TipoConvite; consultor_id: null; consultor_nome: null; indicador_id: null };
 
 const CONVITE_INVALIDO = "Este link de convite não é válido ou expirou. Peça um link novo a quem te convidou.";
 
@@ -85,13 +85,12 @@ export const validarConvite = async (db: Kysely<BancoDeDados>, codigo: string): 
 
     const geral = await db
         .selectFrom("convites_gerais as g")
-        .leftJoin("usuarios as a", (j) => j.onRef("a.id", "=", "g.criado_por").on("a.perfil", "=", "admin").on("a.status", "=", "ativo"))
-        .select(["g.id", "g.tipo", "a.id as admin_id"])
+        .select(["g.id", "g.tipo"])
         .where("g.codigo", "=", codigo)
         .where("g.ativo", "=", 1)
         .where("g.expira_em", ">", agora)
         .executeTakeFirst();
-    if (geral) return { origem: "geral", id: geral.id, tipo: geral.tipo, consultor_id: null, consultor_nome: null, indicador_id: geral.admin_id };
+    if (geral) return { origem: "geral", id: geral.id, tipo: geral.tipo, consultor_id: null, consultor_nome: null, indicador_id: null };
     throw naoEncontrado(CONVITE_INVALIDO);
 };
 

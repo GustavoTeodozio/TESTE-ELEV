@@ -4,6 +4,7 @@ import { Button } from "primereact/button";
 import { AlocacaoCard } from "./components/AlocacaoCard";
 import { Assistente } from "./components/Assistente";
 import { BottomNav } from "./components/BottomNav";
+import { LinkNaVisao } from "./components/CartaoIndicacao";
 import { MinhaEquipe } from "./components/Equipe";
 import { IconRail } from "./components/IconRail";
 import { KpiRow } from "./components/KpiCard";
@@ -136,6 +137,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                         <>
                             {/* os 4 cards do topo: os aportes da própria conta */}
                             <KpiRow aportes={painelAportes.aportes} visao />
+                            <LinkNaVisao usuario={usuario} />
                             <div className="elev-row elev-split elev-visao-linha">
                                 <PatrimonioChart
                                     aportes={painelAportes.aportes}

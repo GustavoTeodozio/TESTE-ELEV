@@ -6,12 +6,13 @@ import { type ArquivoRecebido, validarFormularioComDocumento } from "../../share
 import { auditar } from "../../shared/auditoria";
 import { conflito, ehViolacaoUnica, erroValidacao, naoEncontrado } from "../../shared/erros";
 import { hashToken, novoId, novoToken } from "../../shared/ids";
-import { gerarHashSenha } from "../../shared/senha";
+import { gerarHashSenha, gerarSenhaProvisoria } from "../../shared/senha";
 import { agoraIso, daquiHoras } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
 import { AVISO_PRIVACIDADE_VERSAO, EsquemaConsentimentoDeclarado, EsquemaDadosPessoais, paraColunas } from "../cadastros/dados-pessoais";
 import { garantirConvites } from "../convites/servico";
 import { guardarDocumento } from "../documentos/servico";
+import { mensagemDeAcesso } from "../email/mensagens";
 import { validarIndicador } from "../rede/servico";
 
 type Banco = Kysely<BancoDeDados>;
@@ -54,6 +55,33 @@ export const gerarLinkSenha = async (ctx: Contexto, usuarioId: string) => {
         .values({ id: novoId(), usuario_id: usuarioId, token_hash: hash, expira_em: daquiHoras(HORAS_LINK_SENHA), usado_em: null, criado_em: agoraIso() })
         .execute();
     return `${ctx.config.APP_URL.replace(/\/$/, "")}/definir-senha?token=${token}`;
+};
+
+/**
+ * Manda por e-mail o acesso de uma conta ainda sem senha: gera uma senha provisória de 8 caracteres,
+ * grava o hash com "trocar_senha" ligado e envia. Se o e-mail falhar, a conta volta a ficar sem senha
+ * (quem chama gera o link de criar senha). A senha nunca é gravada aberta, nem na auditoria.
+ */
+export const enviarAcessoPorEmail = async (ctx: Contexto, ator: UsuarioSessao, conta: { id: string; nome: string; email: string }): Promise<boolean> => {
+    if (!ctx.correio) return false;
+    const senha = gerarSenhaProvisoria();
+    const agora = agoraIso();
+    const r = await ctx.db
+        .updateTable("usuarios")
+        .set({ senha_hash: await gerarHashSenha(senha), trocar_senha: 1, atualizado_em: agora })
+        .where("id", "=", conta.id)
+        .where("senha_hash", "is", null) // nunca troca a senha de quem já tem uma
+        .executeTakeFirst();
+    if (!Number(r.numUpdatedRows)) return false;
+    try {
+        await ctx.correio.enviar(mensagemDeAcesso({ nome: conta.nome, email: conta.email, senha, appUrl: ctx.config.APP_URL }));
+    } catch (e) {
+        await ctx.db.updateTable("usuarios").set({ senha_hash: null, trocar_senha: 0, atualizado_em: agoraIso() }).where("id", "=", conta.id).execute();
+        await auditar(ctx.db, { atorId: ator.id, acao: "acesso.email_falhou", alvoTipo: "usuario", alvoId: conta.id, detalhes: { erro: String((e as Error)?.message ?? e).slice(0, 200) } });
+        return false;
+    }
+    await auditar(ctx.db, { atorId: ator.id, acao: "acesso.email_enviado", alvoTipo: "usuario", alvoId: conta.id, detalhes: { email: conta.email } });
+    return true;
 };
 
 /** O administrador cria uma conta já ativa, com perfil e (opcionalmente) indicador. */

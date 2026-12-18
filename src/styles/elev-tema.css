@@ -976,6 +976,7 @@ h2,
     margin-bottom: 0;
 }
 .elev-acesso .p-password,
+.elev-acesso .p-password .p-icon-field,
 .elev-acesso .p-password .p-inputtext {
     width: 100%;
 }
@@ -1951,6 +1952,16 @@ button.elev-rail-embreve-link:focus-visible {
 .elev-abas-pilula.p-tabview .p-tabview-nav li.p-highlight .p-tabview-nav-link {
     background: var(--elev-text);
     color: var(--elev-bg);
+}
+/* celular: as abas em pílula (ex.: Solicitações, Contas, Barrados) cabem na largura */
+@media (max-width: 560px) {
+    .elev-abas-pilula.p-tabview .p-tabview-nav-container {
+        max-width: 100%;
+    }
+    .elev-abas-pilula.p-tabview .p-tabview-nav li .p-tabview-nav-link {
+        padding: 0 11px;
+        font-size: 13px;
+    }
 }
 .elev-nome-cpf {
     display: flex;
@@ -3148,4 +3159,38 @@ a.p-button.elev-envio-link {
     .elev-org li:has(> .elev-no .elev-no-alternar) {
         padding-bottom: 24px;
     }
+}
+
+/* ======================================================================
+   Link próprio na Visão geral: só no celular e no tablet (no computador fica no menu lateral)
+   ====================================================================== */
+.elev-link-visao {
+    display: none;
+}
+@media (max-width: 1024px) {
+    .elev-link-visao {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+}
+.elev-link-visao .elev-card-title,
+.elev-link-visao p {
+    margin: 0;
+}
+.elev-link-visao-link {
+    overflow-wrap: anywhere;
+    color: var(--elev-text-2);
+    font-weight: 600;
+}
+.elev-link-visao .elev-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.elev-link-visao .elev-botoes a.p-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
 }

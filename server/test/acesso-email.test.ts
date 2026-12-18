@@ -1,0 +1,157 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Correio, Mensagem } from "../src/modulos/email/correio";
+import { type ClienteApi, dadosPessoais, documentoTeste, gerarCpf, tokenDoLink } from "../src/scripts/cliente-inject";
+import { gerarSenhaProvisoria } from "../src/shared/senha";
+import { ADMIN, criarAppTeste } from "./apoio";
+
+/** Correio de mentira: guarda as mensagens; com `falhar`, recusa o envio como um SMTP fora do ar. */
+const correioFalso = () => {
+    const enviadas: Mensagem[] = [];
+    const c = { falhar: false, enviadas, correio: { enviar: async (m) => { if (c.falhar) throw new Error("SMTP fora do ar"); enviadas.push(m); } } as Correio };
+    return c;
+};
+
+const SENHA = "senha-teste-123";
+const falso = correioFalso();
+let t: Awaited<ReturnType<typeof criarAppTeste>>;
+let adm: ClienteApi;
+let link: string;
+
+const senhaDoEmail = (m: Mensagem) => /Senha provisória: (\S+)/.exec(m.texto)?.[1] ?? "";
+
+/** Cadastro pelo link de indicação e aprovação pelo admin. */
+const cadastrarEAprovar = async (nome: string, base9: string, email: string) => {
+    const r = await t.anon.formulario(`/api/convites/${link.split("/convite/")[1]}/cadastro`, dadosPessoais(nome, gerarCpf(base9), email), documentoTeste());
+    expect(r.status, JSON.stringify(r.corpo)).toBe(201);
+    const sol = (await adm.get("/api/admin/solicitacoes")).corpo.itens.find((s: any) => s.email === email);
+    return { sol, ap: await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, {}) };
+};
+
+beforeAll(async () => {
+    t = await criarAppTeste({ extras: { correio: falso.correio } });
+    adm = await t.anon.entrar(ADMIN.email, ADMIN.senha);
+    // a dona do link já tem conta (criada pelo admin: o acesso dela continua pelo link de criar senha)
+    const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Lia Link", gerarCpf("626727828"), "lia@teste.local"), perfil: "usuario" }, documentoTeste());
+    await t.anon.post("/api/auth/senha", { token: tokenDoLink(c.corpo.linkDefinirSenha), senha: SENHA });
+    link = (await (await t.anon.entrar("lia@teste.local", SENHA)).get("/api/equipe/links")).corpo.link;
+});
+afterAll(() => t.fechar());
+
+describe("Senha provisória", () => {
+    it("tem 8 caracteres, letras e números, sem os que se confundem (0, O, 1, l, I) e sem repetir entre sorteios", () => {
+        const sorteadas = Array.from({ length: 200 }, () => gerarSenhaProvisoria());
+        for (const s of sorteadas) {
+            expect(s).toMatch(/^[a-zA-Z2-9]{8}$/);
+            expect(s).toMatch(/[a-zA-Z].*[a-zA-Z]/);
+            expect(s).toMatch(/\d.*\d/);
+            expect(s).not.toMatch(/[0O1lI]/);
+        }
+        expect(new Set(sorteadas).size).toBe(sorteadas.length);
+    });
+});
+
+describe("Acesso por e-mail na aprovação do cadastro pelo link", () => {
+    let senhaProvisoria = "";
+    let rui: ClienteApi;
+
+    it("aprovar manda o e-mail com o endereço, o e-mail e a senha de 8 caracteres; o admin não recebe link", async () => {
+        const { ap } = await cadastrarEAprovar("Rui Rocha", "636737838", "rui@teste.local");
+        expect(ap.status, JSON.stringify(ap.corpo)).toBe(200);
+        expect(ap.corpo).toMatchObject({ emailEnviado: true, emailFalhou: false, linkDefinirSenha: null, conta: { email: "rui@teste.local" } });
+        const m = falso.enviadas.at(-1)!;
+        expect(m.para).toBe("rui@teste.local");
+        expect(m.assunto).toBe("Seu acesso à ELEV Invest");
+        senhaProvisoria = senhaDoEmail(m);
+        expect(senhaProvisoria).toMatch(/^[a-zA-Z2-9]{8}$/);
+        expect(m.texto).toContain("http://app.teste/login");
+        expect(m.texto).toContain("E-mail: rui@teste.local");
+        expect(m.html).toContain(senhaProvisoria);
+        expect(m.texto).toContain("Olá, Rui!");
+    });
+
+    it("a senha não fica aberta em lugar nenhum: nem na resposta nem na auditoria", async () => {
+        const auditoria = await t.db.selectFrom("auditoria").selectAll().where("acao", "=", "acesso.email_enviado").execute();
+        expect(auditoria).toHaveLength(1);
+        expect(JSON.stringify(auditoria)).not.toContain(senhaProvisoria);
+        const conta = await t.db.selectFrom("usuarios").select(["senha_hash", "trocar_senha"]).where("email", "=", "rui@teste.local").executeTakeFirstOrThrow();
+        expect(conta.senha_hash).toMatch(/^scrypt\$/);
+        expect(conta.trocar_senha).toBe(1);
+    });
+
+    it("entra com a senha do e-mail, mas até trocar só vê quem é, troca a senha ou sai", async () => {
+        const login = await t.anon.post("/api/auth/login", { email: "rui@teste.local", senha: senhaProvisoria });
+        expect(login.corpo.usuario).toMatchObject({ email: "rui@teste.local", trocarSenha: true });
+        rui = await t.anon.entrar("rui@teste.local", senhaProvisoria);
+        expect((await rui.get("/api/auth/eu")).corpo.usuario.trocarSenha).toBe(true);
+        for (const url of ["/api/equipe/links", "/api/aportes?meus=1", "/api/conta"]) {
+            const r = await rui.get(url);
+            expect(r.status, url).toBe(403);
+            expect(r.corpo.erro.codigo).toBe("trocar_senha");
+        }
+    });
+
+    it("trocar a senha libera o painel e desliga a troca obrigatória; a senha do e-mail para de valer", async () => {
+        const errada = await rui.post("/api/conta/senha", { senhaAtual: "outra-coisa1", novaSenha: "minhaSenha9" });
+        expect(errada.status).toBe(422);
+        const igual = await rui.post("/api/conta/senha", { senhaAtual: senhaProvisoria, novaSenha: senhaProvisoria });
+        expect(igual.status).toBe(422);
+        const ok = await rui.post("/api/conta/senha", { senhaAtual: senhaProvisoria, novaSenha: "minhaSenha9" });
+        expect(ok.status, JSON.stringify(ok.corpo)).toBe(200);
+        expect((await rui.get("/api/auth/eu")).corpo.usuario.trocarSenha).toBe(false);
+        expect((await rui.get("/api/equipe/links")).status).toBe(200);
+        expect((await t.anon.post("/api/auth/login", { email: "rui@teste.local", senha: senhaProvisoria })).status).toBe(401);
+        expect((await t.anon.post("/api/auth/login", { email: "rui@teste.local", senha: "minhaSenha9" })).corpo.usuario.trocarSenha).toBe(false);
+    });
+
+    it("aprovar de novo não manda outro e-mail nem troca a senha", async () => {
+        const antes = falso.enviadas.length;
+        const sol = (await adm.get("/api/admin/solicitacoes?status=todas")).corpo.itens.find((s: any) => s.email === "rui@teste.local");
+        const ap = await adm.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, {});
+        expect(ap.corpo).toMatchObject({ jaAprovada: true, emailEnviado: false, linkDefinirSenha: null });
+        expect(falso.enviadas).toHaveLength(antes);
+        expect((await t.anon.post("/api/auth/login", { email: "rui@teste.local", senha: "minhaSenha9" })).status).toBe(200);
+    });
+
+    it("se o e-mail falhar, a conta fica sem senha e o admin recebe o link de criar senha para repassar", async () => {
+        falso.falhar = true;
+        try {
+            const { ap } = await cadastrarEAprovar("Sara Sol", "646747848", "sara@teste.local");
+            expect(ap.status).toBe(200);
+            expect(ap.corpo).toMatchObject({ emailEnviado: false, emailFalhou: true });
+            expect(ap.corpo.linkDefinirSenha).toMatch(/\/definir-senha\?token=/);
+            const conta = await t.db.selectFrom("usuarios").select(["senha_hash", "trocar_senha"]).where("email", "=", "sara@teste.local").executeTakeFirstOrThrow();
+            expect(conta).toEqual({ senha_hash: null, trocar_senha: 0 });
+            expect(await t.db.selectFrom("auditoria").select("id").where("acao", "=", "acesso.email_falhou").execute()).toHaveLength(1);
+            // o link funciona como antes, e quem cria a senha pelo link não precisa trocar de novo
+            await t.anon.post("/api/auth/senha", { token: tokenDoLink(ap.corpo.linkDefinirSenha), senha: "saraSenha7" });
+            expect((await t.anon.post("/api/auth/login", { email: "sara@teste.local", senha: "saraSenha7" })).corpo.usuario.trocarSenha).toBe(false);
+        } finally {
+            falso.falhar = false;
+        }
+    });
+
+    it("conta criada à mão pelo admin continua com o link de criar senha (o e-mail é só para o cadastro pelo link)", async () => {
+        const antes = falso.enviadas.length;
+        const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Tito Manual", gerarCpf("656757858"), "tito@teste.local"), perfil: "usuario" }, documentoTeste());
+        expect(c.corpo.linkDefinirSenha).toMatch(/\/definir-senha\?token=/);
+        expect(falso.enviadas).toHaveLength(antes);
+    });
+});
+
+describe("Sem e-mail configurado", () => {
+    it("a aprovação devolve o link de criar senha, como antes", async () => {
+        const s = await criarAppTeste();
+        try {
+            const a = await s.anon.entrar(ADMIN.email, ADMIN.senha);
+            const geral = (await a.get("/api/admin/links-gerais")).corpo.unico.link;
+            const r = await s.anon.formulario(`/api/convites/${geral.split("/convite/")[1]}/cadastro`, dadosPessoais("Uma Una", gerarCpf("666767868"), "una@teste.local"), documentoTeste());
+            expect(r.status).toBe(201);
+            const sol = (await a.get("/api/admin/solicitacoes")).corpo.itens.find((x: any) => x.email === "una@teste.local");
+            const ap = await a.post(`/api/admin/solicitacoes/${sol.id}/aprovar`, {});
+            expect(ap.corpo).toMatchObject({ emailEnviado: false, emailFalhou: false });
+            expect(ap.corpo.linkDefinirSenha).toMatch(/\/definir-senha\?token=/);
+        } finally {
+            await s.fechar();
+        }
+    });
+});
