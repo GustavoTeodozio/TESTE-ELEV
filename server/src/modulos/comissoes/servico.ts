@@ -9,6 +9,7 @@ import { validar } from "../../shared/validacao";
 import { pagamentoDoAporte } from "../pagamentos/servico";
 import { ascendentes } from "../rede/servico";
 import { aplicarBps, APORTE_MINIMO_CENTAVOS, type Beneficiario, calcularComissoes, calcularRendimentoInvestidor, PLANO_VIGENTE } from "./modelo-a";
+import { nomeNaRede, nomeNaRedeSql } from "../../shared/nomes";
 
 const MAX_CENTAVOS = 100_000_000_00; // R$ 100 milhões por aporte
 /** Aporte de teste do administrador com a própria conta: a partir de R$ 1,00, para testar o pagamento real. */
@@ -32,7 +33,8 @@ const EsquemaAporte = z.object({
 
 /** Captador do investidor + até dois ascendentes dele (as três posições remuneradas do aporte). */
 const cadeiaRemunerada = async (ctx: Contexto, captadorId: string): Promise<Beneficiario[]> => {
-    const captador = await ctx.db.selectFrom("usuarios").select(["id", "nome"]).where("id", "=", captadorId).executeTakeFirstOrThrow();
+    const c = await ctx.db.selectFrom("usuarios").select(["id", "nome", "perfil"]).where("id", "=", captadorId).executeTakeFirstOrThrow();
+    const captador = { id: c.id, nome: nomeNaRede(c.perfil, c.nome) }; // admin = ELEV
     return [captador, ...(await ascendentes(ctx.db, captadorId, PLANO_VIGENTE.posicoes.length - 1))];
 };
 
@@ -135,7 +137,7 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
         .innerJoin("usuarios as inv", "inv.id", "a.investidor_id")
         .leftJoin("usuarios as cap", "cap.id", "a.captador_id")
         .selectAll("a")
-        .select(["inv.nome as investidor_nome", "cap.nome as captador_nome"])
+        .select(["inv.nome as investidor_nome", nomeNaRedeSql("cap").as("captador_nome")])
         .where("a.id", "=", aporteId)
         .executeTakeFirst();
     if (!a) throw naoEncontrado("Aporte não encontrado.");
@@ -166,7 +168,15 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
     };
     if (ator.perfil !== "admin") return base;
 
-    const linhas = await ctx.db.selectFrom("comissoes_simuladas").selectAll().where("aporte_id", "=", a.id).execute();
+    const linhas = (
+        await ctx.db
+            .selectFrom("comissoes_simuladas as c")
+            .leftJoin("usuarios as b", "b.id", "c.beneficiario_id")
+            .selectAll("c")
+            .select("b.perfil as beneficiario_perfil")
+            .where("c.aporte_id", "=", a.id)
+            .execute()
+    ).map(({ beneficiario_perfil, ...c }) => ({ ...c, beneficiario_nome: nomeNaRede(beneficiario_perfil, c.beneficiario_nome) }));
     const comissoes = linhas.sort((x, y) => ORDEM_POSICAO[x.posicao] - ORDEM_POSICAO[y.posicao]).map(formatarComissao);
     return { ...base, comissoes, totalRedeCentavos: comissoes.reduce((s, c) => s + c.totalCentavos, 0) };
 };
@@ -190,7 +200,7 @@ export const comissoesDoConsultor = async (ctx: Contexto, consultorId: string) =
         .innerJoin("aportes_simulados as a", "a.id", "c.aporte_id")
         .innerJoin("usuarios as cap", "cap.id", "a.captador_id")
         .selectAll("c")
-        .select(["a.principal_centavos", "a.data_aporte", "a.vencimento", "cap.nome as captador_nome"])
+        .select(["a.principal_centavos", "a.data_aporte", "a.vencimento", nomeNaRedeSql("cap").as("captador_nome")])
         .where("c.beneficiario_id", "=", consultorId)
         .where("a.status", "=", "ativo") // comissão só depois do pagamento confirmado
         .orderBy("a.data_aporte", "desc")

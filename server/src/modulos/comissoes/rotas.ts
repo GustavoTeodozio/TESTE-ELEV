@@ -5,6 +5,7 @@ import { lerFormulario } from "../../shared/multipart";
 import { exigir, usuarioDe } from "../auth/guardas";
 import { anexarContratoAssinado, confirmarPagamento, contratoAssinado, contratoPdf } from "./contrato";
 import { criarAporteSimulado, detalharAporte, listarAportes } from "./servico";
+import { nomeNaRede } from "../../shared/nomes";
 
 export const rotasAportes = (app: FastifyInstance, ctx: Contexto) => {
     const quem = { preHandler: exigir("usuario", "admin") };
@@ -19,10 +20,10 @@ export const rotasAportes = (app: FastifyInstance, ctx: Contexto) => {
         const consultor = await ctx.db
             .selectFrom("usuarios as u")
             .innerJoin("usuarios as c", "c.id", "u.indicador_id")
-            .select("c.nome")
+            .select(["c.nome", "c.perfil"])
             .where("u.id", "=", eu.id)
             .executeTakeFirst();
-        return { itens, consultorNome: consultor?.nome ?? null, pagamentoOnline };
+        return { itens, consultorNome: consultor ? nomeNaRede(consultor.perfil, consultor.nome) : null, pagamentoOnline };
     });
     app.post("/api/aportes", quem, async (req, res) => res.status(201).send(await criarAporteSimulado(ctx, usuarioDe(req), req.body)));
     app.get<{ Params: { id: string } }>("/api/aportes/:id", quem, async (req) => detalharAporte(ctx, req.params.id, usuarioDe(req)));

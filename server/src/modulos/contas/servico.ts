@@ -14,6 +14,7 @@ import { garantirConvites } from "../convites/servico";
 import { guardarDocumento } from "../documentos/servico";
 import { mensagemDeAcesso } from "../email/mensagens";
 import { validarIndicador } from "../rede/servico";
+import { nomeNaRedeSql } from "../../shared/nomes";
 
 type Banco = Kysely<BancoDeDados>;
 
@@ -31,8 +32,13 @@ export const EsquemaContaManual = EsquemaDadosPessoais.extend({
 });
 
 const EsquemaAtualizacao = z
-    .object({ perfil: z.enum(PERFIS).optional(), indicadorId: idOuNulo.optional(), comissaoLiberada: z.boolean().optional() })
-    .refine((v) => v.perfil !== undefined || v.indicadorId !== undefined || v.comissaoLiberada !== undefined, "Nada para alterar.");
+    .object({
+        nome: EsquemaDadosPessoais.shape.nome.optional(),
+        perfil: z.enum(PERFIS).optional(),
+        indicadorId: idOuNulo.optional(),
+        comissaoLiberada: z.boolean().optional(),
+    })
+    .refine((v) => v.nome !== undefined || v.perfil !== undefined || v.indicadorId !== undefined || v.comissaoLiberada !== undefined, "Nada para alterar.");
 
 const HORAS_LINK_SENHA = 72;
 
@@ -179,11 +185,12 @@ export const criarAdministrador = async (ctx: Contexto, ator: UsuarioSessao, cor
     return { contaId: id };
 };
 
-/** Muda perfil, indicador e/ou a liberação da comissão, mantendo a rede consistente (sem ciclos, sem "órfãos"). */
+/** Muda nome, perfil, indicador e/ou a liberação da comissão, mantendo a rede consistente (sem ciclos, sem "órfãos"). */
 export const atualizarConta = async (ctx: Contexto, ator: UsuarioSessao, contaId: string, corpo: unknown) => {
     const pedido = validar(EsquemaAtualizacao, corpo);
     const conta = await ctx.db.selectFrom("usuarios").selectAll().where("id", "=", contaId).executeTakeFirst();
     if (!conta) throw naoEncontrado("Conta não encontrada.");
+    const nome = pedido.nome ?? conta.nome;
     const perfil: Perfil = pedido.perfil ?? conta.perfil;
     const indicadorId = pedido.indicadorId !== undefined ? pedido.indicadorId : conta.indicador_id;
     const comissaoLiberada = pedido.comissaoLiberada !== undefined ? Number(pedido.comissaoLiberada) : conta.comissao_liberada;
@@ -200,7 +207,7 @@ export const atualizarConta = async (ctx: Contexto, ator: UsuarioSessao, contaId
     await ctx.db.transaction().execute(async (trx) => {
         await trx
             .updateTable("usuarios")
-            .set({ perfil, indicador_id: indicadorId, comissao_liberada: comissaoLiberada, atualizado_em: agoraIso() })
+            .set({ nome, perfil, indicador_id: indicadorId, comissao_liberada: comissaoLiberada, atualizado_em: agoraIso() })
             .where("id", "=", conta.id)
             .execute();
         if (perfil === "usuario") await garantirConvites(trx, conta.id, ctx.config.CONVITE_DIAS);
@@ -210,8 +217,8 @@ export const atualizarConta = async (ctx: Contexto, ator: UsuarioSessao, contaId
             alvoTipo: "usuario",
             alvoId: conta.id,
             detalhes: {
-                de: { perfil: conta.perfil, indicadorId: conta.indicador_id, comissaoLiberada: conta.comissao_liberada === 1 },
-                para: { perfil, indicadorId, comissaoLiberada: comissaoLiberada === 1 },
+                de: { nome: conta.nome, perfil: conta.perfil, indicadorId: conta.indicador_id, comissaoLiberada: conta.comissao_liberada === 1 },
+                para: { nome, perfil, indicadorId, comissaoLiberada: comissaoLiberada === 1 },
             },
         });
     });
@@ -231,7 +238,7 @@ export const listarContas = (db: Banco) =>
             "u.status",
             "u.origem",
             "u.indicador_id as indicadorId",
-            "i.nome as indicadorNome",
+            nomeNaRedeSql("i").as("indicadorNome"),
             "u.comissao_liberada as comissaoLiberada",
             "u.documento_id as documentoId",
             "u.criado_em as criadoEm",

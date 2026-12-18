@@ -175,4 +175,31 @@ describe("Link geral da ELEV", () => {
         expect((await adm.post("/api/admin/links-gerais/admin/renovar")).status).toBe(404);
         expect((await consultor.post("/api/admin/links-gerais/unico/renovar")).status).toBe(403);
     });
+
+    it("admin como indicador aparece como ELEV: nas contas, nas solicitações, como executivo e na árvore (logo abaixo da ELEV)", async () => {
+        // conta antiga do link geral, ainda ligada ao admin
+        const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Rita Antiga", gerarCpf("141516171"), "rita@teste.local"), perfil: "usuario" }, documentoTeste());
+        await t.db.updateTable("usuarios").set({ indicador_id: adminId }).where("id", "=", c.corpo.contaId).execute();
+        const rita = (await adm.get("/api/admin/contas")).corpo.itens.find((x: any) => x.email === "rita@teste.local");
+        expect(rita).toMatchObject({ indicadorId: adminId, indicadorNome: "ELEV" });
+
+        const ap = await adm.post("/api/aportes", { investidorId: c.corpo.contaId, valorCentavos: 10_000_00 });
+        expect(ap.status, JSON.stringify(ap.corpo)).toBe(201);
+        expect(ap.corpo.comissoes.map((x: any) => x.beneficiarioNome)).toEqual(["ELEV"]);
+
+        const rede = (await adm.get("/api/equipe")).corpo;
+        expect(rede.arvore.find((n: any) => n.nome === "Rita Antiga")).toMatchObject({ nivel: 1 });
+        expect(JSON.stringify(rede.arvore)).not.toContain(adminId);
+    });
+
+    it("o admin altera o nome da conta; a mudança fica na auditoria", async () => {
+        const vera = (await adm.get("/api/admin/contas")).corpo.itens.find((x: any) => x.email === "vera@teste.local");
+        const r = await adm.patch(`/api/admin/contas/${vera.id}`, { nome: "Vera Nome Novo" });
+        expect(r.status, JSON.stringify(r.corpo)).toBeLessThan(300);
+        expect((await adm.get("/api/admin/contas")).corpo.itens.find((x: any) => x.id === vera.id).nome).toBe("Vera Nome Novo");
+        const aud = await t.db.selectFrom("auditoria").select("detalhes").where("acao", "=", "conta.atualizada").where("alvo_id", "=", vera.id).execute();
+        expect(aud.map((a) => String(a.detalhes)).join()).toContain("Vera Nome Novo");
+        expect((await adm.patch(`/api/admin/contas/${vera.id}`, { nome: "A" })).status).toBe(422);
+        expect((await consultor.patch(`/api/admin/contas/${vera.id}`, { nome: "Outro" })).status).toBe(403);
+    });
 });

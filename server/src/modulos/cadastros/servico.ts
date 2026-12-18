@@ -15,6 +15,7 @@ import { garantirConvites, validarConvite } from "../convites/servico";
 import { guardarDocumento } from "../documentos/servico";
 import { validarIndicador } from "../rede/servico";
 import { AVISO_PRIVACIDADE_VERSAO, EsquemaConsentimentoTitular, EsquemaDadosPessoais, paraColunas } from "./dados-pessoais";
+import { nomeNaRedeSql } from "../../shared/nomes";
 
 export type OrigemRequisicao = { ip: string; userAgent: string };
 
@@ -150,7 +151,7 @@ export const listarSolicitacoes = (ctx: Contexto, status: StatusSolicitacao | "t
             "s.cep",
             "s.documento_id as documentoId",
             "s.indicador_id as indicadorId",
-            "i.nome as indicadorNome",
+            nomeNaRedeSql("i").as("indicadorNome"),
             sql<"convite" | "link_geral">`case when s.convite_geral_id is null then 'convite' else 'link_geral' end`.as("origem"),
             "s.usuario_id as usuarioId",
             "s.motivo_recusa as motivoRecusa",
@@ -176,7 +177,7 @@ export const listarBarrados = (ctx: Contexto) =>
             "b.email",
             "b.motivo",
             "b.indicador_id as indicadorId",
-            "i.nome as indicadorNome",
+            nomeNaRedeSql("i").as("indicadorNome"),
             sql<"convite" | "link_geral">`case when b.convite_geral_id is null then 'convite' else 'link_geral' end`.as("origem"),
             "b.criado_em as criadoEm",
         ])
@@ -279,7 +280,7 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
     const conta = await ctx.db
         .selectFrom("usuarios as u")
         .leftJoin("usuarios as i", "i.id", "u.indicador_id")
-        .select(["u.id", "u.nome", "u.email", "u.perfil", "u.senha_hash", "u.indicador_id as indicadorId", "i.nome as indicadorNome"])
+        .select(["u.id", "u.nome", "u.email", "u.perfil", "u.senha_hash", "u.indicador_id as indicadorId", nomeNaRedeSql("i").as("indicadorNome")])
         .where("u.id", "=", resultado.contaId)
         .executeTakeFirstOrThrow();
     const { senha_hash, ...publico } = conta;

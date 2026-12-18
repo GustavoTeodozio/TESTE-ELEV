@@ -1,6 +1,7 @@
 import { type Kysely, sql } from "kysely";
 import type { BancoDeDados, Perfil, StatusConta } from "../../db/tipos";
 import { erroValidacao } from "../../shared/erros";
+import { nomeNaRede } from "../../shared/nomes";
 
 type Banco = Kysely<BancoDeDados>;
 
@@ -39,11 +40,11 @@ export const ascendentes = async (db: Banco, contaId: string, limite: number) =>
     while (atual?.indicador_id && cadeia.length < limite && !vistos.has(atual.indicador_id)) {
         const acima = await db
             .selectFrom("usuarios")
-            .select(["id", "nome", "indicador_id"])
+            .select(["id", "nome", "perfil", "indicador_id"])
             .where("id", "=", atual.indicador_id)
             .executeTakeFirst();
         if (!acima) break;
-        cadeia.push({ id: acima.id, nome: acima.nome });
+        cadeia.push({ id: acima.id, nome: nomeNaRede(acima.perfil, acima.nome) }); // admin = ELEV
         vistos.add(acima.id);
         atual = acima;
     }
@@ -143,18 +144,17 @@ export const redeDe = async (db: Banco, raizId: string): Promise<Rede> => {
 };
 
 /**
- * Rede completa (administração): as contas a partir do topo. Um admin que é indicador de alguém (link geral)
- * entra como raiz, com os indicados dele abaixo. As contas sem indicador (diretas da ELEV) também ficam no topo.
+ * Rede completa (administração): as contas a partir do topo, logo abaixo da ELEV. Admin não aparece na árvore:
+ * quem tem um admin como indicador (contas antigas do link geral) fica no topo, junto com as contas sem indicador.
  */
 export const redeCompleta = async (db: Banco): Promise<Rede> => {
     const { rows } = await sql<Linha>`
         with recursive arvore (id, nivel) as (
             select c.id, 1 from usuarios c
-            where (c.perfil = 'admin' and exists (select 1 from usuarios f where f.indicador_id = c.id))
-               or (c.perfil = 'usuario' and (
-                    c.indicador_id is null
-                    or not exists (select 1 from usuarios p where p.id = c.indicador_id)
-               ))
+            where c.perfil = 'usuario' and (
+                c.indicador_id is null
+                or not exists (select 1 from usuarios p where p.id = c.indicador_id and p.perfil = 'usuario')
+            )
             union all
             select u.id, a.nivel + 1 from usuarios u join arvore a on u.indicador_id = a.id
             where u.perfil = 'usuario' and a.nivel < ${PROFUNDIDADE_MAXIMA}
