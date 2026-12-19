@@ -39,3 +39,32 @@ export const mensagemDeAcesso = (a: { nome: string; email: string; senha: string
 </td></tr></table></body></html>`;
     return { para: a.email, assunto: "Seu acesso à ELEV Invest", texto, html: corpo };
 };
+
+/** E-mail em massa do admin: a conta está aprovada; o link cria ou redefine a senha (vale 72 h, uso único). */
+export const mensagemDeSenha = (a: { nome: string; email: string; link: string }): Mensagem => {
+    const primeiro = a.nome.trim().split(/\s+/)[0] ?? a.nome;
+    const texto = [
+        `Olá, ${primeiro}!`,
+        "",
+        "Sua conta na ELEV Invest está aprovada. Para entrar, crie ou redefina a sua senha neste link:",
+        "",
+        a.link,
+        "",
+        "O link vale por 72 horas e só pode ser usado uma vez. Depois, entre com o seu e-mail e a senha nova.",
+        "Não compartilhe este link. A ELEV nunca pede a sua senha por telefone ou mensagem.",
+        "",
+        "ELEV Invest",
+    ].join("\n");
+    const corpo = `<!DOCTYPE html>
+<html lang="pt-BR"><body style="margin:0;padding:24px;background:#f4f4f1;font-family:Arial,Helvetica,sans-serif;color:#1d1d1b">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px">
+<tr><td style="padding:28px 28px 8px"><p style="margin:0;font-size:20px;font-weight:bold;letter-spacing:2px">ELEV INVEST</p></td></tr>
+<tr><td style="padding:8px 28px 28px;font-size:15px;line-height:1.5">
+<p>Olá, ${html(primeiro)}!</p>
+<p>Sua conta na ELEV Invest está aprovada. Para entrar, crie ou redefina a sua senha:</p>
+<p style="margin:24px 0"><a href="${html(a.link)}" style="display:inline-block;padding:12px 28px;background:#14ff00;color:#0a0a0a;border-radius:999px;font-weight:bold;text-decoration:none">Criar minha senha</a></p>
+<p>O link vale por 72 horas e só pode ser usado uma vez. Depois, entre com o seu e-mail (${html(a.email)}) e a senha nova.</p>
+<p style="color:#5c5c57;font-size:13px">Não compartilhe este link. A ELEV nunca pede a sua senha por telefone ou mensagem.</p>
+</td></tr></table></body></html>`;
+    return { para: a.email, assunto: "Crie sua senha na ELEV Invest", texto, html: corpo };
+};

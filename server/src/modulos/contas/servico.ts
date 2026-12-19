@@ -12,7 +12,7 @@ import { validar } from "../../shared/validacao";
 import { AVISO_PRIVACIDADE_VERSAO, EsquemaConsentimentoDeclarado, EsquemaDadosPessoais, paraColunas } from "../cadastros/dados-pessoais";
 import { garantirConvites } from "../convites/servico";
 import { guardarDocumento } from "../documentos/servico";
-import { mensagemDeAcesso } from "../email/mensagens";
+import { mensagemDeAcesso, mensagemDeSenha } from "../email/mensagens";
 import { validarIndicador } from "../rede/servico";
 import { nomeNaRedeSql } from "../../shared/nomes";
 
@@ -258,4 +258,40 @@ export const tokenSenhaValido = async (db: Banco, token: string) => {
         .executeTakeFirst();
     if (!linha || linha.status !== "ativo") throw naoEncontrado("Este link não é válido ou já foi usado. Peça um novo ao administrador.");
     return linha;
+};
+
+/** Libera a comissão de todas as contas de investidor ativas que ainda estão com ela guardada. */
+export const liberarComissaoDeTodas = async (ctx: Contexto, ator: UsuarioSessao) => {
+    const r = await ctx.db
+        .updateTable("usuarios")
+        .set({ comissao_liberada: 1, atualizado_em: agoraIso() })
+        .where("perfil", "=", "usuario")
+        .where("status", "=", "ativo")
+        .where("comissao_liberada", "=", 0)
+        .executeTakeFirst();
+    const liberadas = Number(r.numUpdatedRows);
+    await auditar(ctx.db, { atorId: ator.id, acao: "comissao.liberada_todas", alvoTipo: "usuario", alvoId: ator.id, detalhes: { liberadas } });
+    return { liberadas };
+};
+
+/**
+ * Manda a cada conta de investidor ativa um e-mail com o link de criar ou redefinir a senha (72 h, uso único).
+ * Quem já tem senha continua com ela até usar o link. Um envio que falha não para os outros.
+ */
+export const enviarAcessoATodos = async (ctx: Contexto, ator: UsuarioSessao) => {
+    if (!ctx.correio) throw conflito("email_desligado", "O envio de e-mail está desligado no servidor (falta configurar o SMTP). Gere o link de cada conta pelo botão da chave.");
+    const contas = await ctx.db.selectFrom("usuarios").select(["id", "nome", "email"]).where("perfil", "=", "usuario").where("status", "=", "ativo").orderBy("nome").execute();
+    let enviados = 0;
+    const falhas: { nome: string; email: string }[] = [];
+    for (const c of contas) {
+        try {
+            await ctx.correio.enviar(mensagemDeSenha({ nome: c.nome, email: c.email, link: await gerarLinkSenha(ctx, c.id) }));
+            enviados++;
+        } catch (e) {
+            falhas.push({ nome: c.nome, email: c.email });
+            await auditar(ctx.db, { atorId: ator.id, acao: "acesso.email_falhou", alvoTipo: "usuario", alvoId: c.id, detalhes: { erro: String((e as Error)?.message ?? e).slice(0, 200) } });
+        }
+    }
+    await auditar(ctx.db, { atorId: ator.id, acao: "acesso.email_todos", alvoTipo: "usuario", alvoId: ator.id, detalhes: { enviados, falhas: falhas.length } });
+    return { enviados, falhas };
 };

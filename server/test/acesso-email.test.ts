@@ -155,3 +155,39 @@ describe("Sem e-mail configurado", () => {
         }
     });
 });
+
+describe("Ações em massa do admin em Contas", () => {
+    it("libera a comissão de todas as contas de investidor guardadas; só o admin pode", async () => {
+        const lia = await t.anon.entrar("lia@teste.local", SENHA);
+        expect((await lia.post("/api/admin/contas/liberar-comissao-todas", {})).status).toBe(403);
+        const r = await adm.post("/api/admin/contas/liberar-comissao-todas", {});
+        expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+        expect(r.corpo.liberadas).toBeGreaterThan(0);
+        const contas = (await adm.get("/api/admin/contas")).corpo.itens.filter((c: any) => c.perfil === "usuario" && c.status === "ativo");
+        expect(contas.every((c: any) => c.comissaoLiberada === 1)).toBe(true);
+        expect((await adm.post("/api/admin/contas/liberar-comissao-todas", {})).corpo.liberadas).toBe(0);
+    });
+
+    it("manda a todos os investidores ativos o link de criar senha; quem já tem senha segue entrando com ela; falha não para os outros", async () => {
+        const contas = (await adm.get("/api/admin/contas")).corpo.itens.filter((c: any) => c.perfil === "usuario" && c.status === "ativo");
+        const antes = falso.enviadas.length;
+        const r = await adm.post("/api/admin/contas/enviar-acesso-todos", {});
+        expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+        expect(r.corpo).toEqual({ enviados: contas.length, falhas: [] });
+        const novas = falso.enviadas.slice(antes);
+        expect(novas.map((m) => m.para).sort()).toEqual(contas.map((c: any) => c.email).sort());
+        const daLia = novas.find((m) => m.para === "lia@teste.local")!;
+        expect(daLia.assunto).toBe("Crie sua senha na ELEV Invest");
+        // a senha atual continua valendo; o link troca por uma nova
+        expect((await t.anon.post("/api/auth/login", { email: "lia@teste.local", senha: SENHA })).status).toBe(200);
+        const link = /https?:\/\/\S+definir-senha\?token=\S+/.exec(daLia.texto)![0];
+        expect((await t.anon.post("/api/auth/senha", { token: tokenDoLink(link), senha: "senha-nova-456" })).status).toBeLessThan(300);
+        expect((await t.anon.post("/api/auth/login", { email: "lia@teste.local", senha: "senha-nova-456" })).status).toBe(200);
+
+        falso.falhar = true;
+        const comFalha = await adm.post("/api/admin/contas/enviar-acesso-todos", {});
+        falso.falhar = false;
+        expect(comFalha.corpo.enviados).toBe(0);
+        expect(comFalha.corpo.falhas).toHaveLength(contas.length);
+    });
+});

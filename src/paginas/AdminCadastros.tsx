@@ -220,6 +220,41 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
         }
     };
 
+    const [emMassa, setEmMassa] = useState<"comissao" | "acesso" | null>(null);
+    const [falhasEnvio, setFalhasEnvio] = useState<{ nome: string; email: string }[]>([]);
+    const guardadas = investidores.filter((c) => c.comissaoLiberada !== 1).length;
+    const liberarTodas = async () => {
+        if (!window.confirm(`Liberar a comissão de ${guardadas === 1 ? "1 conta" : `${guardadas} contas`} que está guardada? As comissões já geradas passam a entrar no saque.`)) return;
+        setEmMassa("comissao");
+        setFalhasEnvio([]);
+        try {
+            const r = await api<{ liberadas: number }>("POST", "/admin/contas/liberar-comissao-todas", {});
+            setAvisoContas({ sev: "success", texto: r.liberadas === 1 ? "Comissão liberada em 1 conta." : `Comissão liberada em ${r.liberadas} contas.` });
+            await contas.recarregar();
+        } catch (e) {
+            setAvisoContas({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível liberar as comissões." });
+        } finally {
+            setEmMassa(null);
+        }
+    };
+    const enviarATodos = async () => {
+        if (!window.confirm(`Enviar o e-mail de criar ou redefinir a senha para ${investidores.length === 1 ? "1 investidor ativo" : `os ${investidores.length} investidores ativos`}? O link vale por 72 horas. Quem já tem senha continua com ela até usar o link.`)) return;
+        setEmMassa("acesso");
+        setFalhasEnvio([]);
+        try {
+            const r = await api<{ enviados: number; falhas: { nome: string; email: string }[] }>("POST", "/admin/contas/enviar-acesso-todos", {});
+            setFalhasEnvio(r.falhas);
+            setAvisoContas({
+                sev: r.falhas.length ? "error" : "success",
+                texto: `${r.enviados === 1 ? "1 e-mail enviado" : `${r.enviados} e-mails enviados`}${r.falhas.length ? `; ${r.falhas.length} não foram enviados (lista abaixo). Para esses, use o botão da chave.` : "."}`,
+            });
+        } catch (e) {
+            setAvisoContas({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível enviar os e-mails." });
+        } finally {
+            setEmMassa(null);
+        }
+    };
+
     const gerarLink = async (c: Conta) => {
         const r = await api<{ linkDefinirSenha: string }>("POST", `/admin/contas/${c.id}/link-senha`);
         setLinkGerado({ nome: c.nome, email: c.email, link: r.linkDefinirSenha });
@@ -291,9 +326,49 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                 <TabPanel header="Contas">
                     <div>
                         {contas.erro && <Message severity="error" text={contas.erro} />}
+                        <div className="elev-contas-massa">
+                            <Button
+                                label="Liberar comissão de todas"
+                                icon="pi pi-unlock"
+                                outlined
+                                className="elev-btn-ghost"
+                                loading={emMassa === "comissao"}
+                                disabled={!contas.dados || guardadas === 0 || emMassa !== null}
+                                onClick={() => void liberarTodas()}
+                            />
+                            <Button
+                                label="Enviar acesso a todos"
+                                icon="pi pi-envelope"
+                                outlined
+                                className="elev-btn-ghost"
+                                loading={emMassa === "acesso"}
+                                disabled={!contas.dados || investidores.length === 0 || emMassa !== null}
+                                onClick={() => void enviarATodos()}
+                            />
+                        </div>
                         {avisoContas && <Message severity={avisoContas.sev} text={avisoContas.texto} className="elev-msg-bloco" role="status" />}
+                        {falhasEnvio.length > 0 && (
+                            <ul className="elev-lista-falhas" aria-label="E-mails não enviados">
+                                {falhasEnvio.map((f) => (
+                                    <li key={f.email}>
+                                        {f.nome} · {f.email}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         <DataTable value={contas.dados?.itens ?? []} loading={contas.carregando} dataKey="id" className="elev-table" responsiveLayout="stack" breakpoint="760px" size="small" pt={rolavel("Contas")}>
-                            <Column header="Nome" field="nome" />
+                            <Column
+                                header="Nome"
+                                body={(c: Conta) =>
+                                    c.perfil === "admin" ? (
+                                        <span className="elev-nome-elev">
+                                            {c.nome} <span className="elev-pilula is-ouro">ELEV</span>
+                                        </span>
+                                    ) : (
+                                        c.nome
+                                    )
+                                }
+                            />
                             <Column header="E-mail" field="email" />
                             <Column header="CPF" body={(c: Conta) => cpfFormatado(c.cpf)} />
                             <Column header="Perfil" body={(c: Conta) => NOME_PERFIL[c.perfil]} />
@@ -772,8 +847,15 @@ const NovaConta = ({ indicadores, onFechar, onCriada }: { indicadores: Conta[]; 
 };
 
 const EditarConta = ({ conta, indicadores, onFechar, onSalva }: { conta: Conta; indicadores: Conta[]; onFechar: () => void; onSalva: () => void }) => {
+    const [nome, setNome] = useState(conta.nome);
+    const [erroNome, setErroNome] = useState<string | null>(null);
     const [perfil, setPerfil] = useState<Perfil>(conta.perfil);
     const [indicadorId, setIndicadorId] = useState<string | null>(conta.indicadorId);
+    // conta antiga ligada a um admin: o admin aparece como "ELEV" na lista de indicadores
+    const opcoesIndicador = [
+        ...(conta.indicadorId && !indicadores.some((c) => c.id === conta.indicadorId) ? [{ id: conta.indicadorId, nome: conta.indicadorNome ?? "ELEV" }] : []),
+        ...indicadores.filter((c) => c.id !== conta.id),
+    ];
     const [comissaoLiberada, setComissaoLiberada] = useState(conta.comissaoLiberada === 1);
     const [erro, setErro] = useState<string | null>(null);
     const [erroIndicador, setErroIndicador] = useState<string | null>(null);
@@ -784,11 +866,14 @@ const EditarConta = ({ conta, indicadores, onFechar, onSalva }: { conta: Conta; 
         setEnviando(true);
         setErro(null);
         setErroIndicador(null);
+        setErroNome(null);
+        const nomeNovo = nome.trim() !== conta.nome ? { nome: nome.trim() } : {};
         try {
-            await api("PATCH", `/admin/contas/${conta.id}`, perfil === "admin" ? { perfil, indicadorId: null } : { perfil, indicadorId, comissaoLiberada });
+            await api("PATCH", `/admin/contas/${conta.id}`, perfil === "admin" ? { ...nomeNovo, perfil, indicadorId: null } : { ...nomeNovo, perfil, indicadorId, comissaoLiberada });
             onSalva();
         } catch (err) {
-            if (err instanceof ErroApi && err.campos.indicadorId) setErroIndicador(err.campos.indicadorId);
+            if (err instanceof ErroApi && err.campos.nome) setErroNome(err.campos.nome);
+            else if (err instanceof ErroApi && err.campos.indicadorId) setErroIndicador(err.campos.indicadorId);
             else setErro(err instanceof ErroApi ? (Object.values(err.campos)[0] ?? err.message) : "Não foi possível salvar.");
         } finally {
             setEnviando(false);
@@ -799,6 +884,26 @@ const EditarConta = ({ conta, indicadores, onFechar, onSalva }: { conta: Conta; 
         <Dialog visible onHide={onFechar} header={`Editar ${conta.nome}`} className="elev-dialog" style={{ width: "min(520px, 94vw)" }}>
             <form onSubmit={salvar} noValidate>
                 {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
+                <div className="elev-field">
+                    <label htmlFor="editar-nome">Nome</label>
+                    <InputText
+                        id="editar-nome"
+                        value={nome}
+                        onChange={(e) => {
+                            setNome(e.target.value);
+                            setErroNome(null);
+                        }}
+                        autoComplete="off"
+                        invalid={!!erroNome}
+                        aria-invalid={!!erroNome || undefined}
+                        aria-describedby={erroNome ? "editar-nome-erro" : undefined}
+                    />
+                    {erroNome && (
+                        <small id="editar-nome-erro" className="elev-erro-campo">
+                            {erroNome}
+                        </small>
+                    )}
+                </div>
                 <div className="elev-field">
                     <span id="editar-perfil" className="elev-rotulo">
                         Perfil
@@ -811,7 +916,7 @@ const EditarConta = ({ conta, indicadores, onFechar, onSalva }: { conta: Conta; 
                         <Dropdown
                             inputId="editar-indicador"
                             value={indicadorId}
-                            options={indicadores.filter((c) => c.id !== conta.id)}
+                            options={opcoesIndicador}
                             optionLabel="nome"
                             optionValue="id"
                             onChange={(e) => {

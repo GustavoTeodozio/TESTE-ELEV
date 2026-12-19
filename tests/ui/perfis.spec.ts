@@ -99,6 +99,52 @@ test.describe("Link próprio na Visão geral", () => {
   });
 });
 
+test.describe("Contas: nome editável e admin como ELEV", () => {
+  test.use({ storageState: estadoDe("admin") });
+
+  test("o admin troca o nome de uma conta; admins têm a etiqueta ELEV e aparecem como ELEV no indicador", async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "cria e edita conta: roda uma vez só");
+    const criada = await page.request.post("/api/admin/contas", {
+      multipart: {
+        nome: "Nome Antigo",
+        cpf: cpfValido("515253545"),
+        email: "nome.antigo@elev.demo",
+        dataNascimento: "1990-05-20",
+        logradouro: "Rua das Palmeiras",
+        numero: "100",
+        complemento: "",
+        bairro: "Centro",
+        cidade: "Campinas",
+        uf: "SP",
+        cep: "13010-000",
+        consentimentoDeclarado: "true",
+        perfil: "usuario",
+        documento: {
+          name: "rg.png",
+          mimeType: "image/png",
+          buffer: Buffer.from("89504E470D0A1A0A0000000D4948445200000001000000010806000000", "hex"),
+        },
+      },
+    });
+    expect(criada.status(), await criada.text()).toBe(201);
+
+    await page.goto("/admin/cadastros");
+    await page.getByRole("tab", { name: "Contas" }).click();
+    await expect(page.getByRole("button", { name: "Liberar comissão de todas" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enviar acesso a todos" })).toBeEnabled();
+    const linhasAdmin = page.getByRole("row").filter({ has: page.locator(".elev-nome-elev") });
+    await expect(linhasAdmin.first()).toContainText("ELEV");
+
+    await page.getByRole("button", { name: "Editar Nome Antigo" }).click();
+    const dialogo = page.getByRole("dialog", { name: "Editar Nome Antigo" });
+    await dialogo.getByLabel("Nome", { exact: true }).fill("Nome Novo Teste");
+    await dialogo.getByRole("button", { name: "Salvar" }).click();
+    await expect(dialogo).toHaveCount(0);
+    await expect(page.getByRole("row").filter({ hasText: "nome.antigo@elev.demo" })).toContainText("Nome Novo Teste");
+    expect(await axe(page)).toEqual([]);
+  });
+});
+
 test.describe("Cadastro barrado", () => {
   test.use({ storageState: estadoDe("admin") });
 

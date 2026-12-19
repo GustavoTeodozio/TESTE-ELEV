@@ -3194,3 +3194,25 @@ a.p-button.elev-envio-link {
     gap: 8px;
     text-decoration: none;
 }
+
+/* conta de administrador na lista de contas: o nome com a etiqueta ELEV */
+.elev-nome-elev {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+/* Cadastros › Contas: ações em massa (liberar comissões, enviar acesso) */
+.elev-contas-massa {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.elev-lista-falhas {
+    margin: 8px 0 12px;
+    padding-left: 20px;
+    color: var(--elev-text-2);
+    font-size: 14px;
+}

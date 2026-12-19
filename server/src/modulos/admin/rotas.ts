@@ -5,7 +5,7 @@ import { lerFormulario } from "../../shared/multipart";
 import { validar } from "../../shared/validacao";
 import { exigir, usuarioDe } from "../auth/guardas";
 import { aprovarSolicitacao, listarBarrados, listarSolicitacoes, recusarSolicitacao } from "../cadastros/servico";
-import { atualizarConta, criarAdministrador, criarContaManual, gerarLinkSenha, listarContas } from "../contas/servico";
+import { atualizarConta, criarAdministrador, criarContaManual, enviarAcessoATodos, gerarLinkSenha, liberarComissaoDeTodas, listarContas } from "../contas/servico";
 import { linksGerais, renovarLinkGeral, revogarConvites } from "../convites/servico";
 import { lerDocumento } from "../documentos/servico";
 import { naoEncontrado } from "../../shared/erros";
@@ -34,6 +34,8 @@ export const rotasAdmin = (app: FastifyInstance, ctx: Contexto) => {
         return res.status(201).send(await criarContaManual(ctx, usuarioDe(req), campos, arquivo));
     });
     app.post("/api/admin/administradores", soAdmin, async (req, res) => res.status(201).send(await criarAdministrador(ctx, usuarioDe(req), req.body)));
+    app.post("/api/admin/contas/liberar-comissao-todas", soAdmin, async (req) => liberarComissaoDeTodas(ctx, usuarioDe(req)));
+    app.post("/api/admin/contas/enviar-acesso-todos", soAdmin, async (req) => enviarAcessoATodos(ctx, usuarioDe(req)));
     app.patch<{ Params: { id: string } }>("/api/admin/contas/:id", soAdmin, async (req) => {
         await atualizarConta(ctx, usuarioDe(req), req.params.id, req.body);
         return { ok: true };
