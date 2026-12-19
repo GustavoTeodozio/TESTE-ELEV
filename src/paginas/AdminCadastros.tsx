@@ -180,6 +180,23 @@ const MOTIVO_BARRADO: Record<CadastroBarrado["motivo"], string> = {
     cpf_e_email_de_contas_diferentes: "CPF e e-mail de contas diferentes",
 };
 
+/** Tira acentos, caixa e espaços repetidos, para comparar o que a pessoa escreveu com nomes e e-mails. */
+const normalizar = (t: string) =>
+    t
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+
+/** A conta cujo nome completo ou e-mail é igual ao que a pessoa escreveu. Só sugere quando há uma única. */
+const contaQueBate = (texto: string | null | undefined, contas: Conta[]): Conta | null => {
+    if (!texto) return null;
+    const alvo = normalizar(texto);
+    const iguais = contas.filter((c) => normalizar(c.nome) === alvo || normalizar(c.email) === alvo);
+    return iguais.length === 1 ? iguais[0] : null;
+};
+
 const nomeOrigem = (s: Pick<Solicitacao, "origem">) => (s.origem === "link_geral" ? "Link geral da ELEV" : "Link de indicação");
 
 /** Ações do cabeçalho da página (ficam no PageHeader, fora deste componente). */
@@ -348,7 +365,18 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                             <Column header="Origem" body={nomeOrigem} />
                             <Column
                                 header="Indicado por"
-                                body={(s: Solicitacao) => (s.indicadorNome ? s.indicadorNome : s.origem === "link_geral" ? <span className="elev-valor-ganho">Direto ELEV</span> : "—")}
+                                body={(s: Solicitacao) =>
+                                    s.indicadorNome ? (
+                                        s.indicadorNome
+                                    ) : s.origem === "link_geral" ? (
+                                        <>
+                                            <span className="elev-valor-ganho">Direto ELEV</span>
+                                            {s.status === "pendente" && s.quemIndicou && <span className="elev-muted elev-letra-miuda" style={{ display: "block" }}>Disse: {s.quemIndicou}</span>}
+                                        </>
+                                    ) : (
+                                        "—"
+                                    )
+                                }
                             />
                             <Column header="Enviado em" body={(s: Solicitacao) => dataBr(s.criadoEm)} />
                             <Column header="Status" body={(s: Solicitacao) => <span className={`elev-pilula ${STATUS_SOL[s.status].classe}`}>{STATUS_SOL[s.status].rotulo}</span>} />
@@ -542,7 +570,9 @@ const AnaliseSolicitacao = ({
 }) => {
     // Só cadastros do link geral deixam escolher: por padrão ficam direto com a ELEV; quem veio pelo link de uma pessoa já tem o vínculo fixo.
     const escolheIndicador = sol.status === "pendente" && sol.origem === "link_geral";
-    const [indicadorId, setIndicadorId] = useState<string | null>(null);
+    // "Quem te indicou?": se o que a pessoa escreveu bate com o nome ou o e-mail de uma só conta, ela já vem sugerida
+    const sugerido = escolheIndicador ? contaQueBate(sol.quemIndicou, indicadores) : null;
+    const [indicadorId, setIndicadorId] = useState<string | null>(sugerido?.id ?? null);
     const [motivo, setMotivo] = useState("");
     const [recusando, setRecusando] = useState(false);
     const [enviando, setEnviando] = useState(false);
@@ -602,6 +632,7 @@ const AnaliseSolicitacao = ({
             <dl className="elev-dados">
                 <Dado rotulo="Veio pelo link" valor={sol.origem === "link_geral" ? "Link geral da ELEV" : "Link de indicação"} />
                 <Dado rotulo="Indicado por" valor={nomeIndicador(sol)} />
+                {sol.origem === "link_geral" && <Dado rotulo="Disse que foi indicado por" valor={sol.quemIndicou ?? "Não informou"} />}
                 <Dado rotulo="CPF" valor={cpfFormatado(sol.cpf)} />
                 <Dado rotulo="E-mail" valor={sol.email} />
                 <Dado rotulo="Nascimento" valor={dataBr(sol.dataNascimento)} />
@@ -668,6 +699,11 @@ const AnaliseSolicitacao = ({
                                 }
                             />
                             <small id="aprovacao-indicador-ajuda" className="elev-muted">
+                                {sugerido
+                                    ? `Sugerido pelo que a pessoa respondeu em “Quem te indicou?”: ${sugerido.nome}. Confira antes de aprovar. `
+                                    : sol.quemIndicou
+                                      ? `A pessoa respondeu “${sol.quemIndicou}” em “Quem te indicou?”: procure na lista. `
+                                      : ""}
                                 Sem escolher, a pessoa fica direto com a ELEV, no primeiro nível da rede, e os aportes dela não geram comissão. Escolhendo, ela entra na rede da pessoa escolhida, e as comissões vão para essa pessoa e para as duas acima dela.
                             </small>
                             {erroIndicador && (

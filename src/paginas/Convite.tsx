@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Button } from "primereact/button";
 import { Checkbox } from "primereact/checkbox";
+import { InputText } from "primereact/inputtext";
 import { Message } from "primereact/message";
 import { api, ErroApi } from "../api/cliente";
 import { useApi } from "../api/useApi";
@@ -15,6 +16,7 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
     const [dados, setDados] = useState(DADOS_VAZIOS);
     const [documento, setDocumento] = useState<File | null>(null);
     const [aceite, setAceite] = useState(false);
+    const [quemIndicou, setQuemIndicou] = useState("");
     const [erros, setErros] = useState<Record<string, string>>({});
     const [erroGeral, setErroGeral] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
@@ -29,7 +31,7 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
             const r = await api<{ protocolo: string }>(
                 "POST",
                 `/convites/${encodeURIComponent(codigo)}/cadastro`,
-                montarFormulario(dados, documento, { aceitePrivacidade: aceite ? "true" : "" }),
+                montarFormulario(dados, documento, { aceitePrivacidade: aceite ? "true" : "", ...(convite.dados?.linkGeral ? { quemIndicou } : {}) }),
             );
             setProtocolo(r.protocolo);
             window.scrollTo({ top: 0 });
@@ -63,7 +65,7 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
                         </span>
                         <h1>Cadastro enviado</h1>
                         <p>
-                            Recebemos seus dados. A equipe da ELEV vai analisar e, quando aprovar, você recebe o link para criar sua senha.
+                            Recebemos seus dados. A equipe da ELEV vai analisar e, quando aprovar, você recebe no seu e-mail o login e uma senha provisória.
                         </p>
                         <p className="elev-muted elev-letra-miuda">
                             Se você já tem conta ou já enviou um cadastro com este CPF ou e-mail, não precisa enviar de novo: use “Entrar” ou {ehGeral ? "fale com a ELEV" : "fale com quem te convidou"}.
@@ -83,6 +85,28 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
                         </p>
                         {erroGeral && <Message severity="error" text={erroGeral} className="elev-msg-bloco" />}
                         <FormDadosPessoais valores={dados} onChange={setDados} erros={erros} documento={documento} onDocumento={setDocumento} prefixo="convite" />
+                        {ehGeral && (
+                            <div className="elev-field elev-quem-indicou">
+                                <label htmlFor="convite-quem-indicou">Quem te indicou? (opcional)</label>
+                                <InputText
+                                    id="convite-quem-indicou"
+                                    value={quemIndicou}
+                                    maxLength={120}
+                                    onChange={(e) => setQuemIndicou(e.target.value)}
+                                    invalid={!!erros.quemIndicou}
+                                    aria-describedby={erros.quemIndicou ? "convite-quem-indicou-ajuda convite-quem-indicou-erro" : "convite-quem-indicou-ajuda"}
+                                    {...(erros.quemIndicou ? { "aria-invalid": true } : {})}
+                                />
+                                <small id="convite-quem-indicou-ajuda" className="elev-muted">
+                                    Nome ou e-mail de quem te passou o link. Se ninguém indicou, deixe em branco.
+                                </small>
+                                {erros.quemIndicou && (
+                                    <small id="convite-quem-indicou-erro" className="elev-erro-campo">
+                                        {erros.quemIndicou}
+                                    </small>
+                                )}
+                            </div>
+                        )}
                         <div className="elev-aceite">
                             <Checkbox
                                 inputId="convite-aceite"

@@ -87,6 +87,8 @@ export type Solicitacao = {
     /** null quando veio pelo link geral da ELEV e ainda não foi escolhido um indicador. */
     indicadorId: string | null;
     indicadorNome: string | null;
+    /** link geral: quem a pessoa disse que passou o link (texto livre). */
+    quemIndicou?: string | null;
     origem: "convite" | "link_geral";
     usuarioId: string | null;
     motivoRecusa: string | null;

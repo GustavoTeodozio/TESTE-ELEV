@@ -163,6 +163,8 @@ export interface TabelaSolicitacoes extends ColunasDadosPessoais, ColunasConsent
     convite_id: string | null; // convite de consultor…
     convite_geral_id: string | null; // …ou link geral da ELEV (exatamente um dos dois)
     indicador_id: string | null; // nulo no link geral até o admin escolher na aprovação
+    /** link geral: quem a pessoa disse que passou o link (texto livre, só para orientar o admin) */
+    quem_indicou: string | null;
     /** sempre "usuario" desde o perfil único (a coluna fica para os cadastros antigos) */
     perfil_solicitado: "usuario";
     documento_id: string;

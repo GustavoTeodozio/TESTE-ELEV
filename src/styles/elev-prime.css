@@ -1886,60 +1886,6 @@ button.elev-login-link:focus-visible {
     color: var(--elev-on-gold);
     font-weight: 700;
 }
-.elev-arvore,
-.elev-arvore ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-.elev-arvore ul {
-    margin-left: 18px;
-    padding-left: 14px;
-    border-left: 1px dashed var(--elev-border);
-}
-.elev-no {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 6px;
-    border-radius: 10px;
-}
-.elev-no:hover {
-    background: var(--surface-hover);
-}
-.elev-no-alternar,
-.elev-no-folha {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-}
-.elev-no-alternar {
-    border: 1px solid var(--elev-border);
-    border-radius: 8px;
-    background: transparent;
-    color: var(--elev-text);
-    cursor: pointer;
-}
-.elev-no-alternar:focus-visible {
-    outline: 2px solid var(--elev-gold-strong);
-    outline-offset: 2px;
-}
-.elev-no-folha::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--elev-muted);
-}
-.elev-no-nome {
-    font-weight: 500;
-}
-.elev-no-qtd {
-    font-size: 12.5px;
-}
 
 /* administração */
 .elev-abas.p-tabview .p-tabview-nav,
@@ -2010,13 +1956,6 @@ button.elev-login-link:focus-visible {
         grid-template-columns: 1fr;
     }
 }
-@media (pointer: coarse), (max-width: 1024px) {
-    .elev-no-alternar,
-    .elev-no-folha {
-        width: 44px;
-        height: 44px;
-    }
-}
 .elev-table .p-datatable-wrapper {
     overflow-x: auto;
 }
@@ -2028,6 +1967,14 @@ button.elev-login-link:focus-visible {
     .elev-table.p-datatable-responsive-stack .p-datatable-tbody > tr > td {
         white-space: normal;
     }
+}
+
+/* cadastro pelo link geral: "Quem te indicou?" logo abaixo dos dados pessoais */
+.elev-quem-indicou {
+    margin-top: 18px;
+}
+.elev-quem-indicou small {
+    display: block;
 }
 
 /* aceite do aviso de privacidade */

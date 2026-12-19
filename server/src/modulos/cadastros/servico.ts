@@ -25,6 +25,16 @@ const MENSAGEM_BARRADO: Record<MotivoBarrado, string> = {
     cpf_e_email_de_contas_diferentes: "Este CPF e este e-mail já estão em contas diferentes na ELEV. Confira os dados ou fale com quem te convidou.",
 };
 
+/** Link geral: "Quem te indicou?" é opcional e livre (nome ou e-mail). Não liga a conta a ninguém: só orienta o admin. */
+const EsquemaQuemIndicou = z.object({
+    quemIndicou: z
+        .string()
+        .trim()
+        .max(120, "Use no máximo 120 caracteres.")
+        .optional()
+        .transform((v) => (v ? v : null)),
+});
+
 const LIMITE_EXCEDIDO = "Recebemos muitos cadastros deste endereço ou deste link hoje. Tente de novo amanhã ou fale com quem te convidou.";
 
 /** Limite de envios do formulário (com ou sem erro), checado antes de ler o arquivo. */
@@ -48,9 +58,11 @@ export const enviarCadastroPorConvite = async (
 ) => {
     const convite = await validarConvite(ctx.db, codigo);
     const { dados, documento } = validarFormularioComDocumento(
-        () => validar(EsquemaDadosPessoais.extend(EsquemaConsentimentoTitular.shape), campos),
+        () => validar(EsquemaDadosPessoais.extend(EsquemaConsentimentoTitular.shape).extend(EsquemaQuemIndicou.shape), campos),
         arquivo,
     );
+    // no link de uma pessoa o indicador já vem do convite: o campo nem aparece e é ignorado
+    const quemIndicou = convite.origem === "geral" ? dados.quemIndicou : null;
     // limites de cadastros por IP e por link (contam também os duplicados, para a resposta não variar)
     await consumirLimite(ctx.db, `cadastro-ip:${origem.ip}`, ctx.config.LIMITE_CADASTROS_IP_DIA, DIA, LIMITE_EXCEDIDO);
     const limiteDoLink = convite.origem === "geral" ? ctx.config.LIMITE_CADASTROS_GERAL_DIA : ctx.config.LIMITE_CADASTROS_CONVITE_DIA;
@@ -104,6 +116,7 @@ export const enviarCadastroPorConvite = async (
                     convite_id: convite.origem === "consultor" ? convite.id : null,
                     convite_geral_id: convite.origem === "geral" ? convite.id : null,
                     indicador_id: convite.indicador_id, // quem convidou vem do convite, nunca do formulário (link geral: o admin dono do link)
+                    quem_indicou: quemIndicou,
                     perfil_solicitado: "usuario", // perfil único: o cadastro não pergunta mais "investir ou ser consultor"
                     ...paraColunas(dados),
                     cpf: dados.cpf,
@@ -152,6 +165,7 @@ export const listarSolicitacoes = (ctx: Contexto, status: StatusSolicitacao | "t
             "s.documento_id as documentoId",
             "s.indicador_id as indicadorId",
             nomeNaRedeSql("i").as("indicadorNome"),
+            "s.quem_indicou as quemIndicou",
             sql<"convite" | "link_geral">`case when s.convite_geral_id is null then 'convite' else 'link_geral' end`.as("origem"),
             "s.usuario_id as usuarioId",
             "s.motivo_recusa as motivoRecusa",
