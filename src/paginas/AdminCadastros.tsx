@@ -767,6 +767,7 @@ const NovaConta = ({ indicadores, onFechar, onCriada }: { indicadores: Conta[]; 
     const [erro, setErro] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
     const [link, setLink] = useState<string | null>(null);
+    const [acesso, setAcesso] = useState<{ emailEnviado: boolean; emailFalhou: boolean } | null>(null);
     const [admin, setAdmin] = useState({ nome: "", email: "", senha: "" });
     const [adminCriado, setAdminCriado] = useState<string | null>(null);
 
@@ -781,8 +782,13 @@ const NovaConta = ({ indicadores, onFechar, onCriada }: { indicadores: Conta[]; 
                 await api("POST", "/admin/administradores", admin);
                 setAdminCriado(admin.email.trim().toLowerCase());
             } else {
-                const r = await api<{ linkDefinirSenha: string }>("POST", "/admin/contas", montarFormulario(dados, documento, { perfil, indicadorId: indicadorId ?? "", consentimentoDeclarado: declarado ? "true" : "" }));
+                const r = await api<{ linkDefinirSenha: string | null; emailEnviado?: boolean; emailFalhou?: boolean }>(
+                    "POST",
+                    "/admin/contas",
+                    montarFormulario(dados, documento, { perfil, indicadorId: indicadorId ?? "", consentimentoDeclarado: declarado ? "true" : "" }),
+                );
                 setLink(r.linkDefinirSenha);
+                setAcesso({ emailEnviado: !!r.emailEnviado, emailFalhou: !!r.emailFalhou });
             }
             onCriada();
         } catch (err) {
@@ -804,10 +810,21 @@ const NovaConta = ({ indicadores, onFechar, onCriada }: { indicadores: Conta[]; 
                         <Button type="button" label="Fechar" className="elev-btn-light" onClick={onFechar} />
                     </div>
                 </div>
-            ) : link ? (
+            ) : acesso ? (
                 <div role="status">
                     <Message severity="success" text="Conta criada e ativa." className="elev-msg-bloco" />
-                    <LinkSenha link={link} nome={dados.nome} email={dados.email.trim().toLowerCase()} />
+                    {acesso.emailEnviado && (
+                        <p className="elev-aporte-feito">
+                            <i className="pi pi-envelope" aria-hidden="true" /> Login e senha provisória enviados para <strong>{dados.email.trim().toLowerCase()}</strong>. No primeiro acesso, a pessoa cria a própria senha.
+                        </p>
+                    )}
+                    {acesso.emailFalhou && <Message severity="warn" text="Não foi possível enviar o e-mail com o acesso. Repasse o link abaixo para a pessoa criar a senha." className="elev-msg-bloco" />}
+                    {link && <LinkSenha link={link} nome={dados.nome} email={dados.email.trim().toLowerCase()} />}
+                    {acesso.emailEnviado && (
+                        <div className="elev-botoes">
+                            <Button type="button" label="Fechar" className="elev-btn-light" onClick={onFechar} />
+                        </div>
+                    )}
                 </div>
             ) : (
                 <form onSubmit={salvar} noValidate>

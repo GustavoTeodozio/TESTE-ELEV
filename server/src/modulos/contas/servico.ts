@@ -129,7 +129,10 @@ export const criarContaManual = async (ctx: Contexto, ator: UsuarioSessao, campo
         if (ehViolacaoUnica(e)) throw conflito("conta_existente", "Já existe uma conta com este CPF ou e-mail.");
         throw e;
     }
-    return { contaId: id, linkDefinirSenha: await gerarLinkSenha(ctx, id) };
+    // com e-mail ligado, a pessoa recebe login e senha provisória, como na aprovação; se falhar, o admin recebe o link
+    const emailEnviado = await enviarAcessoPorEmail(ctx, ator, { id, nome: dados.nome, email: dados.email });
+    if (emailEnviado) return { contaId: id, emailEnviado: true, emailFalhou: false, linkDefinirSenha: null };
+    return { contaId: id, emailEnviado: false, emailFalhou: !!ctx.correio, linkDefinirSenha: await gerarLinkSenha(ctx, id) };
 };
 
 const EsquemaNovoAdministrador = z.object({

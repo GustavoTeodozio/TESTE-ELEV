@@ -30,10 +30,12 @@ const cadastrarEAprovar = async (nome: string, base9: string, email: string) => 
 beforeAll(async () => {
     t = await criarAppTeste({ extras: { correio: falso.correio } });
     adm = await t.anon.entrar(ADMIN.email, ADMIN.senha);
-    // a dona do link já tem conta (criada pelo admin: o acesso dela continua pelo link de criar senha)
-    const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Lia Link", gerarCpf("626727828"), "lia@teste.local"), perfil: "usuario" }, documentoTeste());
-    await t.anon.post("/api/auth/senha", { token: tokenDoLink(c.corpo.linkDefinirSenha), senha: SENHA });
-    link = (await (await t.anon.entrar("lia@teste.local", SENHA)).get("/api/equipe/links")).corpo.link;
+    // a dona do link já tem conta, criada pelo admin: entra com a senha do e-mail e troca pela dela
+    await adm.formulario("/api/admin/contas", { ...dadosPessoais("Lia Link", gerarCpf("626727828"), "lia@teste.local"), perfil: "usuario" }, documentoTeste());
+    const provisoria = senhaDoEmail(falso.enviadas.find((m) => m.para === "lia@teste.local")!);
+    const lia = await t.anon.entrar("lia@teste.local", provisoria);
+    await lia.post("/api/conta/senha", { senhaAtual: provisoria, novaSenha: SENHA });
+    link = (await lia.get("/api/equipe/links")).corpo.link;
 });
 afterAll(() => t.fechar());
 
@@ -70,7 +72,9 @@ describe("Acesso por e-mail na aprovação do cadastro pelo link", () => {
     });
 
     it("a senha não fica aberta em lugar nenhum: nem na resposta nem na auditoria", async () => {
-        const auditoria = await t.db.selectFrom("auditoria").selectAll().where("acao", "=", "acesso.email_enviado").execute();
+        const todas = await t.db.selectFrom("auditoria").selectAll().where("acao", "=", "acesso.email_enviado").execute();
+        expect(JSON.stringify(todas)).not.toContain(senhaProvisoria);
+        const auditoria = todas.filter((a) => String(a.detalhes).includes("rui@teste.local"));
         expect(auditoria).toHaveLength(1);
         expect(JSON.stringify(auditoria)).not.toContain(senhaProvisoria);
         const conta = await t.db.selectFrom("usuarios").select(["senha_hash", "trocar_senha"]).where("email", "=", "rui@teste.local").executeTakeFirstOrThrow();
@@ -130,11 +134,29 @@ describe("Acesso por e-mail na aprovação do cadastro pelo link", () => {
         }
     });
 
-    it("conta criada à mão pelo admin continua com o link de criar senha (o e-mail é só para o cadastro pelo link)", async () => {
+    it("conta criada à mão pelo admin também recebe login e senha provisória por e-mail", async () => {
         const antes = falso.enviadas.length;
         const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Tito Manual", gerarCpf("656757858"), "tito@teste.local"), perfil: "usuario" }, documentoTeste());
-        expect(c.corpo.linkDefinirSenha).toMatch(/\/definir-senha\?token=/);
-        expect(falso.enviadas).toHaveLength(antes);
+        expect(c.status).toBe(201);
+        expect(c.corpo).toMatchObject({ emailEnviado: true, emailFalhou: false, linkDefinirSenha: null });
+        expect(falso.enviadas).toHaveLength(antes + 1);
+        const msg = falso.enviadas.at(-1)!;
+        expect(msg.para).toBe("tito@teste.local");
+        const senha = senhaDoEmail(msg);
+        const login = await t.anon.post("/api/auth/login", { email: "tito@teste.local", senha });
+        expect(login.corpo.usuario.trocarSenha).toBe(true);
+    });
+
+    it("conta criada à mão: se o e-mail falhar, o admin recebe o link de criar senha", async () => {
+        falso.falhar = true;
+        try {
+            const c = await adm.formulario("/api/admin/contas", { ...dadosPessoais("Lu Manual", gerarCpf("767868969"), "lu@teste.local"), perfil: "usuario" }, documentoTeste());
+            expect(c.status).toBe(201);
+            expect(c.corpo).toMatchObject({ emailEnviado: false, emailFalhou: true });
+            expect(c.corpo.linkDefinirSenha).toMatch(/\/definir-senha\?token=/);
+        } finally {
+            falso.falhar = false;
+        }
     });
 });
 
