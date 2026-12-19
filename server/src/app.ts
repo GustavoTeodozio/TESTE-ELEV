@@ -19,14 +19,34 @@ import { rotasSaques } from "./modulos/saques/rotas";
 import { TAMANHO_MAX_DOCUMENTO } from "./shared/arquivo";
 import { ErroApp } from "./shared/erros";
 
+/** Redes internas (Docker, Easypanel): só endereços que não vêm da internet podem repassar o IP de quem acessa. */
+export const REDES_INTERNAS = "loopback,linklocal,uniquelocal";
+
+/** O que o Fastify recebe em trustProxy: "auto" vira as redes internas em produção e nada fora dela. */
+export const proxyConfiavel = (config: Contexto["config"]): boolean | string =>
+    // número (quantos proxies) também é aceito pelo Fastify; o tipo dele não declara, daí o "as"
+    config.TRUST_PROXY === "auto" ? (config.NODE_ENV === "production" ? REDES_INTERNAS : false) : (config.TRUST_PROXY as boolean | string);
+
 /** Monta o servidor com as dependências recebidas (o mesmo app roda em produção e nos testes). */
 export const construirApp = async (ctx: Contexto, opcoes: { log?: boolean } = {}) => {
     const app = Fastify({
         logger: (opcoes.log ?? ctx.config.NODE_ENV === "development") ? { level: "info" } : false,
         bodyLimit: 1024 * 1024,
         // só confia em X-Forwarded-For quando há proxy conhecido à frente (senão o IP dos limites seria forjável)
-        trustProxy: ctx.config.TRUST_PROXY as boolean | string, // número = quantos proxies (o Fastify aceita)
+        trustProxy: proxyConfiavel(ctx.config), // número = quantos proxies (o Fastify aceita)
     });
+
+    // atrás de proxy sem confiar nele, todos teriam o mesmo IP: avisa uma vez no log (não bloqueia nada)
+    let avisouProxy = false;
+    if (proxyConfiavel(ctx.config) === false) {
+        app.addHook("onRequest", async (req) => {
+            if (avisouProxy || !req.headers["x-forwarded-for"]) return;
+            avisouProxy = true;
+            console.warn(
+                "Aviso: a API recebe X-Forwarded-For mas TRUST_PROXY=false. Todos os usuários parecem vir do mesmo IP e os limites de login e cadastro valem para todos juntos. Use TRUST_PROXY=auto.",
+            );
+        });
+    }
 
     // cabeçalhos de segurança: a API só devolve JSON e arquivos, então a CSP é a mais fechada possível
     await app.register(helmet, {

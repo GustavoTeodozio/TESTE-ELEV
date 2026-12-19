@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "primereact/button";
 import { Checkbox } from "primereact/checkbox";
 import { Column } from "primereact/column";
@@ -237,23 +237,61 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
             setEmMassa(null);
         }
     };
-    const enviarATodos = async () => {
-        if (!window.confirm(`Enviar o e-mail de criar ou redefinir a senha para ${investidores.length === 1 ? "1 investidor ativo" : `os ${investidores.length} investidores ativos`}? O link vale por 72 horas. Quem já tem senha continua com ela até usar o link.`)) return;
+    // "Enviar acesso a todos" roda em segundo plano no servidor: aqui só acompanhamos o andamento
+    type EnvioMassa = { iniciadoEm: string; terminadoEm: string | null; total: number; enviados: number; falhas: { nome: string; email: string }[] };
+    const [envio, setEnvio] = useState<EnvioMassa | null>(null);
+    const acompanhar = useRef<number | null>(null);
+    const pararDeAcompanhar = () => {
+        if (acompanhar.current) window.clearInterval(acompanhar.current);
+        acompanhar.current = null;
+    };
+    const mostrarEnvio = (e: EnvioMassa | null) => {
+        setEnvio(e);
+        if (!e) return;
+        if (!e.terminadoEm) return;
+        pararDeAcompanhar();
+        setEmMassa(null);
+        setFalhasEnvio(e.falhas);
+        setAvisoContas({
+            sev: e.falhas.length ? "error" : "success",
+            texto: `${e.enviados === 1 ? "1 e-mail enviado" : `${e.enviados} e-mails enviados`}${e.falhas.length ? `; ${e.falhas.length} não foram enviados (lista abaixo). Para esses, use o botão da chave.` : "."}`,
+        });
+    };
+    const comecarAcompanhar = () => {
+        pararDeAcompanhar();
         setEmMassa("acesso");
+        acompanhar.current = window.setInterval(() => {
+            void api<{ envio: EnvioMassa | null }>("GET", "/admin/contas/enviar-acesso-todos")
+                .then((r) => mostrarEnvio(r.envio))
+                .catch(() => {});
+        }, 2000);
+    };
+    useEffect(() => {
+        // abriu a tela com um envio em andamento (ex.: recarregou a página): continua mostrando o andamento
+        void api<{ envio: EnvioMassa | null }>("GET", "/admin/contas/enviar-acesso-todos")
+            .then((r) => {
+                if (r.envio && !r.envio.terminadoEm) {
+                    setEnvio(r.envio);
+                    comecarAcompanhar();
+                }
+            })
+            .catch(() => {});
+        return pararDeAcompanhar;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    const enviarATodos = async () => {
+        if (!window.confirm(`Enviar o e-mail de criar ou redefinir a senha para ${investidores.length === 1 ? "1 investidor ativo" : `os ${investidores.length} investidores ativos`}? Os e-mails saem aos poucos (cerca de 20 por minuto) e o link vale por 72 horas. Quem já tem senha continua com ela até usar o link.`)) return;
         setFalhasEnvio([]);
+        setAvisoContas(null);
         try {
-            const r = await api<{ enviados: number; falhas: { nome: string; email: string }[] }>("POST", "/admin/contas/enviar-acesso-todos", {});
-            setFalhasEnvio(r.falhas);
-            setAvisoContas({
-                sev: r.falhas.length ? "error" : "success",
-                texto: `${r.enviados === 1 ? "1 e-mail enviado" : `${r.enviados} e-mails enviados`}${r.falhas.length ? `; ${r.falhas.length} não foram enviados (lista abaixo). Para esses, use o botão da chave.` : "."}`,
-            });
+            const r = await api<EnvioMassa>("POST", "/admin/contas/enviar-acesso-todos", {});
+            setEnvio(r);
+            comecarAcompanhar();
         } catch (e) {
-            setAvisoContas({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível enviar os e-mails." });
-        } finally {
-            setEmMassa(null);
+            setAvisoContas({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível começar o envio dos e-mails." });
         }
     };
+    const envioAndamento = envio && !envio.terminadoEm ? envio : null;
 
     const gerarLink = async (c: Conta) => {
         const r = await api<{ linkDefinirSenha: string }>("POST", `/admin/contas/${c.id}/link-senha`);
@@ -346,6 +384,11 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                                 onClick={() => void enviarATodos()}
                             />
                         </div>
+                        {envioAndamento && (
+                            <p className="elev-envio-andamento" role="status">
+                                <i className="pi pi-spin pi-spinner" aria-hidden="true" /> Enviando e-mails: {envioAndamento.enviados + envioAndamento.falhas.length} de {envioAndamento.total}. Pode sair desta tela: o envio continua no servidor.
+                            </p>
+                        )}
                         {avisoContas && <Message severity={avisoContas.sev} text={avisoContas.texto} className="elev-msg-bloco" role="status" />}
                         {falhasEnvio.length > 0 && (
                             <ul className="elev-lista-falhas" aria-label="E-mails não enviados">

@@ -22,10 +22,15 @@ const Esquema = z.object({
     ADMIN_SENHA: z.string().min(10, "ADMIN_SENHA precisa de ao menos 10 caracteres").optional(),
     ADMIN_NOME: z.string().default("Administrador"),
 
-    /** Proxies confiáveis à frente da API (para ler o IP real do X-Forwarded-For). Sem proxy: false (padrão). */
+    /**
+     * Proxies confiáveis à frente da API (para ler o IP real do X-Forwarded-For).
+     * "auto" (padrão): em produção confia só nos endereços de rede interna (o proxy do Easypanel e o nginx do frontend);
+     * fora de produção, em nenhum. Com false atrás de proxy, todo mundo parece vir do mesmo IP e os limites de login
+     * e de cadastro por IP passam a valer para todos juntos.
+     */
     TRUST_PROXY: z
         .string()
-        .default("false")
+        .default("auto")
         .transform((v) => (v === "true" ? true : v === "false" ? false : /^\d+$/.test(v) ? Number(v) : v)),
     /** Outras origens (além de APP_URL) que podem chamar a API pelo navegador, separadas por vírgula. */
     CORS_ORIGENS: z.string().default(""),
@@ -62,6 +67,8 @@ const Esquema = z.object({
     /** Quem aparece como remetente. Vazio: o próprio SMTP_USUARIO. */
     EMAIL_REMETENTE: z.string().optional(),
     EMAIL_NOME: z.string().default("ELEV Invest"),
+    /** Pausa entre um e-mail e outro no "Enviar acesso a todos" (3 s = 20 por minuto), para não estourar o limite do provedor. */
+    EMAIL_INTERVALO_MS: z.coerce.number().int().min(0).default(3000),
 
     /** Limites de tentativas (guardados no banco, valem para todas as instâncias). */
     LIMITE_LOGIN_FALHAS: z.coerce.number().int().positive().default(8), // por e-mail + IP, em 15 min

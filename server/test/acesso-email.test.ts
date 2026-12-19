@@ -168,12 +168,25 @@ describe("Ações em massa do admin em Contas", () => {
         expect((await adm.post("/api/admin/contas/liberar-comissao-todas", {})).corpo.liberadas).toBe(0);
     });
 
-    it("manda a todos os investidores ativos o link de criar senha; quem já tem senha segue entrando com ela; falha não para os outros", async () => {
+    /** Inicia o envio em segundo plano e espera terminar, como a tela faz. */
+    const enviarATodos = async () => {
+        const inicio = await adm.post("/api/admin/contas/enviar-acesso-todos", {});
+        expect(inicio.status, JSON.stringify(inicio.corpo)).toBe(202);
+        expect(inicio.corpo).toMatchObject({ terminadoEm: null, total: expect.any(Number) });
+        for (let i = 0; i < 200; i++) {
+            const { envio } = (await adm.get("/api/admin/contas/enviar-acesso-todos")).corpo;
+            if (envio?.terminadoEm) return envio;
+            await new Promise((ok) => setTimeout(ok, 20));
+        }
+        throw new Error("o envio não terminou");
+    };
+
+    it("manda a todos os investidores ativos o link de criar senha, em segundo plano; quem já tem senha segue entrando com ela; falha não para os outros", async () => {
+        expect((await adm.get("/api/admin/contas/enviar-acesso-todos")).corpo.envio).toBeNull();
         const contas = (await adm.get("/api/admin/contas")).corpo.itens.filter((c: any) => c.perfil === "usuario" && c.status === "ativo");
         const antes = falso.enviadas.length;
-        const r = await adm.post("/api/admin/contas/enviar-acesso-todos", {});
-        expect(r.status, JSON.stringify(r.corpo)).toBe(200);
-        expect(r.corpo).toEqual({ enviados: contas.length, falhas: [] });
+        const envio = await enviarATodos();
+        expect(envio).toMatchObject({ total: contas.length, enviados: contas.length, falhas: [] });
         const novas = falso.enviadas.slice(antes);
         expect(novas.map((m) => m.para).sort()).toEqual(contas.map((c: any) => c.email).sort());
         const daLia = novas.find((m) => m.para === "lia@teste.local")!;
@@ -185,9 +198,13 @@ describe("Ações em massa do admin em Contas", () => {
         expect((await t.anon.post("/api/auth/login", { email: "lia@teste.local", senha: "senha-nova-456" })).status).toBe(200);
 
         falso.falhar = true;
-        const comFalha = await adm.post("/api/admin/contas/enviar-acesso-todos", {});
+        const comFalha = await enviarATodos();
         falso.falhar = false;
-        expect(comFalha.corpo.enviados).toBe(0);
-        expect(comFalha.corpo.falhas).toHaveLength(contas.length);
+        expect(comFalha.enviados).toBe(0);
+        expect(comFalha.falhas).toHaveLength(contas.length);
+
+        const lia = await t.anon.entrar("lia@teste.local", "senha-nova-456");
+        expect((await lia.post("/api/admin/contas/enviar-acesso-todos", {})).status).toBe(403);
+        expect((await lia.get("/api/admin/contas/enviar-acesso-todos")).status).toBe(403);
     });
 });

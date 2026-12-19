@@ -3216,3 +3216,123 @@ a.p-button.elev-envio-link {
     color: var(--elev-text-2);
     font-size: 14px;
 }
+.elev-envio-andamento {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    color: var(--elev-text-2);
+}
+
+/* ======================================================================
+   Árvore da rede cresce para baixo (pedido de 18/12): no computador e no tablet, cada nível fica
+   embaixo de quem indicou, recuado, como no celular. Nunca lado a lado (o organograma crescia para os lados).
+   Seletores com .elev-org-conteudo para valer sobre as regras antigas do organograma.
+   ====================================================================== */
+@media (min-width: 761px) {
+    .elev-org {
+        overflow-x: visible;
+        padding: 4px 0 8px;
+    }
+    .elev-org .elev-org-conteudo {
+        display: block;
+        width: auto;
+        min-width: 0;
+    }
+    .elev-org .elev-org-conteudo .elev-rede-raiz {
+        display: inline-flex;
+        margin: 0;
+    }
+    .elev-org .elev-org-conteudo .elev-arvore,
+    .elev-org .elev-org-conteudo .elev-arvore ul {
+        display: block;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    /* cada nível recuado: a linha vertical desce do meio do cartão de quem indicou */
+    .elev-org.tem-raiz .elev-org-conteudo .elev-arvore,
+    .elev-org .elev-org-conteudo .elev-arvore ul {
+        margin-left: 28px;
+    }
+    .elev-org .elev-org-conteudo .elev-arvore::before,
+    .elev-org .elev-org-conteudo .elev-arvore ul::before {
+        content: none;
+    }
+    .elev-org .elev-org-conteudo .elev-arvore li {
+        display: block;
+        position: relative;
+        padding: 10px 0 0 30px;
+    }
+    .elev-org .elev-org-conteudo .elev-arvore li::before,
+    .elev-org .elev-org-conteudo .elev-arvore li::after {
+        content: "";
+        display: block;
+        position: absolute;
+        left: 0;
+        right: auto;
+        border: 0;
+        border-radius: 0;
+    }
+    /* linha vertical que liga os irmãos; no último, para no cotovelo */
+    .elev-org .elev-org-conteudo .elev-arvore li::before {
+        top: 0;
+        bottom: 0;
+        width: 0;
+        height: auto;
+        border-left: 2px solid rgba(250, 210, 106, 0.45);
+    }
+    .elev-org .elev-org-conteudo .elev-arvore li:last-child::before {
+        bottom: auto;
+        height: 41px;
+        border-bottom-left-radius: 10px;
+    }
+    /* cotovelo até o cartão (na altura do avatar) */
+    .elev-org .elev-org-conteudo .elev-arvore li::after {
+        top: 40px;
+        width: 28px;
+        height: 0;
+        border-top: 2px solid rgba(250, 210, 106, 0.45);
+    }
+    .elev-org:not(.tem-raiz) .elev-org-conteudo .elev-arvore > li {
+        padding-left: 0;
+    }
+    .elev-org:not(.tem-raiz) .elev-org-conteudo .elev-arvore > li::before,
+    .elev-org:not(.tem-raiz) .elev-org-conteudo .elev-arvore > li::after {
+        display: none;
+    }
+    .elev-org .elev-org-conteudo .elev-no {
+        width: min(340px, 100%);
+    }
+    /* botão de abrir/fechar dentro do cartão, à direita (não ocupa espaço embaixo) */
+    .elev-org .elev-org-conteudo .elev-no:has(> .elev-no-alternar) {
+        padding-right: 56px;
+        padding-bottom: 12px;
+    }
+    .elev-org .elev-org-conteudo .elev-no-alternar {
+        position: absolute;
+        left: auto;
+        right: 12px;
+        top: auto;
+        bottom: 10px;
+        transform: none;
+        width: 34px;
+        height: 34px;
+    }
+    .elev-org .elev-org-conteudo .elev-no-alternar .pi-chevron-right {
+        transform: none;
+    }
+    .elev-org .elev-org-conteudo .elev-no-alternar .pi-chevron-down {
+        transform: none;
+    }
+}
+@media (min-width: 761px) and (pointer: coarse), (min-width: 761px) and (max-width: 1024px) {
+    .elev-org .elev-org-conteudo .elev-no-alternar {
+        width: 44px;
+        height: 44px;
+        bottom: 6px;
+    }
+    .elev-org .elev-org-conteudo .elev-no:has(> .elev-no-alternar) {
+        padding-right: 66px;
+    }
+}

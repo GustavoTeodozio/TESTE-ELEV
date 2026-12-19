@@ -15,7 +15,9 @@ FROM node:24-slim
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3333 DB_PATH=/data/elev.sqlite STORAGE_DIR=/data/privado
+# UV_THREADPOOL_SIZE: quantas senhas o servidor confere ao mesmo tempo no login (o padrão do Node é 4).
+# Cada conferência usa ~16 MB por alguns milissegundos: 8 em paralelo cabem folgado e aproveitam servidores com mais núcleos.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3333 DB_PATH=/data/elev.sqlite STORAGE_DIR=/data/privado UV_THREADPOOL_SIZE=8
 RUN mkdir -p /data
 EXPOSE 3333
 CMD ["npm", "start"]

@@ -26,6 +26,7 @@ export const criarAppTeste = async (opcoes: { env?: Record<string, string>; extr
         LIMITE_CADASTROS_IP_DIA: "1000",
         LIMITE_CADASTRO_TENTATIVAS_IP_HORA: "1000",
         LIMITE_CADASTROS_CONVITE_DIA: "1000",
+        EMAIL_INTERVALO_MS: "0", // sem pausa entre e-mails nos testes
         ...env,
     });
     const db = process.env.TESTE_BANCO === "postgres" ? await criarDbPostgresTeste() : criarDb(":memory:");
