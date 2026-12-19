@@ -2988,98 +2988,171 @@ a.p-button.elev-envio-link {
 
 
 /* ======================================================================
-   Árvore da rede (Minha equipe e Rede completa): o mesmo formato em todos os tamanhos.
-   Cada pessoa fica embaixo de quem indicou, recuada, ligada por uma linha dourada que sai debaixo do avatar.
-   O cartão é uma grade: avatar à esquerda; nome, nível e status no meio; ponto de status e botão de abrir à direita.
-   Todos os cartões terminam na mesma borda direita. (Refeito em 18/12/2026: as regras antigas de organograma,
-   de cartão deitado e de "cresce para baixo" brigavam entre si e quebravam a árvore no celular.)
+   Árvore da rede (Minha equipe e Rede completa) como organograma (pedido de 19/12/2026):
+   a ELEV (ou "Você") no topo e, embaixo de cada pessoa, quem ela indicou, abrindo para os dois lados,
+   tudo ligado por linhas douradas. A árvore pode ficar mais larga que a tela: ela rola de lado dentro
+   da área .elev-org-palco (arrastar, setas, zoom e "ajustar à tela", em PalcoArvore no Equipe.tsx).
+   O botão de abrir os indicados fica dentro do cartão (na versão antiga ele encavalava nas linhas).
    ====================================================================== */
 .elev-org {
-    --arvore-recuo: 32px; /* da borda do cartão até o meio do avatar: de onde desce a linha */
-    --arvore-galho: 18px; /* linha horizontal até o cartão de baixo */
-    --arvore-cotovelo: 40px; /* altura do meio do avatar, contando o espaço acima do cartão */
-    padding: 4px 0 8px;
+    --org-v: 26px; /* altura de cada trecho de linha entre um nível e outro */
+    --org-cor: rgba(250, 210, 106, 0.5);
+}
+.elev-org-ferramentas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin: 0 0 8px;
+}
+.elev-org-ferramentas .p-button.elev-org-zoom {
+    width: 36px;
+    height: 36px;
+    color: var(--elev-text);
+}
+.elev-org-ferramentas .p-button.elev-org-ajustar {
+    padding: 6px 12px;
+    color: var(--elev-text-2);
+    font-size: 13px;
+}
+.elev-org-ferramentas .p-button.elev-org-zoom-valor {
+    min-width: 56px;
+    padding: 6px 8px;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--elev-text-2);
+    font-variant-numeric: tabular-nums;
+}
+.elev-org-palco {
+    overflow-x: auto;
+    overflow-y: hidden; /* cresce para baixo com a página; só rola de lado */
+    padding: 20px 16px 24px;
+    border: 1px solid var(--elev-border);
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.18);
+    cursor: grab;
+    overscroll-behavior: contain;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.elev-org-palco:active {
+    cursor: grabbing;
+}
+.elev-org-palco:focus-visible {
+    outline: 2px solid var(--elev-gold);
+    outline-offset: 2px;
 }
 .elev-org-conteudo {
-    max-width: 560px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: max-content;
+    margin: 0 auto;
 }
 .elev-org .elev-rede-raiz {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 12px;
-    max-width: 100%;
     margin: 0;
-    padding: 12px 18px 12px 14px;
+    padding: 12px 20px 12px 14px;
     border-radius: 16px;
     background: var(--elev-gold-bg);
     border: 1px solid rgba(250, 210, 106, 0.45);
     box-shadow: 0 0 30px rgba(250, 210, 106, 0.12);
+    white-space: nowrap;
 }
+
+/* linhas do organograma */
 .elev-org .elev-arvore,
 .elev-org .elev-arvore ul {
+    position: relative;
+    display: flex;
+    justify-content: center;
     list-style: none;
     margin: 0;
-    padding: 0;
+    padding: var(--org-v) 0 0;
     border: 0;
 }
-.elev-org.tem-raiz .elev-arvore,
-.elev-org .elev-arvore ul {
-    margin-left: var(--arvore-recuo);
+/* trecho que desce de quem indicou até a linha dos indicados */
+.elev-org.tem-raiz .elev-arvore::before,
+.elev-org .elev-arvore ul::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: var(--org-v);
+    border-left: 2px solid var(--org-cor);
+}
+.elev-org:not(.tem-raiz) .elev-arvore {
+    padding-top: 0;
 }
 .elev-org .elev-arvore li {
     position: relative;
-    padding: 10px 0 0 var(--arvore-galho);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--org-v) 8px 0;
 }
+/* linha horizontal que liga os irmãos e o trecho que desce até cada cartão */
 .elev-org .elev-arvore li::before,
 .elev-org .elev-arvore li::after {
     content: "";
     position: absolute;
-    left: 0;
-    pointer-events: none;
-}
-/* linha que desce ligando os irmãos; no último, para no cotovelo */
-.elev-org .elev-arvore li::before {
     top: 0;
-    bottom: 0;
-    border-left: 2px solid rgba(250, 210, 106, 0.45);
+    width: 50%;
+    height: var(--org-v);
+    border-top: 2px solid var(--org-cor);
+}
+.elev-org .elev-arvore li::before {
+    right: 50%;
+}
+.elev-org .elev-arvore li::after {
+    left: 50%;
+    border-left: 2px solid var(--org-cor);
+}
+.elev-org .elev-arvore li:first-child::before,
+.elev-org .elev-arvore li:last-child::after {
+    border: 0;
 }
 .elev-org .elev-arvore li:last-child::before {
-    bottom: auto;
-    height: var(--arvore-cotovelo);
+    border-right: 2px solid var(--org-cor);
+    border-top-right-radius: 12px;
 }
-/* cotovelo até o cartão, na altura do avatar */
-.elev-org .elev-arvore li::after {
-    top: var(--arvore-cotovelo);
-    width: var(--arvore-galho);
-    border-top: 2px solid rgba(250, 210, 106, 0.45);
+.elev-org .elev-arvore li:first-child::after {
+    border-top-left-radius: 12px;
+}
+/* filho único: a linha desce reta, sem trecho horizontal */
+.elev-org .elev-arvore li:only-child {
+    padding-top: 0;
+}
+.elev-org .elev-arvore li:only-child::before,
+.elev-org .elev-arvore li:only-child::after {
+    content: none;
 }
 .elev-org:not(.tem-raiz) .elev-arvore > li {
-    padding-left: 0;
+    padding-top: 0;
 }
 .elev-org:not(.tem-raiz) .elev-arvore > li::before,
 .elev-org:not(.tem-raiz) .elev-arvore > li::after {
     content: none;
 }
 
-/* cartão da pessoa */
+/* cartão da pessoa, em pé */
 .elev-org .elev-no {
     position: relative;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-        "avatar nome ponto"
-        "avatar meta alternar"
-        "avatar qtd alternar";
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    column-gap: 12px;
-    row-gap: 2px;
-    width: 100%;
+    gap: 4px;
+    width: 176px;
     box-sizing: border-box;
-    padding: 12px 14px;
-    border-radius: 14px;
+    padding: 14px 12px 12px;
+    border-radius: 16px;
     background: var(--elev-card-2);
     border: 1px solid rgba(var(--elev-green-rgb), 0.35);
-    text-align: left;
+    text-align: center;
 }
 .elev-org .elev-no:hover {
     border-color: rgba(250, 210, 106, 0.45);
@@ -3092,34 +3165,35 @@ a.p-button.elev-envio-link {
     border-style: dashed;
     border-color: rgba(var(--elev-azul-rgb), 0.45);
 }
+.elev-org .elev-no.is-selecionado {
+    border-style: solid;
+    border-color: rgba(250, 210, 106, 0.75);
+    background: var(--elev-gold-bg);
+}
 .elev-org .elev-no .elev-no-avatar.p-avatar {
-    grid-area: avatar;
-    align-self: start;
-    width: 36px;
-    height: 36px;
-    font-size: 13px;
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
     background: var(--elev-gold-bg);
     color: var(--elev-gold);
     border-color: rgba(250, 210, 106, 0.35);
 }
 .elev-org .elev-no .elev-no-nome {
-    grid-area: nome;
-    min-width: 0;
-    min-height: 0;
+    max-width: 100%;
     font-weight: 600;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
+    line-height: 1.25;
+    overflow-wrap: break-word;
 }
 .elev-org .elev-no .elev-no-escolher {
-    justify-self: start;
     min-height: 32px;
+    padding: 0 4px;
+    text-align: center;
 }
 .elev-org .elev-no .elev-no-meta {
-    grid-area: meta;
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 0 6px;
-    min-width: 0;
 }
 .elev-org .elev-no .elev-no-meta .p-tag {
     padding: 0;
@@ -3133,32 +3207,30 @@ a.p-button.elev-envio-link {
     margin-right: 6px;
 }
 .elev-org .elev-no .elev-no-qtd {
-    grid-area: qtd;
-    min-width: 0;
     font-size: 12.5px;
+    overflow-wrap: break-word;
 }
 .elev-org .elev-no > .elev-ponto-status {
-    grid-area: ponto;
-    justify-self: end;
-    align-self: center;
+    position: absolute;
+    top: 12px;
+    right: 12px;
 }
 .elev-org .elev-no .elev-no-folha {
     display: none;
 }
+/* abrir/fechar indicados: no pé do cartão, dentro dele */
 .elev-org .elev-no .elev-no-alternar {
-    grid-area: alternar;
-    justify-self: end;
-    align-self: end;
+    order: 10;
     display: grid;
     place-items: center;
     width: 34px;
     height: 34px;
-    margin: 0;
+    margin: 6px 0 0;
     padding: 0;
     border-radius: 999px;
     border: 1px solid rgba(250, 210, 106, 0.4);
     background: var(--elev-card);
-    color: var(--elev-text);
+    color: var(--elev-gold);
     cursor: pointer;
 }
 .elev-org .elev-no .elev-no-alternar:hover {
@@ -3168,7 +3240,14 @@ a.p-button.elev-envio-link {
     outline: 2px solid var(--elev-gold-strong);
     outline-offset: 2px;
 }
-/* no toque, o botão de abrir e o nome que abre os números têm 44px */
+/* fechado: seta para baixo (há gente embaixo); aberto: seta para cima (recolher) */
+.elev-org .elev-no .elev-no-alternar .pi-chevron-right {
+    transform: rotate(90deg);
+}
+.elev-org .elev-no .elev-no-alternar .pi-chevron-down {
+    transform: rotate(180deg);
+}
+/* no toque: alvos de 44px */
 @media (pointer: coarse), (max-width: 1024px) {
     .elev-org .elev-no .elev-no-alternar {
         width: 44px;
@@ -3177,173 +3256,34 @@ a.p-button.elev-envio-link {
     .elev-org .elev-no .elev-no-escolher {
         min-height: 44px;
     }
+    .elev-org-ferramentas .p-button.elev-org-zoom {
+        width: 44px;
+        height: 44px;
+    }
+    .elev-org-ferramentas .p-button.elev-org-ajustar,
+    .elev-org-ferramentas .p-button.elev-org-zoom-valor {
+        min-height: 44px;
+    }
 }
-/* celular: recuo menor para caberem mais níveis, cartão mais compacto */
+/* celular: cartões um pouco menores e área sem tanta margem */
 @media (max-width: 760px) {
     .elev-org {
-        --arvore-recuo: 24px;
-        --arvore-galho: 12px;
-        --arvore-cotovelo: 34px;
+        --org-v: 22px;
     }
-    .elev-org .elev-rede-raiz {
-        padding: 10px 14px 10px 8px;
+    .elev-org-palco {
+        padding: 16px 10px 20px;
+    }
+    .elev-org .elev-arvore li {
+        padding-left: 6px;
+        padding-right: 6px;
     }
     .elev-org .elev-no {
-        column-gap: 10px;
-        padding: 10px 12px 10px 10px;
+        width: 156px;
+        padding: 12px 10px 10px;
     }
     .elev-org .elev-no .elev-no-avatar.p-avatar {
-        width: 28px;
-        height: 28px;
-        font-size: 11px;
-    }
-}
-
-/* ======================================================================
-   Rede completa (admin): lista compacta, uma linha por pessoa (pedido de 18/12/2026).
-   Setinha de abrir à esquerda, avatar pequeno, nome, nível e números na mesma linha, ponto de status à direita.
-   As linhas da árvore descem do meio da setinha de quem indicou. Muita gente cabe na tela sem rolar tanto.
-   ====================================================================== */
-.elev-org.is-compacta {
-    --arvore-recuo: 20px;
-    --arvore-galho: 10px;
-    --arvore-cotovelo: 25px;
-    --arvore-vazio: 39px; /* lugar da setinha em quem não tem indicados: o tracinho atravessa até o avatar */
-}
-.elev-org.is-compacta .elev-arvore li:not(:has(> .elev-no > .elev-no-alternar))::after {
-    width: calc(var(--arvore-galho) + var(--arvore-vazio));
-}
-.elev-org.is-compacta .elev-org-conteudo {
-    max-width: none;
-}
-.elev-org.is-compacta .elev-rede-raiz {
-    padding: 8px 16px 8px 8px;
-    border-radius: 12px;
-}
-.elev-org.is-compacta .elev-arvore li {
-    padding-top: 2px;
-}
-.elev-org.is-compacta .elev-no {
-    grid-template-columns: 28px 26px minmax(0, 1fr) 64px minmax(0, 280px) 10px;
-    grid-template-areas: "alternar avatar nome meta qtd ponto";
-    column-gap: 10px;
-    padding: 6px 12px 6px 6px;
-    border-radius: 10px;
-    background: transparent;
-    border: 1px solid transparent;
-}
-.elev-org.is-compacta .elev-no:hover {
-    background: var(--elev-card-2);
-    border-color: rgba(250, 210, 106, 0.25);
-}
-.elev-org.is-compacta .elev-no.is-inativo {
-    border-color: transparent;
-}
-.elev-org.is-compacta .elev-no.is-selecionado {
-    background: var(--elev-gold-bg);
-    border-color: rgba(250, 210, 106, 0.6);
-}
-.elev-org.is-compacta .elev-no .elev-no-avatar.p-avatar {
-    align-self: center;
-    width: 26px;
-    height: 26px;
-    font-size: 10px;
-}
-.elev-org.is-compacta .elev-no .elev-no-nome {
-    font-weight: 500;
-    max-width: 100%;
-    overflow-wrap: break-word; /* nome longo quebra de linha, nunca some com reticências */
-}
-.elev-org.is-compacta .elev-no .elev-no-escolher {
-    display: block;
-    text-align: left;
-}
-/* o ponto já mostra a situação: fica só o nível */
-.elev-org.is-compacta .elev-no .elev-no-meta .p-tag + .p-tag {
-    display: none;
-}
-.elev-org.is-compacta .elev-no .elev-no-qtd {
-    text-align: right;
-    overflow-wrap: break-word;
-}
-.elev-org.is-compacta .elev-no .elev-no-alternar {
-    align-self: center;
-    justify-self: center;
-    width: 28px;
-    height: 28px;
-    border: 0;
-    background: transparent;
-    color: var(--elev-gold);
-}
-.elev-org.is-compacta .elev-no .elev-no-alternar:hover {
-    background: var(--elev-gold-bg);
-}
-/* quem não tem indicados guarda o lugar da setinha, para os nomes ficarem alinhados */
-.elev-org.is-compacta .elev-no .elev-no-folha {
-    display: block;
-    grid-area: alternar;
-}
-.elev-org.is-compacta .elev-no .elev-no-folha::before {
-    content: none;
-}
-@media (pointer: coarse), (max-width: 1024px) {
-    .elev-org.is-compacta {
-        --arvore-recuo: 28px;
-        --arvore-cotovelo: 31px;
-        --arvore-vazio: 55px;
-    }
-    .elev-org.is-compacta .elev-no {
-        grid-template-columns: 44px 26px minmax(0, 1fr) 64px minmax(0, 260px) 10px;
-    }
-    .elev-org.is-compacta .elev-no .elev-no-alternar {
-        width: 44px;
-        height: 44px;
-    }
-}
-/* celular: nível e números numa segunda linha, embaixo do nome */
-@media (max-width: 760px) {
-    .elev-org.is-compacta {
-        /* no celular a linha desce perto da borda (não do meio da setinha): cada nível recua menos */
-        --arvore-recuo: 14px;
-        --arvore-galho: 8px;
-        --arvore-cotovelo: 29px;
-        --arvore-vazio: 51px;
-    }
-    .elev-org.is-compacta .elev-no {
-        grid-template-columns: 44px 24px minmax(0, 1fr) 10px;
-        grid-template-areas:
-            "alternar avatar nome ponto"
-            "alternar avatar meta ponto"
-            "alternar avatar qtd ponto";
-        column-gap: 8px;
-        row-gap: 0;
-        padding: 4px 10px 4px 4px;
-    }
-    /* setinha e avatar no alto, na altura do nome (o cartão cresce para baixo com nível e números) */
-    .elev-org.is-compacta .elev-no .elev-no-alternar {
-        align-self: start;
-        width: 44px;
-        height: 44px;
-    }
-    /* no celular nada é cortado com reticências: nome e números quebram de linha */
-    .elev-org.is-compacta .elev-no .elev-no-nome,
-    .elev-org.is-compacta .elev-no .elev-no-qtd {
-        white-space: normal;
-        overflow: visible;
-        text-overflow: clip;
-        overflow-wrap: break-word; /* quebra entre palavras; no meio só se não couber */
-    }
-    .elev-org.is-compacta .elev-no .elev-no-avatar.p-avatar {
-        align-self: start;
-        margin-top: 10px;
-        width: 24px;
-        height: 24px;
-    }
-    .elev-org.is-compacta .elev-no > .elev-ponto-status {
-        align-self: start;
-        margin-top: 18px;
-    }
-    .elev-org.is-compacta .elev-no .elev-no-qtd {
-        text-align: left;
+        width: 34px;
+        height: 34px;
+        font-size: 12px;
     }
 }

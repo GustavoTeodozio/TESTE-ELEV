@@ -7,7 +7,7 @@ import { Skeleton } from "primereact/skeleton";
 import { api, reais } from "../api/cliente";
 import { type Aporte, type Conta, type NoRede, type Rede } from "../api/tipos";
 import { useApi } from "../api/useApi";
-import { type ControleArvore, LegendaRede, NoArvore, resumoDaRede } from "../components/Equipe";
+import { type ControleArvore, LegendaRede, NoArvore, PalcoArvore, resumoDaRede } from "../components/Equipe";
 import { iniciais } from "../components/IconRail";
 import { KpiCard } from "../components/KpiCard";
 import { baixarArquivo } from "../pdf";
@@ -165,8 +165,7 @@ export const AdminRede = () => {
                     </span>
                     <Button type="button" label={tudoAberto ? "Recolher tudo" : "Expandir tudo"} outlined className="elev-btn-ghost" onClick={() => setAbertos(tudoAberto ? new Set() : "todos")} />
                 </div>
-                <div className="elev-org tem-raiz is-compacta">
-                    <div className="elev-org-conteudo">
+                <PalcoArvore rotulo="Rede completa">
                         <div className="elev-rede-raiz">
                             <Avatar icon="pi pi-building" shape="circle" className="elev-avatar-ouro" aria-hidden="true" />
                             <div>
@@ -187,8 +186,7 @@ export const AdminRede = () => {
                         ) : (
                             <p className="elev-vazio">{termo ? "Ninguém com esse nome na rede." : "Ninguém na rede ainda."}</p>
                         )}
-                    </div>
-                </div>
+                </PalcoArvore>
                 <LegendaRede>
                     <span className="elev-muted">Quem está no primeiro nível entrou sem indicador (direto ELEV) ou pelo link geral.</span>
                 </LegendaRede>

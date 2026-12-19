@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "primereact/avatar";
 import { Button } from "primereact/button";
 import { Column } from "primereact/column";
@@ -50,8 +50,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                     </h2>
                     <span className="elev-muted elev-card-sub">Quem você indicou e quem eles indicaram</span>
                 </div>
-                <div className="elev-org tem-raiz">
-                    <div className="elev-org-conteudo">
+                <PalcoArvore rotulo="Sua rede">
                     <div className="elev-rede-raiz">
                         <Avatar label={iniciais(usuario.nome)} shape="circle" className="elev-avatar-ouro" aria-hidden="true" />
                         <div>
@@ -73,8 +72,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                 ) : (
                     <p className="elev-vazio">Você ainda não tem indicados. Compartilhe seu link de indicação abaixo.</p>
                 )}
-                    </div>
-                </div>
+                </PalcoArvore>
                 <LegendaRede>
                     <span className="elev-muted">Você recebe sobre o rendimento de quem está até 2 níveis abaixo.</span>
                 </LegendaRede>
@@ -167,6 +165,133 @@ export const NoArvore = ({ no, controle }: { no: NoRede; controle?: ControleArvo
                 </ul>
             )}
         </li>
+    );
+};
+
+/** Zoom da árvore: de 40% a 150%, em passos de 10%. */
+const ZOOM_MIN = 0.4;
+const ZOOM_MAX = 1.5;
+
+/**
+ * Área do organograma: a árvore se abre para os dois lados embaixo de cada pessoa e pode ficar mais larga que a tela.
+ * Ela rola de lado dentro desta área (arrastando com o mouse, com o dedo ou com as setas do teclado), com zoom e
+ * "ajustar à tela". Ao abrir, a ELEV (ou "Você") fica centralizada.
+ */
+export const PalcoArvore = ({ children, rotulo }: { children: ReactNode; rotulo: string }) => {
+    const palco = useRef<HTMLDivElement>(null);
+    const conteudo = useRef<HTMLDivElement>(null);
+    const [zoom, setZoom] = useState(1);
+    const arraste = useRef<{ x: number; y: number; esq: number; topo: number; moveu: boolean } | null>(null);
+
+    // enquanto a pessoa não mexe na árvore, a raiz (ELEV ou "Você") fica no meio da área, mesmo quando a árvore
+    // muda de largura (dados chegando, "Expandir tudo", busca). Depois que ela arrasta ou usa o zoom, a vista é dela.
+    const mexeu = useRef(false);
+    const centrarNaRaiz = () => {
+        const p = palco.current;
+        const raiz = conteudo.current?.querySelector(".elev-rede-raiz");
+        if (!p || !raiz) return;
+        const r = raiz.getBoundingClientRect();
+        const a = p.getBoundingClientRect();
+        p.scrollLeft += r.left + r.width / 2 - (a.left + p.clientLeft + p.clientWidth / 2);
+    };
+    useLayoutEffect(centrarNaRaiz, []);
+    useEffect(() => {
+        const c = conteudo.current;
+        if (!c || typeof ResizeObserver === "undefined") return;
+        const obs = new ResizeObserver(() => {
+            if (!mexeu.current) centrarNaRaiz();
+        });
+        obs.observe(c);
+        return () => obs.disconnect();
+    }, []);
+
+    const mudarZoom = (novo: number) => {
+        mexeu.current = true;
+        const p = palco.current;
+        const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(novo * 10) / 10));
+        if (!p) return setZoom(z);
+        // mantém o meio da área no mesmo ponto da árvore
+        const meio = (p.scrollLeft + p.clientWidth / 2) / zoom;
+        setZoom(z);
+        requestAnimationFrame(() => {
+            p.scrollLeft = meio * z - p.clientWidth / 2;
+        });
+    };
+    const ajustar = () => {
+        const p = palco.current;
+        const c = conteudo.current;
+        if (!p || !c) return;
+        const larguraReal = c.scrollWidth; // sem zoom
+        mudarZoom(Math.min(1, Math.max(ZOOM_MIN, Math.floor(((p.clientWidth - 8) / larguraReal) * 10) / 10)));
+    };
+
+    // arrastar com o mouse (no toque a própria rolagem já arrasta); um clique sem arrastar continua sendo clique
+    const pressionar = (e: ReactPointerEvent<HTMLDivElement>) => {
+        if (e.pointerType !== "mouse" || e.button !== 0) return;
+        const p = palco.current!;
+        arraste.current = { x: e.clientX, y: e.clientY, esq: p.scrollLeft, topo: p.scrollTop, moveu: false };
+    };
+    const mover = (e: ReactPointerEvent<HTMLDivElement>) => {
+        const a = arraste.current;
+        if (!a) return;
+        const dx = e.clientX - a.x;
+        const dy = e.clientY - a.y;
+        if (!a.moveu && Math.abs(dx) + Math.abs(dy) < 5) return;
+        if (!a.moveu) palco.current!.setPointerCapture(e.pointerId);
+        a.moveu = true;
+        mexeu.current = true;
+        palco.current!.scrollLeft = a.esq - dx;
+
+    };
+    const soltar = (e: ReactPointerEvent<HTMLDivElement>) => {
+        const a = arraste.current;
+        arraste.current = null;
+        if (a?.moveu) {
+            palco.current!.releasePointerCapture(e.pointerId);
+            // o clique que vem depois de arrastar não abre nem escolhe ninguém
+            const bloquear = (ev: MouseEvent) => {
+                ev.stopPropagation();
+                ev.preventDefault();
+            };
+            palco.current!.addEventListener("click", bloquear, { capture: true, once: true });
+            setTimeout(() => palco.current?.removeEventListener("click", bloquear, { capture: true }), 0);
+        }
+    };
+
+    return (
+        <div className="elev-org tem-raiz is-organograma">
+            <div className="elev-org-ferramentas" role="toolbar" aria-label="Zoom da árvore">
+                <Button type="button" icon="pi pi-minus" rounded text className="elev-org-zoom" aria-label="Diminuir o zoom" disabled={zoom <= ZOOM_MIN} onClick={() => mudarZoom(zoom - 0.1)} />
+                <Button
+                    type="button"
+                    label={`${Math.round(zoom * 100)}%`}
+                    text
+                    className="elev-org-zoom-valor"
+                    aria-label={`Zoom em ${Math.round(zoom * 100)}%. Voltar para 100%`}
+                    onClick={() => mudarZoom(1)}
+                />
+                <Button type="button" icon="pi pi-plus" rounded text className="elev-org-zoom" aria-label="Aumentar o zoom" disabled={zoom >= ZOOM_MAX} onClick={() => mudarZoom(zoom + 0.1)} />
+                <Button type="button" label="Ajustar à tela" icon="pi pi-arrows-h" text className="elev-org-ajustar" onClick={ajustar} />
+            </div>
+            <div
+                className="elev-org-palco"
+                ref={palco}
+                role="region"
+                aria-label={`${rotulo}: arraste para os lados para ver toda a árvore`}
+                tabIndex={0}
+                onPointerDown={pressionar}
+                onTouchStart={() => (mexeu.current = true)}
+                onWheel={() => (mexeu.current = true)}
+                onKeyDown={() => (mexeu.current = true)}
+                onPointerMove={mover}
+                onPointerUp={soltar}
+                onPointerCancel={soltar}
+            >
+                <div className="elev-org-conteudo" ref={conteudo} style={{ zoom }}>
+                    {children}
+                </div>
+            </div>
+        </div>
     );
 };
 
