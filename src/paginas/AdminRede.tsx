@@ -165,7 +165,7 @@ export const AdminRede = () => {
                     </span>
                     <Button type="button" label={tudoAberto ? "Recolher tudo" : "Expandir tudo"} outlined className="elev-btn-ghost" onClick={() => setAbertos(tudoAberto ? new Set() : "todos")} />
                 </div>
-                <div className="elev-org tem-raiz">
+                <div className="elev-org tem-raiz is-compacta">
                     <div className="elev-org-conteudo">
                         <div className="elev-rede-raiz">
                             <Avatar icon="pi pi-building" shape="circle" className="elev-avatar-ouro" aria-hidden="true" />

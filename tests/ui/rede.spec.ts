@@ -25,11 +25,9 @@ test.describe("Rede completa (admin)", () => {
             // o item logo acima (li > ul > li) é quem o indicou
             await expect(item.locator("xpath=../..").locator(":scope > .elev-no")).toContainText(consultor);
         }
-        // folhas (quem não indicou ninguém): no organograma não sobra espaço vazio no lugar do botão (no celular, como na Minha equipe, fica o marcador)
-        if (info.project.name !== "celular") {
-            const folhas = await page.locator(".elev-no .elev-no-folha").evaluateAll((els) => els.map((e) => getComputedStyle(e).display));
-            expect(folhas.every((d) => d === "none")).toBe(true);
-        }
+        // folhas (quem não indicou ninguém): na lista compacta guardam só o lugar da setinha, sem ponto solto
+        const marcadores = await page.locator(".elev-no .elev-no-folha").evaluateAll((els) => els.map((e) => getComputedStyle(e, "::before").content));
+        expect(marcadores.every((c) => c === "none" || c === "normal")).toBe(true);
 
         // o nome escolhe a pessoa do painel de números
         await arvore.getByRole("button", { name: "Bruno Barreto", exact: true }).click();

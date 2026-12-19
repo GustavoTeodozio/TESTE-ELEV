@@ -3198,3 +3198,152 @@ a.p-button.elev-envio-link {
         font-size: 11px;
     }
 }
+
+/* ======================================================================
+   Rede completa (admin): lista compacta, uma linha por pessoa (pedido de 18/12/2026).
+   Setinha de abrir à esquerda, avatar pequeno, nome, nível e números na mesma linha, ponto de status à direita.
+   As linhas da árvore descem do meio da setinha de quem indicou. Muita gente cabe na tela sem rolar tanto.
+   ====================================================================== */
+.elev-org.is-compacta {
+    --arvore-recuo: 20px;
+    --arvore-galho: 10px;
+    --arvore-cotovelo: 25px;
+    --arvore-vazio: 39px; /* lugar da setinha em quem não tem indicados: o tracinho atravessa até o avatar */
+}
+.elev-org.is-compacta .elev-arvore li:not(:has(> .elev-no > .elev-no-alternar))::after {
+    width: calc(var(--arvore-galho) + var(--arvore-vazio));
+}
+.elev-org.is-compacta .elev-org-conteudo {
+    max-width: none;
+}
+.elev-org.is-compacta .elev-rede-raiz {
+    padding: 8px 16px 8px 8px;
+    border-radius: 12px;
+}
+.elev-org.is-compacta .elev-arvore li {
+    padding-top: 2px;
+}
+.elev-org.is-compacta .elev-no {
+    grid-template-columns: 28px 26px minmax(0, 1fr) 64px minmax(0, 280px) 10px;
+    grid-template-areas: "alternar avatar nome meta qtd ponto";
+    column-gap: 10px;
+    padding: 6px 12px 6px 6px;
+    border-radius: 10px;
+    background: transparent;
+    border: 1px solid transparent;
+}
+.elev-org.is-compacta .elev-no:hover {
+    background: var(--elev-card-2);
+    border-color: rgba(250, 210, 106, 0.25);
+}
+.elev-org.is-compacta .elev-no.is-inativo {
+    border-color: transparent;
+}
+.elev-org.is-compacta .elev-no.is-selecionado {
+    background: var(--elev-gold-bg);
+    border-color: rgba(250, 210, 106, 0.6);
+}
+.elev-org.is-compacta .elev-no .elev-no-avatar.p-avatar {
+    align-self: center;
+    width: 26px;
+    height: 26px;
+    font-size: 10px;
+}
+.elev-org.is-compacta .elev-no .elev-no-nome {
+    font-weight: 500;
+    max-width: 100%;
+    overflow-wrap: break-word; /* nome longo quebra de linha, nunca some com reticências */
+}
+.elev-org.is-compacta .elev-no .elev-no-escolher {
+    display: block;
+    text-align: left;
+}
+/* o ponto já mostra a situação: fica só o nível */
+.elev-org.is-compacta .elev-no .elev-no-meta .p-tag + .p-tag {
+    display: none;
+}
+.elev-org.is-compacta .elev-no .elev-no-qtd {
+    text-align: right;
+    overflow-wrap: break-word;
+}
+.elev-org.is-compacta .elev-no .elev-no-alternar {
+    align-self: center;
+    justify-self: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    background: transparent;
+    color: var(--elev-gold);
+}
+.elev-org.is-compacta .elev-no .elev-no-alternar:hover {
+    background: var(--elev-gold-bg);
+}
+/* quem não tem indicados guarda o lugar da setinha, para os nomes ficarem alinhados */
+.elev-org.is-compacta .elev-no .elev-no-folha {
+    display: block;
+    grid-area: alternar;
+}
+.elev-org.is-compacta .elev-no .elev-no-folha::before {
+    content: none;
+}
+@media (pointer: coarse), (max-width: 1024px) {
+    .elev-org.is-compacta {
+        --arvore-recuo: 28px;
+        --arvore-cotovelo: 31px;
+        --arvore-vazio: 55px;
+    }
+    .elev-org.is-compacta .elev-no {
+        grid-template-columns: 44px 26px minmax(0, 1fr) 64px minmax(0, 260px) 10px;
+    }
+    .elev-org.is-compacta .elev-no .elev-no-alternar {
+        width: 44px;
+        height: 44px;
+    }
+}
+/* celular: nível e números numa segunda linha, embaixo do nome */
+@media (max-width: 760px) {
+    .elev-org.is-compacta {
+        /* no celular a linha desce perto da borda (não do meio da setinha): cada nível recua menos */
+        --arvore-recuo: 14px;
+        --arvore-galho: 8px;
+        --arvore-cotovelo: 29px;
+        --arvore-vazio: 51px;
+    }
+    .elev-org.is-compacta .elev-no {
+        grid-template-columns: 44px 24px minmax(0, 1fr) 10px;
+        grid-template-areas:
+            "alternar avatar nome ponto"
+            "alternar avatar meta ponto"
+            "alternar avatar qtd ponto";
+        column-gap: 8px;
+        row-gap: 0;
+        padding: 4px 10px 4px 4px;
+    }
+    /* setinha e avatar no alto, na altura do nome (o cartão cresce para baixo com nível e números) */
+    .elev-org.is-compacta .elev-no .elev-no-alternar {
+        align-self: start;
+        width: 44px;
+        height: 44px;
+    }
+    /* no celular nada é cortado com reticências: nome e números quebram de linha */
+    .elev-org.is-compacta .elev-no .elev-no-nome,
+    .elev-org.is-compacta .elev-no .elev-no-qtd {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: break-word; /* quebra entre palavras; no meio só se não couber */
+    }
+    .elev-org.is-compacta .elev-no .elev-no-avatar.p-avatar {
+        align-self: start;
+        margin-top: 10px;
+        width: 24px;
+        height: 24px;
+    }
+    .elev-org.is-compacta .elev-no > .elev-ponto-status {
+        align-self: start;
+        margin-top: 18px;
+    }
+    .elev-org.is-compacta .elev-no .elev-no-qtd {
+        text-align: left;
+    }
+}
