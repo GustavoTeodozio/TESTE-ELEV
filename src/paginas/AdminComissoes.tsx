@@ -106,6 +106,11 @@ export const AdminComissoes = () => {
     const [erro, setErro] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
     const [escolhido, setEscolhido] = useState<string | null>(null);
+    const naoPagos = useApi(() => api<{ itens: Aporte[] }>("GET", "/aportes?naoPagos=1"));
+    const [verNaoPagos, setVerNaoPagos] = useState(false);
+    const recarregarTudo = async () => {
+        await Promise.all([aportes.recarregar(), naoPagos.recarregar()]);
+    };
 
     const itens = aportes.dados?.itens ?? [];
     const aberto = itens.find((a) => a.id === escolhido) ?? itens[0];
@@ -231,7 +236,7 @@ export const AdminComissoes = () => {
                     <Column header="Data" body={(a: Aporte) => dataBr(a.dataAporte)} />
                     <Column header="Executivo" body={(a: Aporte) => a.captadorNome ?? <span className="elev-valor-ouro">Direto ELEV</span>} />
                     <Column header="Comissão no ciclo" body={(a: Aporte) => <strong className="elev-forte">{a.captadorNome ? reais(a.totalRedeCentavos ?? 0) : "Sem comissão"}</strong>} />
-                    <Column header="Pagamento" body={(a: Aporte) => <PagamentoDoAporte a={a} onMudou={aportes.recarregar} />} />
+                    <Column header="Pagamento" body={(a: Aporte) => <PagamentoDoAporte a={a} onMudou={recarregarTudo} />} />
                     <Column header="Contrato" body={(a: Aporte) => <ContratoDoAporte a={a} onMudou={aportes.recarregar} />} />
                     <Column
                         header={<span className="p-hidden-accessible">Ações</span>}
@@ -249,7 +254,87 @@ export const AdminComissoes = () => {
                     />
                 </DataTable>
             </section>
+
+            <section className="elev-card elev-nao-pagos" aria-labelledby="titulo-nao-pagos">
+                <div className="elev-card-head">
+                    <div>
+                        <h2 className="elev-card-title" id="titulo-nao-pagos">
+                            Não pagos ({naoPagos.dados ? naoPagos.dados.itens.length : "…"})
+                        </h2>
+                        <p className="elev-muted elev-card-sub">Aportes marcados como "Não foi pago". Não rendem, não geram comissão e não aparecem para o investidor.</p>
+                    </div>
+                    <Button
+                        type="button"
+                        label={verNaoPagos ? "Esconder" : "Mostrar"}
+                        icon={verNaoPagos ? "pi pi-chevron-up" : "pi pi-chevron-down"}
+                        size="small"
+                        outlined
+                        className="elev-btn-ghost"
+                        aria-expanded={verNaoPagos}
+                        aria-controls="lista-nao-pagos"
+                        onClick={() => setVerNaoPagos((v) => !v)}
+                    />
+                </div>
+                {verNaoPagos && (
+                    <div id="lista-nao-pagos">
+                        {naoPagos.erro && <Message severity="error" text={naoPagos.erro} />}
+                        <DataTable
+                            value={naoPagos.dados?.itens ?? []}
+                            loading={naoPagos.carregando}
+                            dataKey="id"
+                            className="elev-table"
+                            size="small"
+                            responsiveLayout="stack"
+                            breakpoint="760px"
+                            emptyMessage="Nenhum aporte marcado como não pago."
+                            pt={rolavel("Tabela de aportes não pagos")}
+                        >
+                            <Column header="Investidor" body={(a: Aporte) => <span className="elev-forte">{a.investidorNome}</span>} />
+                            <Column header="Aporte" body={(a: Aporte) => reais(a.principalCentavos)} />
+                            <Column header="Data" body={(a: Aporte) => dataBr(a.dataAporte)} />
+                            <Column header="Executivo" body={(a: Aporte) => a.captadorNome ?? <span className="elev-valor-ouro">Direto ELEV</span>} />
+                            <Column header={<span className="p-hidden-accessible">Ações</span>} body={(a: Aporte) => <DesfazerNaoPago a={a} onMudou={recarregarTudo} />} />
+                        </DataTable>
+                    </div>
+                )}
+            </section>
         </>
+    );
+};
+
+/** Volta um aporte "não pago" para "Aguardando". */
+const DesfazerNaoPago = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<void> }) => {
+    const [enviando, setEnviando] = useState(false);
+    const [erro, setErro] = useState<string | null>(null);
+    const desfazer = async () => {
+        setEnviando(true);
+        setErro(null);
+        try {
+            await api("POST", `/admin/aportes/${a.id}/desfazer-nao-pago`);
+            await onMudou();
+        } catch (e) {
+            setErro(e instanceof ErroApi ? e.message : "Não foi possível desfazer.");
+            setEnviando(false);
+        }
+    };
+    return (
+        <span className="elev-contrato-botoes">
+            <Button
+                label="Desfazer"
+                icon="pi pi-undo"
+                size="small"
+                outlined
+                className="elev-btn-acao"
+                loading={enviando}
+                aria-label={`Desfazer: voltar o aporte de ${a.investidorNome} • ${reais(a.principalCentavos)} para aguardando pagamento`}
+                onClick={() => void desfazer()}
+            />
+            {erro && (
+                <small className="elev-erro-campo" role="alert">
+                    {erro}
+                </small>
+            )}
+        </span>
     );
 };
 
@@ -257,6 +342,7 @@ export const AdminComissoes = () => {
 const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<void> }) => {
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
+    const [perguntando, setPerguntando] = useState(false);
     if (a.status !== "aguardando_pagamento") {
         const p = a.pagamento;
         if (!p) return <span className="elev-pilula is-ativo">Confirmado</span>;
@@ -288,6 +374,27 @@ const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<v
             setEnviando(false);
         }
     };
+    const marcarNaoPago = async () => {
+        setEnviando(true);
+        setErro(null);
+        try {
+            await api("POST", `/admin/aportes/${a.id}/nao-pago`);
+            await onMudou(); // a linha sai da tabela
+        } catch (e) {
+            setErro(e instanceof ErroApi ? e.message : "Não foi possível marcar.");
+            setEnviando(false);
+            setPerguntando(false);
+        }
+    };
+    const rotulo = `${a.investidorNome} • ${reais(a.principalCentavos)}`;
+    if (perguntando)
+        return (
+            <span className="elev-contrato-botoes" role="group" aria-label={`Confirmar que o aporte de ${rotulo} não foi pago`}>
+                <span className="elev-muted">Não foi pago?</span>
+                <Button label="Sim, tirar da lista" size="small" severity="danger" loading={enviando} aria-label={`Sim, o aporte de ${rotulo} não foi pago`} onClick={() => void marcarNaoPago()} />
+                <Button label="Cancelar" size="small" outlined className="elev-btn-ghost" disabled={enviando} onClick={() => setPerguntando(false)} />
+            </span>
+        );
     return (
         <span className="elev-contrato-botoes">
             <span className="elev-pilula is-ouro">Aguardando</span>
@@ -298,6 +405,15 @@ const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<v
                 loading={enviando}
                 aria-label={`Confirmar pagamento do aporte de ${a.investidorNome} • ${reais(a.principalCentavos)}`}
                 onClick={() => void confirmar()}
+            />
+            <Button
+                label="Não foi pago"
+                size="small"
+                outlined
+                className="elev-btn-ghost"
+                disabled={enviando}
+                aria-label={`Marcar que o aporte de ${rotulo} não foi pago`}
+                onClick={() => setPerguntando(true)}
             />
             {erro && (
                 <small className="elev-erro-campo" role="alert">

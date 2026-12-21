@@ -181,9 +181,16 @@ export const detalharAporte = async (ctx: Contexto, aporteId: string, ator: Usua
     return { ...base, comissoes, totalRedeCentavos: comissoes.reduce((s, c) => s + c.totalCentavos, 0) };
 };
 
-/** Investidor: os próprios aportes. Administração: todos, com comissões; com `meus`, só os da própria conta. */
-export const listarAportes = async (ctx: Contexto, ator: UsuarioSessao, meus = false) => {
-    let q = ctx.db.selectFrom("aportes_simulados").select("id").orderBy("criado_em", "desc");
+/**
+ * Investidor: os próprios aportes. Administração: todos, com comissões; com `meus`, só os da própria conta.
+ * Os marcados como "não pago" ficam fora; o admin os vê à parte com `naoPagos`.
+ */
+export const listarAportes = async (ctx: Contexto, ator: UsuarioSessao, meus = false, naoPagos = false) => {
+    let q = ctx.db
+        .selectFrom("aportes_simulados")
+        .select("id")
+        .where("status", naoPagos && ator.perfil === "admin" ? "=" : "<>", "nao_pago")
+        .orderBy("criado_em", "desc");
     if (ator.perfil === "usuario" || meus) q = q.where("investidor_id", "=", ator.id);
     const ids = await q.execute();
     return Promise.all(ids.map((r) => detalharAporte(ctx, r.id, ator)));

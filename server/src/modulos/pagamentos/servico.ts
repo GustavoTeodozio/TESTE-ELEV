@@ -32,7 +32,8 @@ export const ativarAporte = async (db: Kysely<BancoDeDados>, aporteId: string, o
             .updateTable("aportes_simulados")
             .set({ status: "ativo", pagamento_confirmado_em: agora, pagamento_confirmado_por: "porId" in origem ? origem.porId : null })
             .where("id", "=", aporteId)
-            .where("status", "=", "aguardando_pagamento")
+            // pagamento que chega depois de o admin marcar "não pago" ativa assim mesmo: o dinheiro veio
+            .where("status", "in", "pagamento" in origem ? ["aguardando_pagamento", "nao_pago"] : ["aguardando_pagamento"])
             .executeTakeFirst();
         if (!Number(r.numUpdatedRows)) return false;
         const a = await trx
@@ -85,6 +86,7 @@ export const linkDePagamento = async (ctx: Contexto, eu: UsuarioSessao, aporteId
         .where("a.id", "=", aporteId)
         .executeTakeFirst();
     if (!a || a.investidor_id !== eu.id) throw naoEncontrado("Aporte não encontrado.");
+    if (a.status === "nao_pago") throw conflito("aporte_nao_pago", "Este aporte foi cancelado por falta de pagamento. Fale com a ELEV para registrar um novo.");
     if (a.status !== "aguardando_pagamento") throw conflito("pagamento_ja_confirmado", "O pagamento deste aporte já foi confirmado.");
 
     const folga = new Date(Date.now() + 10 * 60_000).toISOString();

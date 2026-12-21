@@ -13,7 +13,8 @@ export type Perfil = "admin" | "usuario";
 export type StatusConta = "ativo" | "inativo";
 export type TipoConvite = "consultor" | "investidor";
 export type StatusSolicitacao = "pendente" | "aprovada" | "recusada";
-export type StatusAporte = "aguardando_pagamento" | "ativo";
+/** "nao_pago": o administrador marcou que o dinheiro não veio; some das listas e não rende nem gera comissão (dá para desfazer). */
+export type StatusAporte = "aguardando_pagamento" | "ativo" | "nao_pago";
 export type PosicaoComissao = "captador" | "ascendente_1" | "ascendente_2";
 
 /** Dados pessoais exigidos no cadastro (repetidos em usuarios e solicitacoes_cadastro). */

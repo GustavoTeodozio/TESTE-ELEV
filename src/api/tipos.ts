@@ -58,7 +58,7 @@ export type Aporte = {
     comissoes?: Comissao[];
     totalRedeCentavos?: number;
     /** "aguardando_pagamento": registrado pelo investidor, ainda não rende (exemplos sem status contam como ativos) */
-    status?: "aguardando_pagamento" | "ativo";
+    status?: "aguardando_pagamento" | "ativo" | "nao_pago";
     pagamentoConfirmadoEm?: string | null;
     contratoAssinadoEm?: string | null;
     /** Pago online: método, valor pago (maior que o aporte se o cartão foi parcelado com juros) e o comprovante. */

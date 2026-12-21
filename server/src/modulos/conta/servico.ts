@@ -269,7 +269,13 @@ export const pedirAoTitular = async (ctx: Contexto, eu: UsuarioSessao, tipo: Tip
     const pendente = await ctx.db.selectFrom("pedidos_titular").select("id").where("usuario_id", "=", eu.id).where("tipo", "=", tipo).where("status", "=", "pendente").executeTakeFirst();
     if (pendente) throw conflito("pedido_ja_existe", tipo === "encerramento" ? "Você já pediu o encerramento. Aguarde o contato da ELEV." : "Você já pediu a revogação. Aguarde o contato da ELEV.");
     if (tipo === "encerramento" && eu.perfil === "usuario") {
-        const ativos = await ctx.db.selectFrom("aportes_simulados").select("id").where("investidor_id", "=", eu.id).where("vencimento", ">", hojeIso()).executeTakeFirst();
+        const ativos = await ctx.db
+            .selectFrom("aportes_simulados")
+            .select("id")
+            .where("investidor_id", "=", eu.id)
+            .where("vencimento", ">", hojeIso())
+            .where("status", "<>", "nao_pago")
+            .executeTakeFirst();
         if (ativos) throw conflito("contratos_ativos", "Você ainda tem contratos ativos. O encerramento só é possível depois do último vencimento.");
         const saldo = await saldoParaSaque(ctx.db, eu.id);
         if (saldo.disponivelCentavos > 0) throw conflito("saldo_a_receber", "Você ainda tem saldo a receber. Peça o saque antes de encerrar a conta.");

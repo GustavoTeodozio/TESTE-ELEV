@@ -3,17 +3,18 @@ import type { Contexto } from "../../contexto";
 import type { FastifyReply } from "fastify";
 import { lerFormulario } from "../../shared/multipart";
 import { exigir, usuarioDe } from "../auth/guardas";
-import { anexarContratoAssinado, confirmarPagamento, contratoAssinado, contratoPdf } from "./contrato";
+import { anexarContratoAssinado, confirmarPagamento, contratoAssinado, contratoPdf, desfazerNaoPago, marcarNaoPago } from "./contrato";
 import { criarAporteSimulado, detalharAporte, listarAportes } from "./servico";
 import { nomeNaRede } from "../../shared/nomes";
 
 export const rotasAportes = (app: FastifyInstance, ctx: Contexto) => {
     const quem = { preHandler: exigir("usuario", "admin") };
     // ?meus=1: o admin pede só os aportes da própria conta (a área do investidor dele)
-    app.get<{ Querystring: { meus?: string } }>("/api/aportes", quem, async (req) => {
+    // ?naoPagos=1: o admin pede só os marcados como "não pago"
+    app.get<{ Querystring: { meus?: string; naoPagos?: string } }>("/api/aportes", quem, async (req) => {
         const eu = usuarioDe(req);
         const meus = req.query.meus === "1";
-        const itens = await listarAportes(ctx, eu, meus);
+        const itens = await listarAportes(ctx, eu, meus, req.query.naoPagos === "1");
         const pagamentoOnline = !!ctx.pagamentos; // o botão "Pagar com Pix ou cartão" só aparece com o pagamento online ligado
         if (eu.perfil !== "usuario" && !meus) return { itens, pagamentoOnline };
         // consultor que receberia o próximo aporte (aparece na prévia do contrato); null = aporte direto ELEV
@@ -41,6 +42,8 @@ export const rotasAportes = (app: FastifyInstance, ctx: Contexto) => {
 
     const admin = { preHandler: exigir("admin") };
     app.post<{ Params: { id: string } }>("/api/admin/aportes/:id/confirmar-pagamento", admin, async (req) => confirmarPagamento(ctx, usuarioDe(req), req.params.id));
+    app.post<{ Params: { id: string } }>("/api/admin/aportes/:id/nao-pago", admin, async (req) => marcarNaoPago(ctx, usuarioDe(req), req.params.id));
+    app.post<{ Params: { id: string } }>("/api/admin/aportes/:id/desfazer-nao-pago", admin, async (req) => desfazerNaoPago(ctx, usuarioDe(req), req.params.id));
     app.post<{ Params: { id: string } }>("/api/admin/aportes/:id/contrato-assinado", admin, async (req) => {
         const { arquivo } = await lerFormulario(req);
         return anexarContratoAssinado(ctx, usuarioDe(req), req.params.id, arquivo);

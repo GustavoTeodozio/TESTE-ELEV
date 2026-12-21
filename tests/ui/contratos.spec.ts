@@ -56,4 +56,26 @@ test.describe("Contrato no admin", () => {
         expect((await assinado.body()).toString("latin1")).toContain("% assinado");
         await ivo.dispose();
     });
+
+    test("marca um aporte como não pago: sai da tabela, vai para Não pagos e dá para desfazer", async ({ page }, info) => {
+        test.skip(info.project.name !== "desktop", "muda os dados da API; roda uma vez só");
+        const ivo = await request.newContext({ baseURL: "http://localhost:5180" });
+        expect((await ivo.post("/api/auth/login", { data: PERSONAS.usuarioSaque })).ok()).toBe(true);
+        expect((await ivo.post("/api/aportes", { data: { valorCentavos: 6_543_00 } })).status()).toBe(201);
+        await ivo.dispose();
+
+        await abrirPagina(page, "Comissões");
+        const tabela = page.getByRole("region", { name: "Tabela de aportes registrados" });
+        const linha = tabela.getByRole("row").filter({ hasText: /R\$\s6\.543,00/ });
+        await linha.getByRole("button", { name: /^Marcar que o aporte de Ivo Investidor • R\$\s6\.543,00 não foi pago$/ }).click();
+        await linha.getByRole("button", { name: /^Sim, o aporte de .* não foi pago$/ }).click();
+        await expect(linha).toHaveCount(0);
+
+        await page.getByRole("button", { name: "Mostrar" }).click();
+        const naoPagos = page.getByRole("region", { name: "Tabela de aportes não pagos" });
+        await expect(naoPagos).toContainText("Ivo Investidor");
+        await naoPagos.getByRole("button", { name: /^Desfazer: voltar o aporte de Ivo Investidor • R\$\s6\.543,00/ }).click();
+        await expect(naoPagos).not.toContainText("6.543,00");
+        await expect(linha).toContainText("Aguardando");
+    });
 });

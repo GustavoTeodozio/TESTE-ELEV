@@ -109,3 +109,42 @@ describe("Contrato por aporte e confirmação do pagamento", () => {
         expect((await outro.get(`/api/aportes/${aporteId}/contrato-assinado`)).status).toBe(404);
     });
 });
+
+describe("Aporte que não foi pago", () => {
+    let aporteId: string;
+    const ids = async (c: ClienteApi, url = "/api/aportes") => ((await c.get(url)).corpo.itens as { id: string }[]).map((a) => a.id);
+
+    it("o admin marca como não pago: some das listas do admin e do investidor e vai para a lista à parte", async () => {
+        const r = await inv.post("/api/aportes", { valorCentavos: 3_000_00 });
+        expect(r.status, JSON.stringify(r.corpo)).toBe(201);
+        aporteId = r.corpo.id;
+        expect((await inv.post(`/api/admin/aportes/${aporteId}/nao-pago`)).status).toBe(403);
+
+        const m = await adm.post(`/api/admin/aportes/${aporteId}/nao-pago`);
+        expect(m.status, JSON.stringify(m.corpo)).toBe(200);
+        expect(m.corpo.status).toBe("nao_pago");
+        expect(await ids(adm)).not.toContain(aporteId);
+        expect(await ids(inv)).not.toContain(aporteId);
+        expect(await ids(adm, "/api/aportes?naoPagos=1")).toEqual([aporteId]);
+        expect(await ids(inv, "/api/aportes?naoPagos=1")).not.toContain(aporteId); // só o admin vê a lista à parte
+        expect((await adm.post(`/api/admin/aportes/${aporteId}/nao-pago`)).status).toBe(200); // de novo não faz nada
+    });
+
+    it("não pago não confirma nem gera link de pagamento; desfazendo, volta a aguardar", async () => {
+        const c = await adm.post(`/api/admin/aportes/${aporteId}/confirmar-pagamento`);
+        expect(c.status).toBe(409);
+        expect(c.corpo.erro.mensagem ?? c.corpo.erro.message ?? JSON.stringify(c.corpo)).toMatch(/não pago/);
+
+        const d = await adm.post(`/api/admin/aportes/${aporteId}/desfazer-nao-pago`);
+        expect(d.status).toBe(200);
+        expect(d.corpo.status).toBe("aguardando_pagamento");
+        expect(await ids(adm)).toContain(aporteId);
+        expect(await ids(adm, "/api/aportes?naoPagos=1")).toEqual([]);
+    });
+
+    it("aporte já confirmado não pode ser marcado como não pago", async () => {
+        const r = await adm.post("/api/aportes", { investidorId: outroId, valorCentavos: 1_000_00 });
+        expect((await adm.post(`/api/admin/aportes/${r.corpo.id}/nao-pago`)).status).toBe(409);
+        expect((await adm.post("/api/admin/aportes/nao-existe/nao-pago")).status).toBe(404);
+    });
+});

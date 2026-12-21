@@ -83,9 +83,34 @@ export const contratoPdf = async (ctx: Contexto, ator: UsuarioSessao, id: string
 /** Administrador confirma que o dinheiro chegou (TED, depósito...): o aporte passa a render e a gerar comissão. */
 export const confirmarPagamento = async (ctx: Contexto, ator: UsuarioSessao, id: string) => {
     if (!(await ativarAporte(ctx.db, id, { porId: ator.id }))) {
-        const existe = await ctx.db.selectFrom("aportes_simulados").select("id").where("id", "=", id).executeTakeFirst();
+        const existe = await ctx.db.selectFrom("aportes_simulados").select(["id", "status"]).where("id", "=", id).executeTakeFirst();
         if (!existe) throw naoEncontrado("Aporte não encontrado.");
+        if (existe.status === "nao_pago") throw conflito("aporte_nao_pago", "Este aporte está marcado como não pago. Desfaça a marcação antes de confirmar.");
         throw conflito("pagamento_ja_confirmado", "O pagamento deste aporte já foi confirmado.");
+    }
+    return detalharAporte(ctx, id, ator);
+};
+
+/** O dinheiro não veio: o aporte aguardando pagamento sai das listas (não rende nem gera comissão). Dá para desfazer. */
+export const marcarNaoPago = async (ctx: Contexto, ator: UsuarioSessao, id: string) => {
+    const a = await aporteVisivel(ctx, ator, id);
+    if (a.status === "ativo") throw conflito("pagamento_ja_confirmado", "O pagamento deste aporte já foi confirmado: ele não pode ser marcado como não pago.");
+    if (a.status === "nao_pago") return detalharAporte(ctx, id, ator);
+    await ctx.db.transaction().execute(async (trx) => {
+        await trx.updateTable("aportes_simulados").set({ status: "nao_pago" }).where("id", "=", id).where("status", "=", "aguardando_pagamento").execute();
+        await auditar(trx, { atorId: ator.id, acao: "aporte.nao_pago", alvoTipo: "aporte", alvoId: id });
+    });
+    return detalharAporte(ctx, id, ator);
+};
+
+/** Desfaz o "não pago": o aporte volta a aguardar pagamento. */
+export const desfazerNaoPago = async (ctx: Contexto, ator: UsuarioSessao, id: string) => {
+    const a = await aporteVisivel(ctx, ator, id);
+    if (a.status === "nao_pago") {
+        await ctx.db.transaction().execute(async (trx) => {
+            await trx.updateTable("aportes_simulados").set({ status: "aguardando_pagamento" }).where("id", "=", id).where("status", "=", "nao_pago").execute();
+            await auditar(trx, { atorId: ator.id, acao: "aporte.nao_pago_desfeito", alvoTipo: "aporte", alvoId: id });
+        });
     }
     return detalharAporte(ctx, id, ator);
 };
