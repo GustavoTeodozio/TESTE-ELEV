@@ -77,5 +77,13 @@ test.describe("Contrato no admin", () => {
         await naoPagos.getByRole("button", { name: /^Desfazer: voltar o aporte de Ivo Investidor • R\$\s6\.543,00/ }).click();
         await expect(naoPagos).not.toContainText("6.543,00");
         await expect(linha).toContainText("Aguardando");
+
+        // confirmado à mão por engano: "Reverter" tira de novo da lista
+        await linha.getByRole("button", { name: /^Confirmar pagamento do aporte de Ivo Investidor • R\$\s6\.543,00$/ }).click();
+        await expect(linha).toContainText("Confirmado");
+        await linha.getByRole("button", { name: /^Reverter: o aporte de Ivo Investidor • R\$\s6\.543,00 não foi pago$/ }).click();
+        await linha.getByRole("button", { name: /^Sim, o aporte de .* não foi pago$/ }).click();
+        await expect(linha).toHaveCount(0);
+        await expect(naoPagos).toContainText("6.543,00");
     });
 });

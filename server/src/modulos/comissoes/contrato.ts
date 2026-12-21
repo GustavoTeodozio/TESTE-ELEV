@@ -91,14 +91,31 @@ export const confirmarPagamento = async (ctx: Contexto, ator: UsuarioSessao, id:
     return detalharAporte(ctx, id, ator);
 };
 
-/** O dinheiro não veio: o aporte aguardando pagamento sai das listas (não rende nem gera comissão). Dá para desfazer. */
+/**
+ * O dinheiro não veio: o aporte sai das listas (não rende nem gera comissão). Dá para desfazer.
+ * Vale também para um aporte confirmado à mão (reverter); o pago online não, porque o dinheiro entrou de fato.
+ */
 export const marcarNaoPago = async (ctx: Contexto, ator: UsuarioSessao, id: string) => {
     const a = await aporteVisivel(ctx, ator, id);
-    if (a.status === "ativo") throw conflito("pagamento_ja_confirmado", "O pagamento deste aporte já foi confirmado: ele não pode ser marcado como não pago.");
     if (a.status === "nao_pago") return detalharAporte(ctx, id, ator);
+    if (a.status === "ativo") {
+        const pagoOnline = await ctx.db.selectFrom("pagamentos").select("id").where("aporte_id", "=", id).where("status", "=", "pago").executeTakeFirst();
+        if (pagoOnline) throw conflito("pago_online", "Este aporte foi pago online: o dinheiro entrou, então ele não pode ser marcado como não pago.");
+    }
     await ctx.db.transaction().execute(async (trx) => {
-        await trx.updateTable("aportes_simulados").set({ status: "nao_pago" }).where("id", "=", id).where("status", "=", "aguardando_pagamento").execute();
-        await auditar(trx, { atorId: ator.id, acao: "aporte.nao_pago", alvoTipo: "aporte", alvoId: id });
+        await trx
+            .updateTable("aportes_simulados")
+            .set({ status: "nao_pago", pagamento_confirmado_em: null, pagamento_confirmado_por: null })
+            .where("id", "=", id)
+            .where("status", "in", ["aguardando_pagamento", "ativo"])
+            .execute();
+        await auditar(trx, {
+            atorId: ator.id,
+            acao: "aporte.nao_pago",
+            alvoTipo: "aporte",
+            alvoId: id,
+            detalhes: { antes: a.status, confirmadoEm: a.pagamento_confirmado_em, confirmadoPor: a.pagamento_confirmado_por },
+        });
     });
     return detalharAporte(ctx, id, ator);
 };

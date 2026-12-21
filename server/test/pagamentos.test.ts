@@ -191,6 +191,10 @@ describe("Pagamento do aporte pela InfinitePay", () => {
         expect(lidas.naoLidas).toBe(0);
         // o aporte pago não abre outro link
         expect((await inv.post(`/api/aportes/${id}/pagamento`)).status).toBe(409);
+        // nem pode ser revertido para "não pago": o dinheiro entrou
+        const reverter = await adm.post(`/api/admin/aportes/${id}/nao-pago`);
+        expect(reverter.status).toBe(409);
+        expect(reverter.corpo.erro.codigo ?? reverter.corpo.erro.code ?? JSON.stringify(reverter.corpo)).toMatch(/pago_online/);
     });
 
     it("comprovante fora do domínio da InfinitePay não é guardado", async () => {

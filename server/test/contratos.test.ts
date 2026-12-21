@@ -142,9 +142,16 @@ describe("Aporte que não foi pago", () => {
         expect(await ids(adm, "/api/aportes?naoPagos=1")).toEqual([]);
     });
 
-    it("aporte já confirmado não pode ser marcado como não pago", async () => {
-        const r = await adm.post("/api/aportes", { investidorId: outroId, valorCentavos: 1_000_00 });
-        expect((await adm.post(`/api/admin/aportes/${r.corpo.id}/nao-pago`)).status).toBe(409);
+    it("aporte confirmado à mão pode ser revertido: sai das listas e para de contar no saldo", async () => {
+        const r = await adm.post("/api/aportes", { investidorId: outroId, valorCentavos: 1_000_00, dataAporte: somarMeses(hojeIso(), -2) });
+        expect(r.corpo.status).toBe("ativo");
+        const antes = (await outro.get("/api/saques")).corpo.disponivelCentavos;
+        expect(antes).toBeGreaterThan(0);
+        const m = await adm.post(`/api/admin/aportes/${r.corpo.id}/nao-pago`);
+        expect(m.status, JSON.stringify(m.corpo)).toBe(200);
+        expect(m.corpo).toMatchObject({ status: "nao_pago", pagamentoConfirmadoEm: null });
+        expect(await ids(outro)).not.toContain(r.corpo.id);
+        expect((await outro.get("/api/saques")).corpo.disponivelCentavos).toBe(antes - 60_00); // 2 meses × 3% de R$ 1.000
         expect((await adm.post("/api/admin/aportes/nao-existe/nao-pago")).status).toBe(404);
     });
 });

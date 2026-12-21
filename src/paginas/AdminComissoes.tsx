@@ -261,7 +261,10 @@ export const AdminComissoes = () => {
                         <h2 className="elev-card-title" id="titulo-nao-pagos">
                             Não pagos ({naoPagos.dados ? naoPagos.dados.itens.length : "…"})
                         </h2>
-                        <p className="elev-muted elev-card-sub">Aportes marcados como "Não foi pago". Não rendem, não geram comissão e não aparecem para o investidor.</p>
+                        <p className="elev-muted elev-card-sub">
+                            Aportes marcados como "Não foi pago" ou revertidos. Não rendem, não geram comissão e não aparecem para o investidor. "Desfazer" volta o aporte para
+                            Aguardando.
+                        </p>
                     </div>
                     <Button
                         type="button"
@@ -338,30 +341,17 @@ const DesfazerNaoPago = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<voi
     );
 };
 
-/** Status do pagamento do aporte; "Confirmar pagamento" ativa o aporte (passa a render e a gerar comissão). */
+/**
+ * Status do pagamento do aporte. "Confirmar pagamento" ativa o aporte (passa a render e a gerar comissão).
+ * "Não foi pago" tira o aporte das listas; no confirmado à mão, o mesmo vira "Reverter". O pago online não se reverte.
+ */
 const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<void> }) => {
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
     const [perguntando, setPerguntando] = useState(false);
-    if (a.status !== "aguardando_pagamento") {
-        const p = a.pagamento;
-        if (!p) return <span className="elev-pilula is-ativo">Confirmado</span>;
-        const via = p.metodo === "pix" ? "Pix" : p.metodo === "credit_card" ? "cartão" : null;
-        // pago a mais = cartão parcelado com juros (os juros são da pessoa; o aporte conta pelo valor original)
-        const comJuros = p.valorPagoCentavos !== null && p.valorPagoCentavos > a.principalCentavos;
-        return (
-            <span className="elev-contrato-botoes">
-                <span className="elev-pilula is-ativo" title={comJuros ? `Pago ${reais(p.valorPagoCentavos!)} com os juros do parcelamento` : undefined}>
-                    {via ? `Pago via ${via}` : "Pago online"}
-                </span>
-                {p.comprovanteUrl && (
-                    <a className="elev-link" href={p.comprovanteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Ver comprovante do aporte de ${a.investidorNome} • ${reais(a.principalCentavos)} (abre em nova aba)`}>
-                        Ver comprovante
-                    </a>
-                )}
-            </span>
-        );
-    }
+    const rotulo = `${a.investidorNome} • ${reais(a.principalCentavos)}`;
+    const aguardando = a.status === "aguardando_pagamento";
+
     const confirmar = async () => {
         setEnviando(true);
         setErro(null);
@@ -386,15 +376,55 @@ const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<v
             setPerguntando(false);
         }
     };
-    const rotulo = `${a.investidorNome} • ${reais(a.principalCentavos)}`;
+    const mensagemErro = erro && (
+        <small className="elev-erro-campo" role="alert">
+            {erro}
+        </small>
+    );
+
     if (perguntando)
         return (
             <span className="elev-contrato-botoes" role="group" aria-label={`Confirmar que o aporte de ${rotulo} não foi pago`}>
-                <span className="elev-muted">Não foi pago?</span>
+                <span className="elev-muted">{aguardando ? "Não foi pago?" : "Reverter? Rendimento e comissões deste aporte deixam de contar."}</span>
                 <Button label="Sim, tirar da lista" size="small" severity="danger" loading={enviando} aria-label={`Sim, o aporte de ${rotulo} não foi pago`} onClick={() => void marcarNaoPago()} />
                 <Button label="Cancelar" size="small" outlined className="elev-btn-ghost" disabled={enviando} onClick={() => setPerguntando(false)} />
             </span>
         );
+
+    if (!aguardando) {
+        const p = a.pagamento;
+        if (!p)
+            return (
+                <span className="elev-contrato-botoes">
+                    <span className="elev-pilula is-ativo">Confirmado</span>
+                    <Button
+                        label="Reverter"
+                        icon="pi pi-undo"
+                        size="small"
+                        text
+                        className="elev-btn-ghost"
+                        aria-label={`Reverter: o aporte de ${rotulo} não foi pago`}
+                        onClick={() => setPerguntando(true)}
+                    />
+                    {mensagemErro}
+                </span>
+            );
+        const via = p.metodo === "pix" ? "Pix" : p.metodo === "credit_card" ? "cartão" : null;
+        // pago a mais = cartão parcelado com juros (os juros são da pessoa; o aporte conta pelo valor original)
+        const comJuros = p.valorPagoCentavos !== null && p.valorPagoCentavos > a.principalCentavos;
+        return (
+            <span className="elev-contrato-botoes">
+                <span className="elev-pilula is-ativo" title={comJuros ? `Pago ${reais(p.valorPagoCentavos!)} com os juros do parcelamento` : undefined}>
+                    {via ? `Pago via ${via}` : "Pago online"}
+                </span>
+                {p.comprovanteUrl && (
+                    <a className="elev-link" href={p.comprovanteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Ver comprovante do aporte de ${rotulo} (abre em nova aba)`}>
+                        Ver comprovante
+                    </a>
+                )}
+            </span>
+        );
+    }
     return (
         <span className="elev-contrato-botoes">
             <span className="elev-pilula is-ouro">Aguardando</span>
@@ -403,7 +433,7 @@ const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<v
                 size="small"
                 className="elev-btn-neon"
                 loading={enviando}
-                aria-label={`Confirmar pagamento do aporte de ${a.investidorNome} • ${reais(a.principalCentavos)}`}
+                aria-label={`Confirmar pagamento do aporte de ${rotulo}`}
                 onClick={() => void confirmar()}
             />
             <Button
@@ -415,11 +445,7 @@ const PagamentoDoAporte = ({ a, onMudou }: { a: Aporte; onMudou: () => Promise<v
                 aria-label={`Marcar que o aporte de ${rotulo} não foi pago`}
                 onClick={() => setPerguntando(true)}
             />
-            {erro && (
-                <small className="elev-erro-campo" role="alert">
-                    {erro}
-                </small>
-            )}
+            {mensagemErro}
         </span>
     );
 };
