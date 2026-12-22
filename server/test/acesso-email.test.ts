@@ -230,3 +230,34 @@ describe("Ações em massa do admin em Contas", () => {
         expect((await lia.get("/api/admin/contas/enviar-acesso-todos")).status).toBe(403);
     });
 });
+
+describe("Chave › Enviar por e-mail: o link de criar senha sai sozinho para o e-mail cadastrado", () => {
+    it("gera um link novo, manda para o e-mail da conta e devolve o link; o anterior deixa de valer; falha vira 502 e o admin copia o link", async () => {
+        const rui = (await adm.get("/api/admin/contas")).corpo.itens.find((c: any) => c.email === "rui@teste.local");
+        const anterior = (await adm.post(`/api/admin/contas/${rui.id}/link-senha`)).corpo.linkDefinirSenha as string;
+
+        const antes = falso.enviadas.length;
+        const r = await adm.post(`/api/admin/contas/${rui.id}/link-senha/email`);
+        expect(r.status, JSON.stringify(r.corpo)).toBe(200);
+        expect(r.corpo.email).toBe("rui@teste.local");
+        const msg = falso.enviadas.at(-1)!;
+        expect(falso.enviadas.length).toBe(antes + 1);
+        expect(msg.para).toBe("rui@teste.local");
+        expect(msg.assunto).toBe("Crie sua senha na ELEV Invest");
+        expect(msg.texto).toContain(r.corpo.linkDefinirSenha);
+
+        // o link mostrado antes foi invalidado pelo novo; o do e-mail vale
+        expect((await t.anon.post("/api/auth/senha", { token: tokenDoLink(anterior), senha: "senha-velha-789" })).status).toBeGreaterThanOrEqual(400);
+        expect((await t.anon.post("/api/auth/senha", { token: tokenDoLink(r.corpo.linkDefinirSenha), senha: "senha-rui-789" })).status).toBeLessThan(300);
+
+        falso.falhar = true;
+        const falhou = await adm.post(`/api/admin/contas/${rui.id}/link-senha/email`);
+        falso.falhar = false;
+        expect(falhou.status).toBe(502);
+        expect(falhou.corpo.erro.mensagem).toMatch(/Copie o link/);
+
+        expect((await adm.post("/api/admin/contas/nao-existe/link-senha/email")).status).toBe(404);
+        const ruiCliente = await t.anon.entrar("rui@teste.local", "senha-rui-789");
+        expect((await ruiCliente.post(`/api/admin/contas/${rui.id}/link-senha/email`)).status).toBe(403);
+    });
+});

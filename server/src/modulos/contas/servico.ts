@@ -4,7 +4,7 @@ import type { Contexto, UsuarioSessao } from "../../contexto";
 import type { BancoDeDados, Perfil } from "../../db/tipos";
 import { type ArquivoRecebido, validarFormularioComDocumento } from "../../shared/arquivo";
 import { auditar } from "../../shared/auditoria";
-import { conflito, ehViolacaoUnica, erroValidacao, naoEncontrado } from "../../shared/erros";
+import { conflito, ehViolacaoUnica, ErroApp, erroValidacao, naoEncontrado } from "../../shared/erros";
 import { hashToken, novoId, novoToken } from "../../shared/ids";
 import { gerarHashSenha, gerarSenhaProvisoria } from "../../shared/senha";
 import { agoraIso, daquiHoras } from "../../shared/tempo";
@@ -12,7 +12,7 @@ import { validar } from "../../shared/validacao";
 import { AVISO_PRIVACIDADE_VERSAO, EsquemaConsentimentoDeclarado, EsquemaDadosPessoais, paraColunas } from "../cadastros/dados-pessoais";
 import { garantirConvites } from "../convites/servico";
 import { guardarDocumento } from "../documentos/servico";
-import { mensagemDeAcesso } from "../email/mensagens";
+import { mensagemDeAcesso, mensagemDeSenha } from "../email/mensagens";
 import { validarIndicador } from "../rede/servico";
 import { nomeNaRedeSql } from "../../shared/nomes";
 
@@ -61,6 +61,25 @@ export const gerarLinkSenha = async (ctx: Contexto, usuarioId: string) => {
         .values({ id: novoId(), usuario_id: usuarioId, token_hash: hash, expira_em: daquiHoras(HORAS_LINK_SENHA), usado_em: null, criado_em: agoraIso() })
         .execute();
     return `${ctx.config.APP_URL.replace(/\/$/, "")}/definir-senha?token=${token}`;
+};
+
+/**
+ * Botão da chave › "Enviar por e-mail": gera um link novo de criar senha e o manda, pelo e-mail do sistema,
+ * para o e-mail cadastrado na conta. O link novo invalida o anterior; ele volta para a tela, que mostra o atual.
+ */
+export const enviarLinkSenhaPorEmail = async (ctx: Contexto, ator: UsuarioSessao, contaId: string) => {
+    if (!ctx.correio) throw conflito("email_desligado", "O envio de e-mail está desligado no servidor (falta configurar o SMTP). Copie o link ou envie pelo WhatsApp.");
+    const conta = await ctx.db.selectFrom("usuarios").select(["id", "nome", "email", "status"]).where("id", "=", contaId).executeTakeFirst();
+    if (!conta || conta.status !== "ativo") throw naoEncontrado("Conta não encontrada.");
+    const link = await gerarLinkSenha(ctx, conta.id);
+    try {
+        await ctx.correio.enviar(mensagemDeSenha({ nome: conta.nome, email: conta.email, link }));
+    } catch (e) {
+        await auditar(ctx.db, { atorId: ator.id, acao: "acesso.email_falhou", alvoTipo: "usuario", alvoId: conta.id, detalhes: { erro: String((e as Error)?.message ?? e).slice(0, 200) } });
+        throw new ErroApp(502, "email_falhou", "Não foi possível enviar o e-mail agora. Copie o link ou envie pelo WhatsApp.");
+    }
+    await auditar(ctx.db, { atorId: ator.id, acao: "acesso.link_senha_enviado", alvoTipo: "usuario", alvoId: conta.id, detalhes: { email: conta.email } });
+    return { linkDefinirSenha: link, email: conta.email };
 };
 
 /**

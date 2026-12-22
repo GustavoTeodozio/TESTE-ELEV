@@ -47,11 +47,31 @@ const mensagemAcesso = (nome: string, link: string) =>
 
 /**
  * Link de definição de senha e o envio do acesso: copiar, abrir o WhatsApp com a mensagem pronta (o admin escolhe
- * o contato) ou abrir o e-mail já endereçado à pessoa. Ainda não há envio automático (serviço de e-mail/WhatsApp).
+ * o contato) ou mandar por e-mail. Com a conta conhecida, o e-mail sai sozinho pelo e-mail do sistema para o
+ * e-mail cadastrado (com um link novo, que passa a ser o mostrado); sem ela, abre o programa de e-mail.
  */
-const LinkSenha = ({ link, nome, email }: { link: string; nome: string; email: string }) => {
+const LinkSenha = ({ link: linkInicial, nome, email, contaId }: { link: string; nome: string; email: string; contaId?: string }) => {
     const [copiado, setCopiado] = useState(false);
+    const [link, setLink] = useState(linkInicial);
+    const [enviando, setEnviando] = useState(false);
+    const [envio, setEnvio] = useState<{ sev: "success" | "error"; texto: string } | null>(null);
+    useEffect(() => setLink(linkInicial), [linkInicial]);
     const texto = mensagemAcesso(nome, link);
+    const enviarEmail = async () => {
+        if (!contaId) return;
+        setEnviando(true);
+        setEnvio(null);
+        try {
+            const r = await api<{ linkDefinirSenha: string; email: string }>("POST", `/admin/contas/${contaId}/link-senha/email`);
+            setLink(r.linkDefinirSenha);
+            setCopiado(false);
+            setEnvio({ sev: "success", texto: `E-mail enviado para ${r.email}.` });
+        } catch (e) {
+            setEnvio({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível enviar o e-mail." });
+        } finally {
+            setEnviando(false);
+        }
+    };
     return (
         <div className="elev-link-convite">
             <label htmlFor="link-senha" className="elev-link-titulo">
@@ -71,15 +91,31 @@ const LinkSenha = ({ link, nome, email }: { link: string; nome: string; email: s
                 <a className="p-button p-button-outlined elev-btn-acao elev-envio-link" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer">
                     <i className="pi pi-whatsapp" aria-hidden="true" /> Enviar por WhatsApp
                 </a>
-                <a
-                    className="p-button p-button-outlined elev-btn-acao elev-envio-link"
-                    href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Seu acesso à ELEV Invest")}&body=${encodeURIComponent(texto)}`}
-                >
-                    <i className="pi pi-envelope" aria-hidden="true" /> Enviar por e-mail
-                </a>
+                {contaId ? (
+                    <Button
+                        type="button"
+                        label="Enviar por e-mail"
+                        icon="pi pi-envelope"
+                        outlined
+                        className="elev-btn-acao elev-envio-link"
+                        loading={enviando}
+                        aria-label={`Enviar o link por e-mail para ${email}`}
+                        onClick={() => void enviarEmail()}
+                    />
+                ) : (
+                    <a
+                        className="p-button p-button-outlined elev-btn-acao elev-envio-link"
+                        href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Seu acesso à ELEV Invest")}&body=${encodeURIComponent(texto)}`}
+                    >
+                        <i className="pi pi-envelope" aria-hidden="true" /> Enviar por e-mail
+                    </a>
+                )}
             </div>
+            {envio && <Message severity={envio.sev} text={envio.texto} className="elev-msg-bloco" />}
             <p className="elev-muted elev-letra-miuda" style={{ margin: 0 }}>
-                O WhatsApp abre com a mensagem pronta para você escolher o contato; o e-mail abre já endereçado a {email}.
+                {contaId
+                    ? `O WhatsApp abre com a mensagem pronta para você escolher o contato; o e-mail sai na hora, pelo e-mail da ELEV, para ${email}.`
+                    : `O WhatsApp abre com a mensagem pronta para você escolher o contato; o e-mail abre já endereçado a ${email}.`}
             </p>
         </div>
     );
@@ -210,7 +246,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
     const barrados = useApi(() => api<{ itens: CadastroBarrado[] }>("GET", "/admin/cadastros-barrados"));
     const [aberta, setAberta] = useState<Solicitacao | null>(null);
     const [editando, setEditando] = useState<Conta | null>(null);
-    const [linkGerado, setLinkGerado] = useState<{ nome: string; email: string; link: string } | null>(null);
+    const [linkGerado, setLinkGerado] = useState<{ id: string; nome: string; email: string; link: string } | null>(null);
 
     const recarregarTudo = () => {
         void sols.recarregar();
@@ -312,7 +348,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
 
     const gerarLink = async (c: Conta) => {
         const r = await api<{ linkDefinirSenha: string }>("POST", `/admin/contas/${c.id}/link-senha`);
-        setLinkGerado({ nome: c.nome, email: c.email, link: r.linkDefinirSenha });
+        setLinkGerado({ id: c.id, nome: c.nome, email: c.email, link: r.linkDefinirSenha });
     };
 
     return (
@@ -543,7 +579,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                 />
             )}
             <Dialog visible={!!linkGerado} onHide={() => setLinkGerado(null)} header={`Novo link de senha • ${linkGerado?.nome ?? ""}`} className="elev-dialog" style={{ width: "min(560px, 94vw)" }}>
-                {linkGerado && <LinkSenha link={linkGerado.link} nome={linkGerado.nome} email={linkGerado.email} />}
+                {linkGerado && <LinkSenha key={linkGerado.id} link={linkGerado.link} nome={linkGerado.nome} email={linkGerado.email} contaId={linkGerado.id} />}
                 <p className="elev-muted elev-letra-miuda">Gerar um novo link invalida os anteriores.</p>
             </Dialog>
         </>
@@ -577,7 +613,7 @@ const AnaliseSolicitacao = ({
     const [recusando, setRecusando] = useState(false);
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
-    const [resultado, setResultado] = useState<{ link: string | null; jaAprovada: boolean; indicador: string | null; emailEnviado: boolean; emailFalhou: boolean } | null>(null);
+    const [resultado, setResultado] = useState<{ contaId: string; link: string | null; jaAprovada: boolean; indicador: string | null; emailEnviado: boolean; emailFalhou: boolean } | null>(null);
 
     const [erroIndicador, setErroIndicador] = useState<string | null>(null);
 
@@ -597,7 +633,7 @@ const AnaliseSolicitacao = ({
                 `/admin/solicitacoes/${sol.id}/aprovar`,
                 escolheIndicador ? { indicadorId } : {},
             );
-            setResultado({ link: r.linkDefinirSenha, jaAprovada: r.jaAprovada, indicador: r.conta.indicadorNome, emailEnviado: !!r.emailEnviado, emailFalhou: !!r.emailFalhou });
+            setResultado({ contaId: r.conta.id, link: r.linkDefinirSenha, jaAprovada: r.jaAprovada, indicador: r.conta.indicadorNome, emailEnviado: !!r.emailEnviado, emailFalhou: !!r.emailFalhou });
             onMudou({ ...sol, status: "aprovada", usuarioId: r.conta.id, indicadorId: r.conta.indicadorId, indicadorNome: r.conta.indicadorNome });
         } catch (e) {
             if (e instanceof ErroApi && e.campos.indicadorId) setErroIndicador(e.campos.indicadorId);
@@ -663,7 +699,7 @@ const AnaliseSolicitacao = ({
                         </p>
                     )}
                     {resultado.emailFalhou && <Message severity="warn" text="Não foi possível enviar o e-mail com o acesso. Repasse o link abaixo para a pessoa criar a senha." className="elev-msg-bloco" />}
-                    {resultado.link && <LinkSenha link={resultado.link} nome={sol.nome} email={sol.email} />}
+                    {resultado.link && <LinkSenha link={resultado.link} nome={sol.nome} email={sol.email} contaId={resultado.contaId} />}
                 </div>
             )}
 
@@ -803,6 +839,7 @@ const NovaConta = ({ indicadores, onFechar, onCriada }: { indicadores: Conta[]; 
     const [erro, setErro] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
     const [link, setLink] = useState<string | null>(null);
+    const [contaCriada, setContaCriada] = useState<string | undefined>(undefined);
     const [acesso, setAcesso] = useState<{ emailEnviado: boolean; emailFalhou: boolean } | null>(null);
     const [admin, setAdmin] = useState({ nome: "", email: "", senha: "" });
     const [adminCriado, setAdminCriado] = useState<string | null>(null);
@@ -818,12 +855,13 @@ const NovaConta = ({ indicadores, onFechar, onCriada }: { indicadores: Conta[]; 
                 await api("POST", "/admin/administradores", admin);
                 setAdminCriado(admin.email.trim().toLowerCase());
             } else {
-                const r = await api<{ linkDefinirSenha: string | null; emailEnviado?: boolean; emailFalhou?: boolean }>(
+                const r = await api<{ contaId: string; linkDefinirSenha: string | null; emailEnviado?: boolean; emailFalhou?: boolean }>(
                     "POST",
                     "/admin/contas",
                     montarFormulario(dados, documento, { perfil, indicadorId: indicadorId ?? "", consentimentoDeclarado: declarado ? "true" : "" }),
                 );
                 setLink(r.linkDefinirSenha);
+                setContaCriada(r.contaId);
                 setAcesso({ emailEnviado: !!r.emailEnviado, emailFalhou: !!r.emailFalhou });
             }
             onCriada();
@@ -855,7 +893,7 @@ const NovaConta = ({ indicadores, onFechar, onCriada }: { indicadores: Conta[]; 
                         </p>
                     )}
                     {acesso.emailFalhou && <Message severity="warn" text="Não foi possível enviar o e-mail com o acesso. Repasse o link abaixo para a pessoa criar a senha." className="elev-msg-bloco" />}
-                    {link && <LinkSenha link={link} nome={dados.nome} email={dados.email.trim().toLowerCase()} />}
+                    {link && <LinkSenha link={link} nome={dados.nome} email={dados.email.trim().toLowerCase()} contaId={contaCriada} />}
                     {acesso.emailEnviado && (
                         <div className="elev-botoes">
                             <Button type="button" label="Fechar" className="elev-btn-light" onClick={onFechar} />

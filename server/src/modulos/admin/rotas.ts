@@ -6,7 +6,7 @@ import { validar } from "../../shared/validacao";
 import { exigir, usuarioDe } from "../auth/guardas";
 import { aprovarSolicitacao, listarBarrados, listarSolicitacoes, recusarSolicitacao } from "../cadastros/servico";
 import { estadoDoEnvio, iniciarEnvioATodos } from "../contas/envio-massa";
-import { atualizarConta, criarAdministrador, criarContaManual, gerarLinkSenha, liberarComissaoDeTodas, listarContas } from "../contas/servico";
+import { atualizarConta, criarAdministrador, criarContaManual, enviarLinkSenhaPorEmail, gerarLinkSenha, liberarComissaoDeTodas, listarContas } from "../contas/servico";
 import { linksGerais, renovarLinkGeral, revogarConvites } from "../convites/servico";
 import { lerDocumento } from "../documentos/servico";
 import { naoEncontrado } from "../../shared/erros";
@@ -48,6 +48,7 @@ export const rotasAdmin = (app: FastifyInstance, ctx: Contexto) => {
         if (!conta || conta.status !== "ativo") throw naoEncontrado("Conta não encontrada.");
         return { linkDefinirSenha: await gerarLinkSenha(ctx, conta.id) };
     });
+    app.post<{ Params: { id: string } }>("/api/admin/contas/:id/link-senha/email", soAdmin, async (req) => enviarLinkSenhaPorEmail(ctx, usuarioDe(req), req.params.id));
 
     app.post<{ Params: { id: string } }>("/api/admin/contas/:id/convites/revogar", soAdmin, async (req) => revogarConvites(ctx, usuarioDe(req), req.params.id));
 
