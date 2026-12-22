@@ -52,13 +52,13 @@ export const contaExistente = async (db: Banco, cpf: string, email: string) => {
 };
 
 /** Link para a pessoa criar a própria senha (o sistema ainda não envia e-mail: o admin repassa). */
-export const gerarLinkSenha = async (ctx: Contexto, usuarioId: string) => {
+export const gerarLinkSenha = async (ctx: Contexto, usuarioId: string, horas = HORAS_LINK_SENHA) => {
     const { token, hash } = novoToken();
     // só o link mais recente vale: os anteriores ainda não usados são invalidados
     await ctx.db.updateTable("tokens_senha").set({ usado_em: agoraIso() }).where("usuario_id", "=", usuarioId).where("usado_em", "is", null).execute();
     await ctx.db
         .insertInto("tokens_senha")
-        .values({ id: novoId(), usuario_id: usuarioId, token_hash: hash, expira_em: daquiHoras(HORAS_LINK_SENHA), usado_em: null, criado_em: agoraIso() })
+        .values({ id: novoId(), usuario_id: usuarioId, token_hash: hash, expira_em: daquiHoras(horas), usado_em: null, criado_em: agoraIso() })
         .execute();
     return `${ctx.config.APP_URL.replace(/\/$/, "")}/definir-senha?token=${token}`;
 };

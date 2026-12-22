@@ -73,6 +73,8 @@ const Esquema = z.object({
     /** Limites de tentativas (guardados no banco, valem para todas as instâncias). */
     LIMITE_LOGIN_FALHAS: z.coerce.number().int().positive().default(8), // por e-mail + IP, em 15 min
     LIMITE_LOGIN_FALHAS_IP: z.coerce.number().int().positive().default(30), // por IP, em 15 min
+    LIMITE_RECUPERAR_IP_HORA: z.coerce.number().int().positive().default(10), // "Esqueci minha senha" por IP
+    LIMITE_RECUPERAR_EMAIL_HORA: z.coerce.number().int().positive().default(3), // "Esqueci minha senha" por e-mail
     LIMITE_CADASTRO_TENTATIVAS_IP_HORA: z.coerce.number().int().positive().default(30), // envios do formulário (com ou sem erro)
     LIMITE_CADASTROS_IP_DIA: z.coerce.number().int().positive().default(5), // cadastros gravados por IP
     LIMITE_CADASTROS_CONVITE_DIA: z.coerce.number().int().positive().default(30), // cadastros gravados por link de consultor

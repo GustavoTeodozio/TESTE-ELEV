@@ -261,3 +261,44 @@ describe("Chave › Enviar por e-mail: o link de criar senha sai sozinho para o 
         expect((await ruiCliente.post(`/api/admin/contas/${rui.id}/link-senha/email`)).status).toBe(403);
     });
 });
+
+describe("Esqueci minha senha (tela de entrada)", () => {
+    const esperarEmail = async (para: string, antes: number) => {
+        for (let i = 0; i < 50; i++) {
+            const m = falso.enviadas.slice(antes).find((x) => x.para === para);
+            if (m) return m;
+            await new Promise((r) => setTimeout(r, 20));
+        }
+        return null;
+    };
+
+    it("conta ativa recebe o link de criar senha nova (vale 1 hora); o link funciona e troca a senha", async () => {
+        const antes = falso.enviadas.length;
+        const r = await t.anon.post("/api/auth/recuperar", { email: "  RUI@teste.local " });
+        expect(r.status).toBe(202);
+        expect(r.corpo).toEqual({ ok: true });
+        const msg = await esperarEmail("rui@teste.local", antes);
+        expect(msg?.assunto).toBe("Crie uma senha nova na ELEV Invest");
+        expect(msg?.texto).toContain("1 hora");
+        const link = /https?:\/\/\S+definir-senha\?token=\S+/.exec(msg!.texto)![0];
+        expect((await t.anon.post("/api/auth/senha", { token: tokenDoLink(link), senha: "senha-recuperada-1" })).status).toBeLessThan(300);
+        expect((await t.anon.post("/api/auth/login", { email: "rui@teste.local", senha: "senha-recuperada-1" })).status).toBe(200);
+    });
+
+    it("e-mail sem conta: a mesma resposta e nenhum e-mail sai (a tela não revela quem tem conta)", async () => {
+        const antes = falso.enviadas.length;
+        const r = await t.anon.post("/api/auth/recuperar", { email: "ninguem@teste.local" });
+        expect(r.status).toBe(202);
+        expect(r.corpo).toEqual({ ok: true });
+        await new Promise((res) => setTimeout(res, 150));
+        expect(falso.enviadas.length).toBe(antes);
+        expect((await t.anon.post("/api/auth/recuperar", { email: "isso-nao-e-email" })).status).toBe(422);
+    });
+
+    it("muitos pedidos para o mesmo e-mail em uma hora: 429", async () => {
+        const pedir = () => t.anon.post("/api/auth/recuperar", { email: "lote@teste.local" });
+        for (let i = 0; i < 3; i++) expect((await pedir()).status).toBe(202);
+        const r = await pedir();
+        expect(r.status).toBe(429);
+    });
+});

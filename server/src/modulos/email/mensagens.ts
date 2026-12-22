@@ -68,3 +68,33 @@ export const mensagemDeSenha = (a: { nome: string; email: string; link: string }
 </td></tr></table></body></html>`;
     return { para: a.email, assunto: "Crie sua senha na ELEV Invest", texto, html: corpo };
 };
+
+/** "Esqueci minha senha" na tela de entrada: link para criar uma senha nova (vale 1 hora, uso único). */
+export const mensagemDeRecuperacao = (a: { nome: string; email: string; link: string }): Mensagem => {
+    const primeiro = a.nome.trim().split(/\s+/)[0] ?? a.nome;
+    const texto = [
+        `Olá, ${primeiro}!`,
+        "",
+        "Recebemos um pedido para criar uma senha nova na sua conta da ELEV Invest. Para continuar, abra este link:",
+        "",
+        a.link,
+        "",
+        "O link vale por 1 hora e só pode ser usado uma vez. Depois, entre com o seu e-mail e a senha nova.",
+        "Se não foi você que pediu, ignore este e-mail: a sua senha atual continua valendo.",
+        "A ELEV nunca pede a sua senha por telefone ou mensagem.",
+        "",
+        "ELEV Invest",
+    ].join("\n");
+    const corpo = `<!DOCTYPE html>
+<html lang="pt-BR"><body style="margin:0;padding:24px;background:#f4f4f1;font-family:Arial,Helvetica,sans-serif;color:#1d1d1b">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px">
+<tr><td style="padding:28px 28px 8px"><p style="margin:0;font-size:20px;font-weight:bold;letter-spacing:2px">ELEV INVEST</p></td></tr>
+<tr><td style="padding:8px 28px 28px;font-size:15px;line-height:1.5">
+<p>Olá, ${html(primeiro)}!</p>
+<p>Recebemos um pedido para criar uma senha nova na sua conta da ELEV Invest.</p>
+<p style="margin:24px 0"><a href="${html(a.link)}" style="display:inline-block;padding:12px 28px;background:#14ff00;color:#0a0a0a;border-radius:999px;font-weight:bold;text-decoration:none">Criar senha nova</a></p>
+<p>O link vale por 1 hora e só pode ser usado uma vez. Depois, entre com o seu e-mail (${html(a.email)}) e a senha nova.</p>
+<p style="color:#5c5c57;font-size:13px">Se não foi você que pediu, ignore este e-mail: a sua senha atual continua valendo. A ELEV nunca pede a sua senha por telefone ou mensagem.</p>
+</td></tr></table></body></html>`;
+    return { para: a.email, assunto: "Crie uma senha nova na ELEV Invest", texto, html: corpo };
+};

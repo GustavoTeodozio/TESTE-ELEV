@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Contexto } from "../../contexto";
 import { naoAutenticado } from "../../shared/erros";
 import { tokenSenhaValido } from "../contas/servico";
+import { pedirRecuperacao } from "./recuperar";
 import { COOKIE_SESSAO, definirSenha, entrar, sair } from "./servico";
 
 export const rotasAuth = (app: FastifyInstance, ctx: Contexto) => {
@@ -35,4 +36,6 @@ export const rotasAuth = (app: FastifyInstance, ctx: Contexto) => {
     });
 
     app.post("/api/auth/senha", async (req) => definirSenha(ctx, req.body));
+    // "Esqueci minha senha": sempre 202, exista ou não a conta
+    app.post("/api/auth/recuperar", async (req, res) => res.status(202).send(await pedirRecuperacao(ctx, req.body, req.ip)));
 };

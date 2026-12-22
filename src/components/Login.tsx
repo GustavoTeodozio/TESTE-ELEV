@@ -4,7 +4,7 @@ import { Checkbox } from "primereact/checkbox";
 import { InputText } from "primereact/inputtext";
 import { Message } from "primereact/message";
 import { Password } from "primereact/password";
-import { ErroApi } from "../api/cliente";
+import { api, ErroApi } from "../api/cliente";
 import { inicioDoPerfil } from "../navegacao";
 import { navegar } from "../rotas";
 import { useSessao } from "../sessao";
@@ -12,8 +12,8 @@ import { MolduraAcesso } from "./PainelAcesso";
 
 type Etapa = "entrar" | "recuperar" | "enviado";
 
-/** Tela de login: entra pela API (sessão em cookie httpOnly). A recuperação de senha ainda é só visual
- *  (o sistema ainda não envia e-mail: o administrador gera o link de nova senha). */
+/** Tela de login: entra pela API (sessão em cookie httpOnly). "Esqueci minha senha" pede ao servidor o e-mail
+ *  com o link de criar senha nova (a resposta é a mesma exista ou não a conta). */
 export const Login = () => {
     const [etapa, setEtapa] = useState<Etapa>("entrar");
     const [email, setEmail] = useState("");
@@ -48,9 +48,31 @@ export const Login = () => {
             setEntrando(false);
         }
     };
-    const enviarLink = (e: FormEvent) => {
+    const [enviando, setEnviando] = useState(false);
+    const [reenviado, setReenviado] = useState(false);
+    const pedirLink = async () => {
+        setErro(null);
+        if (!email.trim()) {
+            setErro("Informe o e-mail da sua conta.");
+            return false;
+        }
+        setEnviando(true);
+        try {
+            await api("POST", "/auth/recuperar", { email: email.trim() });
+            return true;
+        } catch (err) {
+            setErro(err instanceof ErroApi ? (Object.values(err.campos ?? {})[0] ?? err.message) : "Não foi possível enviar agora. Tente de novo.");
+            return false;
+        } finally {
+            setEnviando(false);
+        }
+    };
+    const enviarLink = async (e: FormEvent) => {
         e.preventDefault();
-        setEtapa("enviado");
+        if (await pedirLink()) {
+            setReenviado(false);
+            setEtapa("enviado");
+        }
     };
     const campoEmail = (
         <>
@@ -67,7 +89,10 @@ export const Login = () => {
         </>
     );
     const voltar = (
-        <button type="button" className="elev-login-voltar" onClick={() => setEtapa("entrar")}>
+        <button type="button" className="elev-login-voltar" onClick={() => {
+                setErro(null);
+                setEtapa("entrar");
+            }}>
             <i className="pi pi-arrow-left" aria-hidden="true" /> Voltar para o login
         </button>
     );
@@ -101,7 +126,10 @@ export const Login = () => {
                                 <Checkbox inputId="login-lembrar" checked={lembrar} onChange={(e) => setLembrar(!!e.checked)} />
                                 <label htmlFor="login-lembrar">Manter conectado neste aparelho</label>
                             </div>
-                            <button type="button" className="elev-login-link" onClick={() => setEtapa("recuperar")}>
+                            <button type="button" className="elev-login-link" onClick={() => {
+                                    setErro(null);
+                                    setEtapa("recuperar");
+                                }}>
                                 Esqueci minha senha
                             </button>
                         </div>
@@ -121,7 +149,8 @@ export const Login = () => {
 
                         {campoEmail}
 
-                        <Button type="submit" label="Enviar link de recuperação" icon="pi pi-send" iconPos="right" className="elev-btn-light elev-login-entrar" />
+                        {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
+                        <Button type="submit" label="Enviar link de recuperação" icon="pi pi-send" iconPos="right" loading={enviando} className="elev-btn-light elev-login-entrar" />
                         {voltar}
                     </form>
                 )}
@@ -136,10 +165,20 @@ export const Login = () => {
                         </h1>
                         <p className="elev-muted">
                             Se houver uma conta com <strong className="elev-login-email">{email.trim() || "o e-mail informado"}</strong>, você vai receber um link para
-                            criar uma nova senha. O link vale por 30 minutos.
+                            criar uma nova senha. O link vale por 1 hora.
                         </p>
                         <p className="elev-login-dica">Não chegou? Confira a caixa de spam ou envie de novo.</p>
-                        <Button type="button" label="Reenviar e-mail" icon="pi pi-refresh" outlined className="elev-btn-ghost elev-login-entrar" />
+                        {erro && <Message severity="error" text={erro} className="elev-msg-bloco" />}
+                        {reenviado && !erro && <Message severity="success" text="Enviamos de novo. O link anterior deixou de valer." className="elev-msg-bloco" />}
+                        <Button
+                            type="button"
+                            label="Reenviar e-mail"
+                            icon="pi pi-refresh"
+                            outlined
+                            loading={enviando}
+                            className="elev-btn-ghost elev-login-entrar"
+                            onClick={() => void pedirLink().then((ok) => setReenviado(ok))}
+                        />
                         {voltar}
                     </div>
                 )}
