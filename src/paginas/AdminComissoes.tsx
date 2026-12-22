@@ -194,10 +194,10 @@ export const AdminComissoes = () => {
                             <strong className="elev-valor-ganho">Executivo:</strong> 5% do aporte uma vez + 20% do rendimento mensal
                         </p>
                         <p>
-                            <strong className="elev-valor-ouro">1º ascendente:</strong> 15% do rendimento mensal
+                            <strong className="elev-valor-ouro">1º ascendente:</strong> 2% do aporte uma vez + 15% do rendimento mensal
                         </p>
                         <p>
-                            <strong className="elev-forte">2º ascendente:</strong> 10% do rendimento mensal
+                            <strong className="elev-forte">2º ascendente:</strong> 1% do aporte uma vez + 10% do rendimento mensal
                         </p>
                         <p className="elev-muted">
                             Rendimento do investidor: 3% ao mês por 12 meses. Ascendentes ausentes são omitidos; investidor direto ELEV não gera comissão. Aportes antigos seguem

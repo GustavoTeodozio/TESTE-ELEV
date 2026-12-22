@@ -16,6 +16,7 @@ import * as m0013 from "./migracoes/0013_pagamentos_e_notificacoes";
 import * as m0014 from "./migracoes/0014_trocar_senha";
 import * as m0015 from "./migracoes/0015_cadastros_barrados";
 import * as m0016 from "./migracoes/0016_quem_indicou";
+import * as m0017 from "./migracoes/0017_bonus_niveis";
 
 /**
  * Lista explícita das migrações, em ordem. Para criar uma nova: adicione o arquivo
@@ -39,6 +40,7 @@ const migracoes: Record<string, Migration> = {
     "0014_trocar_senha": m0014,
     "0015_cadastros_barrados": m0015,
     "0016_quem_indicou": m0016,
+    "0017_bonus_niveis": m0017,
 };
 
 export const migrarParaUltima = async (db: Db): Promise<string[]> => {

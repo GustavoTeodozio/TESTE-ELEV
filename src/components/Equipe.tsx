@@ -416,10 +416,10 @@ const ComissoesDoConsultor = ({ itens }: { itens: ComissaoConsultor[] }) => (
                 <strong>Executivo</strong> · 5% uma vez + 20% do rendimento
             </li>
             <li className="is-asc1">
-                <strong>1º ascendente</strong> · 15% do rendimento
+                <strong>1º ascendente</strong> · 2% uma vez + 15% do rendimento
             </li>
             <li>
-                <strong>2º ascendente</strong> · 10% do rendimento
+                <strong>2º ascendente</strong> · 1% uma vez + 10% do rendimento
             </li>
         </ul>
         <DataTable value={itens} dataKey="aporteId" size="small" responsiveLayout="stack" breakpoint="760px" pt={rolavel("Comissões da rede")} emptyMessage="Nenhum aporte na sua rede ainda.">

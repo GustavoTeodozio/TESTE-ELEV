@@ -44,8 +44,9 @@ export const MODELO_A_REVISADO: Plano = {
 /**
  * Modelo B, sobre o rendimento, 12 meses (vigente).
  * - Investidor: 3% a.m. em juros simples, principal restituído no vencimento.
- * - Captador: 5% uma vez sobre o aporte + 20% do rendimento mensal do investidor.
- * - 1º ascendente: 15% do rendimento mensal. 2º ascendente: 10% do rendimento mensal.
+ * - Captador (Executivo): 5% uma vez sobre o aporte + 20% do rendimento mensal do investidor.
+ * - 1º ascendente: 2% uma vez + 15% do rendimento mensal. 2º ascendente: 1% uma vez + 10% do rendimento mensal.
+ *   (o bônus de 2% e 1% entrou em 21/12/2026, também para os aportes já lançados: migração 0017)
  * A base mensal é o rendimento do investidor, não o aporte.
  */
 export const MODELO_B_RENDIMENTO: Plano = {
@@ -55,8 +56,8 @@ export const MODELO_B_RENDIMENTO: Plano = {
     investidorMensalBps: 300,
     posicoes: [
         { posicao: "captador", unicaBps: 500, rendimentoBps: 2000 },
-        { posicao: "ascendente_1", unicaBps: 0, rendimentoBps: 1500 },
-        { posicao: "ascendente_2", unicaBps: 0, rendimentoBps: 1000 },
+        { posicao: "ascendente_1", unicaBps: 200, rendimentoBps: 1500 },
+        { posicao: "ascendente_2", unicaBps: 100, rendimentoBps: 1000 },
     ],
 };
 

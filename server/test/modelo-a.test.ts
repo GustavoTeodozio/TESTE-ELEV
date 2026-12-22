@@ -78,11 +78,11 @@ describe("Modelo B (vigente): comissões sobre o rendimento do investidor, 12 me
         });
     });
 
-    it("captador 5% única + 20% do rendimento; 1º ascendente 15%; 2º ascendente 10%", () => {
+    it("captador 5% única + 20% do rendimento; 1º ascendente 2% única + 15%; 2º ascendente 1% única + 10%", () => {
         const [c, b, a] = calcularVigente(R$100MIL, [C, B, A]);
         expect(c).toMatchObject({ posicao: "captador", parcelaInicialCentavos: 5_000_00, parcelaMensalCentavos: 600_00, percentualRendimentoBps: 2000, taxaMensalBps: 60, totalCentavos: 12_200_00 });
-        expect(b).toMatchObject({ posicao: "ascendente_1", parcelaInicialCentavos: 0, parcelaMensalCentavos: 450_00, percentualRendimentoBps: 1500, taxaMensalBps: 45, totalCentavos: 5_400_00 });
-        expect(a).toMatchObject({ posicao: "ascendente_2", parcelaInicialCentavos: 0, parcelaMensalCentavos: 300_00, percentualRendimentoBps: 1000, taxaMensalBps: 30, totalCentavos: 3_600_00 });
+        expect(b).toMatchObject({ posicao: "ascendente_1", taxaUnicaBps: 200, parcelaInicialCentavos: 2_000_00, parcelaMensalCentavos: 450_00, percentualRendimentoBps: 1500, taxaMensalBps: 45, totalCentavos: 7_400_00 });
+        expect(a).toMatchObject({ posicao: "ascendente_2", taxaUnicaBps: 100, parcelaInicialCentavos: 1_000_00, parcelaMensalCentavos: 300_00, percentualRendimentoBps: 1000, taxaMensalBps: 30, totalCentavos: 4_600_00 });
         expect(c!.parcelasMensaisCentavos).toHaveLength(12);
     });
 

@@ -16,6 +16,8 @@ export const PLANO = {
     aporteMinimoAdmin: 1, // R$ 1,00: só o admin, com a própria conta, para testar o pagamento real
     limiteCompliance: 20000, // a partir de R$ 20.000,00 o aporte passa pela análise de compliance (hoje só um aviso na tela)
     indicacaoDireta: 0.05, // pago uma única vez ao captador direto
+    indicacaoNivel2: 0.02, // pago uma única vez ao 1º ascendente
+    indicacaoNivel3: 0.01, // pago uma única vez ao 2º ascendente
     // fatias do rendimento mensal do investidor (3% a.m. do principal)
     rendimentoCaptador: 0.2, // 20% do rendimento = 0,60% a.m. do principal
     rendimentoAscendente1: 0.15, // 15% do rendimento = 0,45% a.m.
@@ -45,9 +47,13 @@ export const calcularAporte = (valor: number, captadorId: string | null) => {
         comissoes.push({ consultor: direto.nome, tipo: "20% do rendimento", valor: remuneracaoMensal * PLANO.rendimentoCaptador * n });
         const asc1 = consultores.find((c) => c.id === direto.ascendente);
         if (asc1) {
+            comissoes.push({ consultor: asc1.nome, tipo: "Indicação 2º nível (2%, única)", valor: valor * PLANO.indicacaoNivel2 });
             comissoes.push({ consultor: asc1.nome, tipo: "15% do rendimento", valor: remuneracaoMensal * PLANO.rendimentoAscendente1 * n });
             const asc2 = consultores.find((c) => c.id === asc1.ascendente);
-            if (asc2) comissoes.push({ consultor: asc2.nome, tipo: "10% do rendimento", valor: remuneracaoMensal * PLANO.rendimentoAscendente2 * n });
+            if (asc2) {
+                comissoes.push({ consultor: asc2.nome, tipo: "Indicação 3º nível (1%, única)", valor: valor * PLANO.indicacaoNivel3 });
+                comissoes.push({ consultor: asc2.nome, tipo: "10% do rendimento", valor: remuneracaoMensal * PLANO.rendimentoAscendente2 * n });
+            }
         }
     }
     const totalRede = comissoes.reduce((s, c) => s + c.valor, 0);

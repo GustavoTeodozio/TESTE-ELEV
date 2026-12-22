@@ -620,7 +620,7 @@ test.describe("Administrador", () => {
     }
   });
 
-  test("comissões dos 3 cenários (21.200, 17.600 e 12.200) na tela", async ({
+  test("comissões dos 3 cenários (24.200, 19.600 e 12.200) na tela", async ({
     page,
   }, info) => {
     await page.goto("/admin/comissoes");
@@ -637,18 +637,18 @@ test.describe("Administrador", () => {
     await expect(page.getByRole("region", { name: "Aportes registrados", exact: true })).toContainText("Igor Investidor");
     await abrir("Igor Investidor");
     // Igor (captador Carla; ascendentes Bruno e Ana), sobre o rendimento de R$ 3.000/mês:
-    // Carla 5.000 + 12 × 600 = 12.200; Bruno 12 × 450 = 5.400; Ana 12 × 300 = 3.600
+    // Carla 5.000 + 12 × 600 = 12.200; Bruno 2.000 + 12 × 450 = 7.400; Ana 1.000 + 12 × 300 = 4.600
     await expect(cartao("Igor Investidor")).toContainText(
-      "Total da rede: R$ 21.200,00",
+      "Total da rede: R$ 24.200,00",
     );
     await expect(cartao("Igor Investidor")).toContainText("R$ 12.200,00");
-    await expect(cartao("Igor Investidor")).toContainText("R$ 5.400,00");
-    await expect(cartao("Igor Investidor")).toContainText("R$ 3.600,00");
+    await expect(cartao("Igor Investidor")).toContainText("R$ 7.400,00");
+    await expect(cartao("Igor Investidor")).toContainText("R$ 4.600,00");
     // a taxa aparece como fatia do rendimento, não como % a.m. do principal
     for (const taxa of [
       "5% + 20% do rendimento",
-      "15% do rendimento",
-      "10% do rendimento",
+      "2% + 15% do rendimento",
+      "1% + 10% do rendimento",
     ]) {
       await expect(cartao("Igor Investidor")).toContainText(taxa);
     }
@@ -656,7 +656,7 @@ test.describe("Administrador", () => {
     // Ivo (captador Bruno; só Ana acima)
     await abrir("Ivo Investidor");
     await expect(cartao("Ivo Investidor")).toContainText(
-      "Total da rede: R$ 17.600,00",
+      "Total da rede: R$ 19.600,00",
     );
     // Iara (captadora Ana, sem ascendentes)
     await abrir("Iara Investidora");
