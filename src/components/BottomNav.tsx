@@ -5,6 +5,11 @@ import { NOME_PERFIL, type Usuario } from "../api/tipos";
 import { gruposDoMenu, menuDoPerfil, type PageId } from "../navegacao";
 import { iniciais } from "./IconRail";
 
+/** Itens bloqueados, que nem abrem (como no menu lateral). */
+const BLOQUEADOS = [
+    { label: "Premiações", icon: "pi pi-gift" },
+];
+
 /** Abas do rodapé (celular): até 4 páginas + "Mais", como recomendam iOS e Android. */
 export const BottomNav = ({ page, onChange, usuario, onSair }: { page: PageId; onChange: (p: PageId) => void; usuario: Usuario; onSair: () => void }) => {
     const [maisAberto, setMaisAberto] = useState(false);
@@ -14,9 +19,11 @@ export const BottomNav = ({ page, onChange, usuario, onSair }: { page: PageId; o
     // demais perfis: as 4 primeiras páginas (o investidor não tem "Minha equipe": a 4ª aba é a próxima do menu)
     const abas = grupos.length > 1 ? grupos[0].itens.slice(0, 4) : itens.slice(0, 4);
     const extras = itens.filter((i) => !abas.includes(i));
+    // os itens "em breve" (ex.: Assistente IA) vão para um bloco próprio no fim, como no menu lateral
     const blocosExtras = grupos
-        .map((g) => ({ ...g, itens: g.itens.filter((i) => extras.includes(i)) }))
+        .map((g) => ({ ...g, itens: g.itens.filter((i) => extras.includes(i) && !i.emBreve) }))
         .filter((g) => g.itens.length > 0);
+    const emBreve = extras.filter((i) => i.emBreve);
     const emExtras = extras.some((e) => e.id === page);
 
     const ir = (p: PageId) => {
@@ -83,6 +90,32 @@ export const BottomNav = ({ page, onChange, usuario, onSair }: { page: PageId; o
                         </ul>
                     </div>
                 ))}
+                {(usuario.perfil !== "admin" || emBreve.length > 0) && (
+                    <ul className="elev-sheet-list elev-sheet-embreve" aria-label="Em breve">
+                        {usuario.perfil !== "admin" &&
+                            BLOQUEADOS.map((b) => (
+                                <li key={b.label}>
+                                    {/* bloqueado por enquanto: não abre nada */}
+                                    <div className="elev-sheet-item elev-sheet-item-embreve" aria-disabled="true">
+                                        <i className={b.icon} aria-hidden="true" />
+                                        {b.label}
+                                        <span className="elev-rail-embreve-chip">Em breve</span>
+                                    </div>
+                                </li>
+                            ))}
+                        {emBreve.map((e) => (
+                            <li key={e.label}>
+                                <button type="button" className={`elev-sheet-item ${page === e.id ? "is-active" : ""}`} aria-current={page === e.id ? "page" : undefined} onClick={() => ir(e.id)}>
+                                    <i className={e.icon} aria-hidden="true" />
+                                    {e.label}
+                                    <span className="elev-rail-embreve-chip elev-sheet-chip" aria-hidden="true">
+                                        Em breve
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
                 <ul className="elev-sheet-list">
                     <li>
                         <button

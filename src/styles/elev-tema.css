@@ -421,7 +421,12 @@ h2,
     white-space: nowrap;
 }
 @media (max-width: 1024px) {
+    /* Premiações e Carta fiança continuam na faixa do tablet, sem o selo (como o Assistente IA) */
     .elev-rail-grupo-embreve div.elev-rail-embreve {
+        width: auto;
+        white-space: nowrap;
+    }
+    .elev-rail-grupo-embreve div.elev-rail-embreve .elev-rail-embreve-chip {
         display: none;
     }
 }
@@ -1199,6 +1204,10 @@ button.elev-rail-embreve-link:focus-visible {
     min-height: 560px;
     border-radius: 20px;
     overflow: hidden;
+}
+/* sem fundo desfocado (Carta fiança): só o cartão */
+.elev-em-breve-simples {
+    min-height: 360px;
 }
 .elev-em-breve-fundo {
     filter: blur(7px);

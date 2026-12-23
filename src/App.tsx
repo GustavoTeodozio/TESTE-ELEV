@@ -33,6 +33,7 @@ const titulos: Record<PageId, { title: string; description: string }> = {
     investimentos: { title: "Meus investimentos", description: "Seus aportes, contratos e o que cada um já rendeu." },
     rentabilidade: { title: "Rentabilidade", description: "Fechamento de cada mês e o que explica o seu resultado." },
     assistente: { title: "Assistente IA", description: "Tire dúvidas sobre sua carteira em linguagem simples." },
+    carta: { title: "Carta fiança", description: "O documento emitido pela seguradora, para baixar aqui." },
     equipe: { title: "Minha equipe", description: "Seu link, sua rede e o que você recebe por ela." },
     cadastros: { title: "Cadastros", description: "Analise quem chegou pelos links, aprove e vincule ao executivo." },
     comissoes: { title: "Comissões", description: "Quanto cada aporte gera para a rede, mês a mês." },
@@ -176,6 +177,8 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "assistente" && <AssistenteEmBreve />}
 
+                    {page === "carta" && <CartaFiancaEmBreve />}
+
                     {page === "equipe" && (usuario.perfil === "admin" ? <AdminRede /> : <MinhaEquipe usuario={usuario} />)}
 
                     {page === "cadastros" && <AdminCadastros usuario={usuario} acao={acaoCadastros} onAcao={setAcaoCadastros} />}
@@ -218,6 +221,20 @@ const AssistenteEmBreve = () => (
             <span className="elev-selo-ouro">Em breve</span>
             <h2 id="titulo-em-breve">Assistente com IA</h2>
             <p className="elev-muted">Em breve você vai poder tirar dúvidas sobre sua carteira, seus contratos e seu rendimento em linguagem simples.</p>
+        </section>
+    </div>
+);
+
+/** Carta fiança bloqueada: só o aviso de quando ela fica disponível. */
+const CartaFiancaEmBreve = () => (
+    <div className="elev-em-breve elev-em-breve-simples">
+        <section className="elev-em-breve-cartao" aria-labelledby="titulo-carta-fianca">
+            <span className="elev-em-breve-icone" aria-hidden="true">
+                <i className="pi pi-file-check" />
+            </span>
+            <span className="elev-selo-ouro">Em breve</span>
+            <h2 id="titulo-carta-fianca">Carta fiança</h2>
+            <p className="elev-muted">A carta-fiança será disponibilizada em até 7 dias para download nesta área assim que emitida pela seguradora.</p>
         </section>
     </div>
 );

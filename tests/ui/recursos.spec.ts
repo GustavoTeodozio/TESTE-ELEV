@@ -27,6 +27,36 @@ test.describe("Assistente IA (em breve)", () => {
         await expect(nav.locator(".elev-rail-grupo-embreve")).toContainText(/Premiações.*Carta fiança.*Assistente IA/);
         await expect(page.getByRole("button", { name: "Me explica" })).toHaveCount(0);
     });
+
+    test("Premiações, Carta fiança e Assistente IA aparecem com “Em breve” em todos os tamanhos", async ({ page }, info) => {
+        await page.goto("/");
+        const nav = page.getByRole("navigation", { name: "Navegação principal" });
+        await nav.waitFor();
+        if (info.project.name === "celular") {
+            await nav.getByRole("button", { name: "Mais", exact: true }).click();
+            const bloco = page.getByRole("dialog", { name: "Mais opções" }).getByRole("list", { name: "Em breve" });
+            await expect(bloco).toContainText(/Premiações.*Carta fiança.*Assistente IA/);
+            const premiacoes = bloco.locator(".elev-sheet-item-embreve", { hasText: "Premiações" });
+            await expect(premiacoes).toContainText("Em breve");
+            await expect(premiacoes).toHaveAttribute("aria-disabled", "true");
+            for (const nome of ["Carta fiança", "Assistente IA"]) await expect(bloco.getByRole("button", { name: nome })).toContainText("Em breve");
+            await page.screenshot({ path: `test-results/telas/${info.project.name}/menu-em-breve.png` });
+        } else {
+            await expect(nav.locator(".elev-rail-grupo-embreve")).toContainText(/Premiações.*Carta fiança.*Assistente IA/);
+            await expect(nav.locator(".elev-rail-embreve", { hasText: "Premiações" })).toHaveAttribute("aria-disabled", "true");
+            for (const nome of ["Carta fiança", "Assistente IA"]) await expect(nav.getByRole("button", { name: nome })).toBeVisible();
+        }
+    });
+
+    test("a Carta fiança abre o aviso de que chega em até 7 dias", async ({ page }, info) => {
+        await abrirPagina(page, "Carta fiança");
+        const aviso = page.getByRole("region", { name: "Carta fiança" });
+        await expect(aviso).toContainText("Em breve");
+        await expect(aviso).toContainText("A carta-fiança será disponibilizada em até 7 dias para download nesta área assim que emitida pela seguradora.");
+        const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+        expect(r.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+        await page.screenshot({ path: `test-results/telas/${info.project.name}/carta-fianca.png`, fullPage: true });
+    });
 });
 
 test.describe("Rentabilidade (Igor)", () => {

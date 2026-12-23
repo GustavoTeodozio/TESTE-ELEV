@@ -824,6 +824,16 @@ html {
 .elev-sheet-item.is-active .pi {
     color: var(--elev-gold-text);
 }
+/* item bloqueado ("Em breve"): não clica */
+.elev-sheet-item-embreve {
+    color: var(--elev-muted);
+    cursor: default;
+    user-select: none;
+}
+.elev-sheet-item-embreve .elev-rail-embreve-chip,
+.elev-sheet-chip {
+    margin-left: auto;
+}
 .elev-sheet-item:focus-visible {
     outline: 2px solid var(--elev-gold-strong);
     outline-offset: -2px;
