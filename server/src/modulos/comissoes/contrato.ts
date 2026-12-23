@@ -6,7 +6,7 @@ import { mascararCpf } from "../../shared/cpf";
 import { conflito, erroValidacao, naoEncontrado } from "../../shared/erros";
 import { agoraIso } from "../../shared/tempo";
 import { gerarPdf, type LinhaPdf } from "../../shared/pdf";
-import { guardarDocumento } from "../documentos/servico";
+import { guardarDocumento, lerArquivoGuardado } from "../documentos/servico";
 import { ativarAporte } from "../pagamentos/servico";
 import { aplicarBps } from "./modelo-a";
 import { detalharAporte } from "./servico";
@@ -157,7 +157,7 @@ export const contratoAssinado = async (ctx: Contexto, ator: UsuarioSessao, id: s
     const a = await aporteVisivel(ctx, ator, id);
     if (!a.contrato_assinado_id) throw naoEncontrado("O contrato assinado ainda não foi anexado.");
     const doc = await ctx.db.selectFrom("documentos").selectAll().where("id", "=", a.contrato_assinado_id).executeTakeFirstOrThrow();
-    const conteudo = await ctx.armazenamento.ler(doc.chave_armazenamento);
+    const conteudo = await lerArquivoGuardado(ctx, doc.chave_armazenamento);
     await auditar(ctx.db, { atorId: ator.id, acao: "contrato.assinado_baixado", alvoTipo: "aporte", alvoId: a.id });
     return { nome: nomeDoContrato(a, true), conteudo };
 };

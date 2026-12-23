@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -160,7 +160,15 @@ describe("Documento cifrado em repouso", () => {
 
         bruto[bruto.length - 1]! ^= 0xff; // muda um byte no disco
         writeFileSync(arquivo, bruto);
-        expect((await adm.get(`/api/admin/documentos/${sol.documentoId}`)).status).toBe(500);
+        const alterado = await adm.get(`/api/admin/documentos/${sol.documentoId}`);
+        expect(alterado.status).toBe(500);
+        expect(alterado.corpo.erro.codigo).toBe("arquivo_ilegivel");
+
+        // o arquivo some do disco (ex.: pasta fora de um volume, apagada numa atualização): 404 com o motivo
+        rmSync(arquivo);
+        const sumiu = await adm.get(`/api/admin/documentos/${sol.documentoId}`);
+        expect(sumiu.status).toBe(404);
+        expect(sumiu.corpo.erro).toMatchObject({ codigo: "arquivo_ausente", mensagem: "O arquivo não está mais guardado no servidor. Peça para enviar de novo." });
     });
 });
 

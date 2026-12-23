@@ -16,6 +16,7 @@ import { useApi } from "../api/useApi";
 import { DADOS_VAZIOS, FormDadosPessoais, montarFormulario } from "../components/FormDadosPessoais";
 import { rolavel } from "../components/Tabelas";
 import { KpiCard } from "../components/KpiCard";
+import { ConferirDocumentos } from "../components/ConferirDocumentos";
 
 const STATUS_SOL: Record<Solicitacao["status"], { rotulo: string; classe: string }> = {
     pendente: { rotulo: "Pendente", classe: "is-ouro" },
@@ -29,10 +30,19 @@ const cpfMascarado = (cpf: string) => cpfFormatado(cpf).replace(/^\d{3}/, "***")
 /** Abre o documento (rota só de admin) numa aba nova, sem expor URL pública. */
 const abrirDocumento = async (id: string) => {
     const aba = window.open("", "_blank");
-    const r = await fetch(`/api/admin/documentos/${encodeURIComponent(id)}`, { credentials: "same-origin" });
+    let r: Response;
+    try {
+        r = await fetch(`/api/admin/documentos/${encodeURIComponent(id)}`, { credentials: "same-origin" });
+    } catch {
+        aba?.close();
+        alert("Não foi possível falar com o servidor. Tente de novo.");
+        return;
+    }
     if (!r.ok) {
         aba?.close();
-        alert("Não foi possível abrir o documento.");
+        // o servidor diz o motivo (ex.: o arquivo não está mais guardado)
+        const motivo = (await r.json().catch(() => null))?.erro?.mensagem;
+        alert(`Não foi possível abrir o documento.${motivo ? `\n\n${motivo}` : ""}`);
         return;
     }
     const url = URL.createObjectURL(await r.blob());
@@ -448,6 +458,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
                                 onClick={() => void enviarATodos()}
                             />
                         </div>
+                        <ConferirDocumentos />
                         {envioAndamento && (
                             <p className="elev-envio-andamento" role="status">
                                 <i className="pi pi-spin pi-spinner" aria-hidden="true" /> Enviando e-mails: {envioAndamento.enviados + envioAndamento.falhas.length} de {envioAndamento.total}. Pode sair desta tela: o envio continua no servidor.

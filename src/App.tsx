@@ -25,6 +25,7 @@ import { AdminRede, BotaoExportarRede } from "./paginas/AdminRede";
 import { AdminSaques, BotaoExportarFila } from "./paginas/AdminSaques";
 import { AdminCartas } from "./paginas/AdminCartas";
 import { CartaFianca } from "./components/CartaFianca";
+import { AvisoDocumento } from "./components/AvisoDocumento";
 import { Configuracoes } from "./paginas/Configuracoes";
 import { AdminLotes } from "./paginas/AdminLotes";
 import { AdminComissoes, BotaoExportarPagamentos } from "./paginas/AdminComissoes";
@@ -128,6 +129,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                         {...(page === "equipe" && usuario.perfil === "admin" ? { title: "Rede completa", description: "Todas as contas e quem indicou quem." } : {})}
                         saudacao={page === "overview" ? `Olá, ${usuario.nome.split(/\s+/)[0]}. Seu patrimônio está crescendo.` : undefined}
                     />
+                    {usuario.perfil === "usuario" && <AvisoDocumento />}
                     {usuario.perfil === "admin" && PAGINAS_INVESTIDOR.includes(page) && (
                         <p className="elev-aviso-previa" role="note">
                             <i className="pi pi-info-circle" aria-hidden="true" /> Esta é a sua área de investidor: aqui aparecem só os aportes da sua própria conta. O saque pela conta de administrador ainda não está disponível.

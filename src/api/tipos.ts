@@ -240,3 +240,13 @@ export type CartaNaFila = CartaFianca & { usuarioId: string; usuarioNome: string
 export type FilaCartas = { prazoDias: number; pendentes: number; itens: CartaNaFila[] };
 export const NOME_STATUS_CARTA: Record<StatusCarta, string> = { pendente: "Solicitada", disponivel: "Disponível", recusada: "Recusada" };
 export const CLASSE_STATUS_CARTA: Record<StatusCarta, string> = { pendente: "is-ouro", disponivel: "is-ativo", recusada: "is-erro" };
+
+/** Conferência dos documentos com foto (o arquivo pode ter se perdido no servidor). */
+export type MotivoDocumentoFaltando = "ausente" | "ilegivel" | "sem_documento";
+export type ContaSemDocumento = { id: string; nome: string; email: string; motivo: MotivoDocumentoFaltando; pedidoEm: string | null };
+export type ConferenciaDocumentos = { conferidas: number; faltando: ContaSemDocumento[]; emailLigado: boolean };
+export const NOME_MOTIVO_DOCUMENTO: Record<MotivoDocumentoFaltando, string> = {
+    ausente: "Arquivo não está mais no servidor",
+    ilegivel: "Arquivo não abre",
+    sem_documento: "Conta sem documento",
+};

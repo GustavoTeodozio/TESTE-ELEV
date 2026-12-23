@@ -1205,6 +1205,110 @@ button.elev-rail-embreve-link:focus-visible {
     border-radius: 20px;
     overflow: hidden;
 }
+/* Documento com foto: faixa do investidor e conferência do admin */
+.elev-aviso-doc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 16px;
+    margin: 0 0 16px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    border: 1px solid rgba(250, 210, 106, 0.45);
+    background: var(--elev-gold-bg);
+}
+.elev-aviso-doc.is-ok {
+    border-color: var(--elev-border);
+    background: transparent;
+    gap: 8px;
+}
+.elev-aviso-doc-icone {
+    font-size: 22px;
+    color: var(--elev-gold);
+}
+.elev-aviso-doc-texto {
+    flex: 1 1 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.elev-aviso-doc-texto h2 {
+    margin: 0;
+    font-size: 16px;
+}
+.elev-aviso-doc-texto p {
+    margin: 0;
+    line-height: 1.5;
+}
+.elev-conferir-doc {
+    margin: 0 0 16px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--elev-border);
+}
+.elev-conferir-doc-topo,
+.elev-conferir-doc-resumo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+}
+.elev-conferir-doc-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.elev-conferir-doc .elev-envio-andamento {
+    margin: 10px 0 0;
+}
+.elev-lista-simples {
+    margin: 0 0 12px;
+    padding-left: 20px;
+    line-height: 1.6;
+}
+.elev-conferir-doc-titulo {
+    margin: 0 0 2px;
+    font-size: 15px;
+}
+.elev-conferir-doc-topo p,
+.elev-conferir-doc-resumo p,
+.elev-conferir-doc-ok {
+    margin: 0;
+}
+.elev-conferir-doc-resultado {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.elev-conferir-doc-ok {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.elev-conferir-doc-ok .pi {
+    color: var(--elev-neon, var(--elev-gold));
+}
+.elev-conferir-doc-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.elev-conferir-doc-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
 /* Carta fiança do investidor: um aporte por linha, com o estado do pedido e o botão */
 .elev-carta-aviso {
     display: flex;

@@ -9,6 +9,7 @@ import { estadoDoEnvio, iniciarEnvioATodos } from "../contas/envio-massa";
 import { atualizarConta, criarAdministrador, criarContaManual, enviarLinkSenhaPorEmail, gerarLinkSenha, liberarComissaoDeTodas, listarContas } from "../contas/servico";
 import { linksGerais, renovarLinkGeral, revogarConvites } from "../convites/servico";
 import { lerDocumento } from "../documentos/servico";
+import { conferirDocumentos, conferirEPedirATodos, estadoDosPedidos, pedirDocumento } from "../documentos/reenvio";
 import { naoEncontrado } from "../../shared/erros";
 
 const FiltroStatus = z.object({ status: z.enum(["pendente", "aprovada", "recusada", "todas"]).default("pendente") });
@@ -51,6 +52,12 @@ export const rotasAdmin = (app: FastifyInstance, ctx: Contexto) => {
     app.post<{ Params: { id: string } }>("/api/admin/contas/:id/link-senha/email", soAdmin, async (req) => enviarLinkSenhaPorEmail(ctx, usuarioDe(req), req.params.id));
 
     app.post<{ Params: { id: string } }>("/api/admin/contas/:id/convites/revogar", soAdmin, async (req) => revogarConvites(ctx, usuarioDe(req), req.params.id));
+
+    // documento com foto que se perdeu: conferir todas as contas e pedir para anexar de novo
+    app.post("/api/admin/documentos/conferir", soAdmin, async (req) => conferirDocumentos(ctx, usuarioDe(req)));
+    app.post("/api/admin/documentos/pedir-automatico", soAdmin, async (req) => conferirEPedirATodos(ctx, usuarioDe(req)));
+    app.get("/api/admin/documentos/pedir-automatico", soAdmin, async () => ({ envio: estadoDosPedidos(ctx) }));
+    app.post<{ Params: { id: string } }>("/api/admin/contas/:id/pedir-documento", soAdmin, async (req) => pedirDocumento(ctx, usuarioDe(req), req.params.id));
 
     app.get<{ Params: { id: string } }>("/api/admin/documentos/:id", soAdmin, async (req, res) => {
         const { doc, conteudo } = await lerDocumento(ctx, req.params.id, usuarioDe(req).id);

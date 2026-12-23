@@ -8,7 +8,7 @@ import { conflito, erroValidacao, naoEncontrado } from "../../shared/erros";
 import { novoId } from "../../shared/ids";
 import { agoraIso } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
-import { guardarDocumento } from "../documentos/servico";
+import { guardarDocumento, lerArquivoGuardado } from "../documentos/servico";
 import { idsDosAdmins, notificar } from "../notificacoes/servico";
 
 /**
@@ -92,7 +92,7 @@ export const baixarCarta = async (ctx: Contexto, ator: UsuarioSessao, id: string
     if (!c || (ator.perfil !== "admin" && c.usuario_id !== ator.id)) throw naoEncontrado("Carta fiança não encontrada.");
     if (c.status !== "disponivel" || !c.documento_id) throw naoEncontrado("A carta fiança ainda não está disponível.");
     const doc = await ctx.db.selectFrom("documentos").selectAll().where("id", "=", c.documento_id).executeTakeFirstOrThrow();
-    const conteudo = await ctx.armazenamento.ler(doc.chave_armazenamento);
+    const conteudo = await lerArquivoGuardado(ctx, doc.chave_armazenamento);
     await auditar(ctx.db, { atorId: ator.id, acao: "carta.baixada", alvoTipo: "carta_fianca", alvoId: c.id });
     return { nome: `carta-fianca-elev-${c.aporte_id.slice(0, 8)}.pdf`, conteudo };
 };

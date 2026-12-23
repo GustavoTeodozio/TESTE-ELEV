@@ -48,6 +48,8 @@ export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimen
     indicador_id: string | null;
     senha_hash: string | null;
     documento_id: string | null;
+    /** o admin pediu para a pessoa anexar o documento de novo (null: nada pedido) */
+    documento_pedido_em: string | null;
     origem: "manual" | "convite" | "inicial";
     criado_em: string;
     atualizado_em: string;
