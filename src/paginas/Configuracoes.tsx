@@ -9,7 +9,8 @@ import { Message } from "primereact/message";
 import { Password } from "primereact/password";
 import { Skeleton } from "primereact/skeleton";
 import { api, dataBr, ErroApi } from "../api/cliente";
-import { type MinhaConta, NOME_PERFIL, type Notificacoes, type PerfilConta, type PixConta } from "../api/tipos";
+import { type MinhaConta, NOME_PERFIL, NOME_TIPO_CHAVE, type Notificacoes, type PerfilConta, type PixConta } from "../api/tipos";
+import { CadastrarChavePix } from "../components/CadastrarChavePix";
 import { useApi } from "../api/useApi";
 import { mascararCep, UFS } from "../components/FormDadosPessoais";
 import { baixarArquivo } from "../pdf";
@@ -368,78 +369,45 @@ const SecaoSeguranca = ({ aparelhos, onMudou }: { aparelhos: MinhaConta["aparelh
 
 // ---------- Recebimento ----------
 
-const NOME_CHAVE = { cpf: "CPF", email: "e-mail" } as const;
-
 const SecaoRecebimento = ({ pix, nome, onMudou }: { pix: PixConta; nome: string; onMudou: () => Promise<void> }) => {
-    const atual = pix.chaves.find((c) => c.tipo === pix.preferida)!;
-    const outra = pix.chaves.find((c) => c.tipo !== pix.preferida);
     const [trocando, setTrocando] = useState(false);
     const [feito, setFeito] = useState<string | null>(null);
     return (
         <Secao id="recebimento" titulo="Recebimento" sub="Para onde vão seus saques e rendimentos.">
             <div className="elev-config-pix">
-                <div>
-                    <strong>Pix · chave {NOME_CHAVE[atual.tipo]}</strong>
-                    <span className="elev-muted">
-                        {atual.mascara} · em nome de {nome}
-                    </span>
-                </div>
-                {outra && <Button label="Trocar chave Pix" outlined className="elev-btn-ouro elev-btn-acao" onClick={() => setTrocando(true)} />}
+                {pix ? (
+                    <div>
+                        <strong>Pix · chave {NOME_TIPO_CHAVE[pix.tipo]}</strong>
+                        <span className="elev-muted">
+                            {pix.mascara} · titular {nome}
+                        </span>
+                    </div>
+                ) : (
+                    <div>
+                        <strong>Nenhuma chave Pix cadastrada</strong>
+                        <span className="elev-muted">Cadastre uma chave para pedir saques.</span>
+                    </div>
+                )}
+                <Button label={pix ? "Trocar chave Pix" : "Cadastrar chave Pix"} outlined className="elev-btn-ouro elev-btn-acao" onClick={() => setTrocando(true)} />
             </div>
             {feito && (
                 <p role="status" className="elev-aporte-feito">
                     {feito}
                 </p>
             )}
-            <p className="elev-muted elev-letra-miuda">Por segurança, os saques só vão para chaves no seu nome (o seu CPF ou o e-mail da conta). Trocar a chave pede a sua senha.</p>
-            {trocando && outra && (
-                <TrocarChave
-                    para={outra}
+            <p className="elev-muted elev-letra-miuda">A chave pode ser CPF, CNPJ, e-mail, celular ou chave aleatória, de preferência no seu nome. Cada saque tem taxa de R$ 5,00, descontada do valor. Cadastrar ou trocar a chave pede a sua senha.</p>
+            {trocando && (
+                <CadastrarChavePix
+                    atual={pix}
                     onFechar={() => setTrocando(false)}
-                    onTrocou={async () => {
+                    onCadastrou={async (c) => {
                         setTrocando(false);
-                        setFeito(`Pronto: os próximos saques vão para a chave ${NOME_CHAVE[outra.tipo]}.`);
+                        setFeito(`Pronto: os próximos saques vão para a chave ${NOME_TIPO_CHAVE[c.tipo]} ${c.mascara}.`);
                         await onMudou();
                     }}
                 />
             )}
         </Secao>
-    );
-};
-
-const TrocarChave = ({ para, onFechar, onTrocou }: { para: PixConta["chaves"][number]; onFechar: () => void; onTrocou: () => Promise<void> }) => {
-    const [senha, setSenha] = useState("");
-    const [erro, setErro] = useState<string | null>(null);
-    const [enviando, setEnviando] = useState(false);
-    const enviar = async (e: FormEvent) => {
-        e.preventDefault();
-        if (!senha) return setErro("Confirme com a sua senha.");
-        setEnviando(true);
-        try {
-            await api("PATCH", "/conta/pix", { chave: para.tipo, senha });
-            await onTrocou();
-        } catch (err) {
-            const x = erroDe(err);
-            setErro(x.campos.senha ?? x.campos.chave ?? x.message);
-        } finally {
-            setEnviando(false);
-        }
-    };
-    return (
-        <Dialog visible onHide={onFechar} header="Trocar chave Pix" className="elev-dialog" style={{ width: "min(460px, 94vw)" }}>
-            <form onSubmit={enviar} noValidate>
-                <p className="elev-muted" style={{ marginTop: 0 }}>
-                    Os próximos saques vão para a chave {NOME_CHAVE[para.tipo]} <strong>{para.mascara}</strong>, também no seu nome.
-                </p>
-                <Campo id="cfg-pix-senha" rotulo="Sua senha" erro={erro ?? undefined}>
-                    <Password inputId="cfg-pix-senha" value={senha} onChange={(e) => setSenha(e.target.value)} feedback={false} toggleMask invalid={!!erro} autoComplete="current-password" autoFocus className="elev-config-senha" {...a11y("cfg-pix-senha", erro ?? undefined)} />
-                </Campo>
-                <div className="elev-botoes">
-                    <Button type="button" label="Voltar" text onClick={onFechar} />
-                    <Button type="submit" label="Trocar chave" loading={enviando} className="elev-btn-neon" />
-                </div>
-            </form>
-        </Dialog>
     );
 };
 

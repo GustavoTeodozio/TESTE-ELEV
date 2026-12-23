@@ -1,4 +1,5 @@
 import type { Generated } from "kysely";
+import type { TipoChavePix } from "../shared/pix";
 
 /**
  * Tipos das tabelas, usados pelo Kysely para checar cada consulta.
@@ -54,6 +55,9 @@ export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimen
     celular: string | null;
     /** chave Pix que o saque já traz marcada; nula = CPF (ou e-mail, para quem não tem CPF) */
     chave_pix_preferida: "cpf" | "email" | null;
+    /** Chave Pix cadastrada pela pessoa para receber os saques (migração 0018); null = ainda não cadastrou. */
+    chave_pix_tipo: TipoChavePix | null;
+    chave_pix: string | null;
     /** 1 = o administrador liberou a comissão: só então as comissões entram no saldo de saque. */
     comissao_liberada: Generated<number>;
     /** 1 = entrou com a senha provisória do e-mail e ainda precisa criar a própria senha. */
@@ -262,8 +266,10 @@ export interface TabelaSaques {
     usuario_id: string;
     tipo: TipoSaque;
     valor_centavos: number;
-    chave_pix_tipo: "cpf" | "email";
-    chave_pix: string; // retrato da chave no pedido (sempre do próprio titular)
+    chave_pix_tipo: TipoChavePix;
+    chave_pix: string; // retrato da chave cadastrada no momento do pedido
+    /** Taxa do saque, descontada do valor: a pessoa recebe valor_centavos - taxa_centavos (0 nos saques antigos). */
+    taxa_centavos: number;
     status: StatusSaque;
     motivo_recusa: string | null;
     criado_em: string;

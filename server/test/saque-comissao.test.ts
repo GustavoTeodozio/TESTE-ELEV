@@ -44,10 +44,11 @@ describe("Saque com comissão (perfil único)", () => {
     });
 
     it("o pedido entra na fila como Comissão e sai do disponível; não passa do saldo", async () => {
-        expect((await consultor.post("/api/saques", { valorCentavos: 6_800_01, chavePix: "cpf" })).status).toBe(422);
-        const ok = await consultor.post("/api/saques", { valorCentavos: 2_000_00, chavePix: "email" });
+        expect((await consultor.patch("/api/conta/pix", { tipo: "email", chave: "cassia@banco.com", senha: SENHA })).status).toBe(200);
+        expect((await consultor.post("/api/saques", { valorCentavos: 6_800_01 })).status).toBe(422);
+        const ok = await consultor.post("/api/saques", { valorCentavos: 2_000_00 });
         expect(ok.status, JSON.stringify(ok.corpo)).toBe(201);
-        expect(ok.corpo).toMatchObject({ tipo: "comissao", status: "pendente", chavePixTipo: "email" });
+        expect(ok.corpo).toMatchObject({ tipo: "comissao", status: "pendente", chavePixTipo: "email", taxaCentavos: 5_00, recebeCentavos: 1_995_00 });
         expect((await consultor.get("/api/saques")).corpo.disponivelCentavos).toBe(4_800_00);
         const fila = (await adm.get("/api/admin/saques?status=pendente")).corpo;
         expect(fila.itens).toEqual([expect.objectContaining({ tipo: "comissao", usuarioNome: "Cássia Comissão", valorCentavos: 2_000_00 })]);
@@ -64,7 +65,7 @@ describe("Saque com comissão (perfil único)", () => {
         expect(equipe).toMatchObject({ liberada: false });
         expect(equipe.itens).toHaveLength(1);
         expect((await n.cliente.get("/api/saques")).corpo).toMatchObject({ comissoesCentavos: 0, disponivelCentavos: 0 });
-        expect((await n.cliente.post("/api/saques", { valorCentavos: 100_00, chavePix: "cpf" })).status).toBe(422);
+        expect((await n.cliente.post("/api/saques", { valorCentavos: 100_00 })).status).toBe(422);
 
         // só o admin libera; a comissão guardada entra inteira no saldo
         expect((await n.cliente.patch(`/api/admin/contas/${n.id}`, { comissaoLiberada: true })).status).toBe(403);

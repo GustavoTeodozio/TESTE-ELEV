@@ -10,7 +10,8 @@ import { conferirSenha, gerarHashSenha } from "../../shared/senha";
 import { agoraIso, hojeIso } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
 import { UFS } from "../cadastros/dados-pessoais";
-import { mascararChave, saldoParaSaque } from "../saques/servico";
+import { normalizarChavePix, TIPOS_CHAVE_PIX } from "../../shared/pix";
+import { chaveCadastrada, saldoParaSaque } from "../saques/servico";
 
 /**
  * Configurações da conta (todos os perfis): perfil, senha, aparelhos conectados, chave Pix preferida,
@@ -44,12 +45,6 @@ const paraNotificacoes = (p: TabelaPreferenciasNotificacao | undefined): Notific
 
 const contaCompleta = (ctx: Contexto, id: string) => ctx.db.selectFrom("usuarios").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
 
-/** Chaves Pix da própria conta (sempre em nome do titular) e a que o saque traz marcada. */
-const pixDa = (u: { cpf: string | null; email: string; chave_pix_preferida: "cpf" | "email" | null }) => {
-    const chaves = [...(u.cpf ? [{ tipo: "cpf" as const, mascara: mascararChave("cpf", u.cpf) }] : []), { tipo: "email" as const, mascara: mascararChave("email", u.email) }];
-    const preferida = chaves.find((c) => c.tipo === u.chave_pix_preferida)?.tipo ?? chaves[0]!.tipo;
-    return { chaves, preferida };
-};
 
 /** Tudo que a tela de Configurações mostra. */
 export const minhaConta = async (ctx: Contexto, eu: UsuarioSessao, sessaoAtual: string | null) => {
@@ -79,7 +74,8 @@ export const minhaConta = async (ctx: Contexto, eu: UsuarioSessao, sessaoAtual: 
             cidade: u.cidade,
             uf: u.uf,
         },
-        pix: pixDa(u),
+        // a chave Pix cadastrada para receber os saques (null: ainda não cadastrou)
+        pix: chaveCadastrada(u),
         notificacoes: paraNotificacoes(prefs),
         aparelhos: sessoes
             .map((s) => ({ id: s.id, aparelho: s.aparelho ?? "Navegador", entrouEm: s.criado_em, ultimoUsoEm: s.ultimo_uso_em ?? s.criado_em, atual: s.id === sessaoAtual }))
@@ -190,19 +186,20 @@ export const desconectarAparelho = async (ctx: Contexto, eu: UsuarioSessao, sess
 };
 
 const EsquemaPix = z.object({
-    chave: z.enum(["cpf", "email"], { error: "Escolha a chave." }),
+    tipo: z.enum(TIPOS_CHAVE_PIX, { error: "Escolha o tipo da chave." }),
+    chave: z.string({ error: "Informe a chave Pix." }).trim().min(1, "Informe a chave Pix.").max(120, "Chave Pix inválida."),
     senha: z.string({ error: "Confirme com a sua senha." }).min(1, "Confirme com a sua senha.").max(200),
 });
 
-/** Troca a chave Pix que o saque traz marcada (sempre uma chave da própria conta; pede a senha). */
+/** Cadastra (ou troca) a chave Pix que recebe os saques: CPF, CNPJ, e-mail, celular ou aleatória, com o formato conferido; pede a senha. */
 export const trocarChavePix = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknown) => {
-    const { chave, senha } = validar(EsquemaPix, corpo);
-    const u = await contaCompleta(ctx, eu.id);
-    if (!pixDa(u).chaves.some((c) => c.tipo === chave)) throw erroValidacao({ chave: "Essa chave não está disponível na sua conta." });
+    const { tipo, chave: digitada, senha } = validar(EsquemaPix, corpo);
+    const r = normalizarChavePix(tipo, digitada);
+    if ("erro" in r) throw erroValidacao({ chave: r.erro });
     await exigirSenhaAtual(ctx, eu, senha, "senha");
-    await ctx.db.updateTable("usuarios").set({ chave_pix_preferida: chave, atualizado_em: agoraIso() }).where("id", "=", eu.id).execute();
-    await auditar(ctx.db, { atorId: eu.id, acao: "conta.chave_pix_trocada", alvoTipo: "usuario", alvoId: eu.id, detalhes: { chave } });
-    return pixDa({ ...u, chave_pix_preferida: chave });
+    await ctx.db.updateTable("usuarios").set({ chave_pix_tipo: tipo, chave_pix: r.chave, atualizado_em: agoraIso() }).where("id", "=", eu.id).execute();
+    await auditar(ctx.db, { atorId: eu.id, acao: "conta.chave_pix_cadastrada", alvoTipo: "usuario", alvoId: eu.id, detalhes: { tipo } });
+    return chaveCadastrada({ chave_pix_tipo: tipo, chave_pix: r.chave })!;
 };
 
 const EsquemaNotificacoes = z.object(Object.fromEntries(Object.keys(NOTIFICACOES_PADRAO).map((k) => [k, z.boolean({ error: "Valor inválido." })])) as Record<keyof Notificacoes, z.ZodBoolean>);

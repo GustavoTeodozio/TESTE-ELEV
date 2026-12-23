@@ -136,13 +136,23 @@ export const descreverTaxa = (c: Pick<Comissao, "taxaUnicaBps" | "taxaMensalBps"
 
 export const NOME_POSICAO: Record<Posicao, string> = { captador: "Executivo", ascendente_1: "1º ascendente", ascendente_2: "2º ascendente" };
 
+/** Tipos de chave Pix aceitos para receber os saques. */
+export type TipoChavePix = "cpf" | "cnpj" | "email" | "celular" | "aleatoria";
+export const NOME_TIPO_CHAVE: Record<TipoChavePix, string> = { cpf: "CPF", cnpj: "CNPJ", email: "e-mail", celular: "celular", aleatoria: "chave aleatória" };
+/** A chave Pix cadastrada pela pessoa, com o meio escondido. */
+export type ChavePix = { tipo: TipoChavePix; mascara: string };
+
 export type StatusSaque = "pendente" | "aprovado" | "pago" | "recusado";
 export type TipoSaque = "rendimento" | "vencimento" | "comissao";
 export type PedidoSaque = {
     id: string;
     tipo: TipoSaque;
     valorCentavos: number;
-    chavePixTipo: "cpf" | "email";
+    /** taxa do saque (R$ 5,00), descontada do valor */
+    taxaCentavos: number;
+    /** o que cai no Pix: valor menos a taxa */
+    recebeCentavos: number;
+    chavePixTipo: TipoChavePix;
     /** mascarada para o investidor; completa na fila do admin */
     chavePix: string;
     status: StatusSaque;
@@ -158,11 +168,12 @@ export type MeuSaque = {
     disponivelCentavos: number;
     prazoDiasUteis: number;
     taxaCentavos: number;
-    /** saque mínimo por pedido (R$ 100) */
+    /** saque mínimo por pedido (R$ 30) */
     minimoCentavos?: number;
     /** já existe um pedido pendente ou aprovado: só um aberto por vez */
     temPedidoAberto?: boolean;
-    chaves: { tipo: "cpf" | "email"; mascara: string }[];
+    /** a chave Pix cadastrada; null pede o cadastro antes do primeiro saque */
+    chavePix: ChavePix | null;
     pedidos: PedidoSaque[];
     /** comissões já creditadas e liberadas pelo admin (entram no disponível, junto com rendimentos e capital vencido) */
     comissoesCentavos?: number;
@@ -183,7 +194,7 @@ export type FilaSaques = {
 export const NOME_STATUS_SAQUE: Record<StatusSaque, string> = { pendente: "Em análise", aprovado: "Aprovado", pago: "Pago", recusado: "Recusado" };
 export const CLASSE_STATUS_SAQUE: Record<StatusSaque, string> = { pendente: "is-ouro", aprovado: "is-azul", pago: "is-ativo", recusado: "is-erro" };
 export const NOME_TIPO_SAQUE: Record<TipoSaque, string> = { rendimento: "Rendimento", vencimento: "Vencimento", comissao: "Comissão" };
-export const destinoPix = (tipo: "cpf" | "email") => (tipo === "cpf" ? "Pix — CPF" : "Pix — e-mail");
+export const destinoPix = (tipo: TipoChavePix) => `Pix — ${NOME_TIPO_CHAVE[tipo] ?? tipo}`;
 
 // ---------- Configurações da conta ----------
 export type Notificacoes = {
@@ -211,7 +222,7 @@ export type PerfilConta = {
     cidade: string | null;
     uf: string | null;
 };
-export type PixConta = { chaves: { tipo: "cpf" | "email"; mascara: string }[]; preferida: "cpf" | "email" };
+export type PixConta = ChavePix | null;
 /** GET /api/conta */
 export type MinhaConta = {
     perfil: PerfilConta;

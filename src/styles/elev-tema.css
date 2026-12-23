@@ -3287,3 +3287,10 @@ a.p-button.elev-envio-link {
         font-size: 12px;
     }
 }
+
+/* Fila de saques: chave Pix completa + botão copiar */
+.elev-saque-chave {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}

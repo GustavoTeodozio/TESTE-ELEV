@@ -42,8 +42,8 @@ describe("Configurações da conta", () => {
         expect(r.status).toBe(200);
         expect(r.corpo.perfil).toMatchObject({ nome: "Paulo Perfil", email: "paulo@teste.local", perfil: "usuario", celular: null });
         expect(r.corpo.perfil.cpf).toMatch(/^\d{3}\.\*\*\*\.\*\*\*-\d{2}$/);
-        expect(r.corpo.pix.preferida).toBe("cpf");
-        expect(r.corpo.pix.chaves.map((c: { tipo: string }) => c.tipo)).toEqual(["cpf", "email"]);
+        // sem chave Pix cadastrada até a pessoa cadastrar
+        expect(r.corpo.pix).toBeNull();
         expect(r.corpo.notificacoes).toMatchObject({ creditoRendimento: true, novidades: false, porEmail: true });
         expect(r.corpo.aparelhos.map((a: { aparelho: string; atual: boolean }) => [a.aparelho, a.atual])).toEqual([
             ["Chrome · Windows", true],
@@ -99,14 +99,42 @@ describe("Configurações da conta", () => {
         expect((await outro.get("/api/conta")).status).toBe(401);
     });
 
-    it("troca a chave Pix preferida com a senha; o saque passa a trazê-la primeiro", async () => {
+    it("cadastra a chave Pix com a senha, conferindo o formato de cada tipo; o saque passa a mostrá-la", async () => {
         const c = await t.anon.entrar("paulo.novo@teste.local", SENHA);
-        expect((await c.patch("/api/conta/pix", { chave: "email", senha: "errada-123" })).status).toBe(422);
-        expect((await c.patch("/api/conta/pix", { chave: "telefone", senha: SENHA })).status).toBe(422);
-        const ok = await c.patch("/api/conta/pix", { chave: "email", senha: SENHA });
-        expect(ok.status).toBe(200);
-        expect(ok.corpo.preferida).toBe("email");
-        expect((await c.get("/api/saques")).corpo.chaves[0].tipo).toBe("email");
+        expect((await c.patch("/api/conta/pix", { tipo: "email", chave: "paulo@banco.com", senha: "errada-123" })).status).toBe(422);
+        expect((await c.patch("/api/conta/pix", { tipo: "telefone", chave: "11912345678", senha: SENHA })).status).toBe(422);
+        const invalidas: [string, string][] = [
+            ["cpf", "111.111.111-11"],
+            ["cpf", "123.456.789-00"],
+            ["cnpj", "11.222.333/0001-00"],
+            ["email", "sem-arroba"],
+            ["celular", "1234"],
+            ["celular", "(11) 3123-4567"],
+            ["aleatoria", "nao-e-uma-chave"],
+        ];
+        for (const [tipo, chave] of invalidas) {
+            const r = await c.patch("/api/conta/pix", { tipo, chave, senha: SENHA });
+            expect(r.status, `${tipo} ${chave}`).toBe(422);
+            expect(r.corpo.erro.campos.chave, `${tipo} ${chave}`).toBeTruthy();
+        }
+        const validas: [string, string, string][] = [
+            ["cpf", gerarCpf("529982247"), "cpf"],
+            ["cnpj", "11.222.333/0001-81", "cnpj"],
+            ["email", " Paulo@Banco.com ", "email"],
+            ["celular", "(11) 91234-5678", "celular"],
+            ["aleatoria", "123E4567-E89B-12D3-A456-426614174000", "aleatoria"],
+        ];
+        for (const [tipo, chave] of validas) {
+            const r = await c.patch("/api/conta/pix", { tipo, chave, senha: SENHA });
+            expect(r.status, `${tipo} ${chave} ${JSON.stringify(r.corpo)}`).toBe(200);
+            expect(r.corpo.tipo).toBe(tipo);
+        }
+        expect((await c.get("/api/conta")).corpo.pix).toEqual({ tipo: "aleatoria", mascara: "123e4567-****-****-****-4000" });
+        expect((await c.get("/api/saques")).corpo.chavePix).toEqual({ tipo: "aleatoria", mascara: "123e4567-****-****-****-4000" });
+        const cel = await c.patch("/api/conta/pix", { tipo: "celular", chave: "+55 11 91234-5678", senha: SENHA });
+        expect(cel.corpo).toEqual({ tipo: "celular", mascara: "(11) *****-5678" });
+        const salvo = await t.db.selectFrom("usuarios").select(["chave_pix_tipo", "chave_pix"]).where("email", "=", "paulo.novo@teste.local").executeTakeFirstOrThrow();
+        expect(salvo).toEqual({ chave_pix_tipo: "celular", chave_pix: "+5511912345678" });
     });
 
     it("guarda as preferências de notificação", async () => {
@@ -148,7 +176,7 @@ describe("Configurações da conta", () => {
         const r = await adm.patch("/api/conta/perfil", { email: ADMIN.email, celular: "", cep: "", logradouro: "", numero: "", bairro: "", cidade: "", uf: "" });
         expect(r.status, JSON.stringify(r.corpo)).toBe(200);
         expect(r.corpo).toMatchObject({ email: ADMIN.email, cep: null, uf: null });
-        expect((await adm.get("/api/conta")).corpo.pix).toEqual({ chaves: [{ tipo: "email", mascara: expect.any(String) }], preferida: "email" });
+        expect((await adm.get("/api/conta")).corpo.pix).toBeNull();
     });
 
     it("tudo exige login", async () => {

@@ -35,12 +35,14 @@ export const BotaoExportarFila = () => {
                 s.usuarioNome,
                 NOME_TIPO_SAQUE[s.tipo],
                 (s.valorCentavos / 100).toFixed(2).replace(".", ","),
+                (s.taxaCentavos / 100).toFixed(2).replace(".", ","),
+                (s.recebeCentavos / 100).toFixed(2).replace(".", ","),
                 destinoPix(s.chavePixTipo),
                 s.chavePix,
                 dataBr(s.criadoEm),
                 NOME_STATUS_SAQUE[s.status],
             ]);
-            const conteudo = csv([["Investidor", "Tipo", "Valor (R$)", "Destino", "Chave Pix", "Pedido em", "Status"], ...linhas]);
+            const conteudo = csv([["Investidor", "Tipo", "Valor pedido (R$)", "Taxa (R$)", "A pagar (R$)", "Destino", "Chave Pix", "Pedido em", "Status"], ...linhas]);
             baixarArquivo(`fila-de-saques-${new Date().toISOString().slice(0, 10)}.csv`, new Blob(["﻿" + conteudo], { type: "text/csv;charset=utf-8" }));
         } finally {
             setGerando(false);
@@ -63,7 +65,7 @@ export const AdminSaques = () => {
         setAviso(null);
         try {
             await api("POST", `/admin/saques/${s.id}/${acao}`);
-            setAviso({ sev: "success", texto: acao === "pagar" ? `Saque de ${s.usuarioNome} (${reais(s.valorCentavos)}) marcado como pago.` : `Saque de ${s.usuarioNome} aprovado.` });
+            setAviso({ sev: "success", texto: acao === "pagar" ? `Saque de ${s.usuarioNome} (${reais(s.recebeCentavos)} no Pix) marcado como pago.` : `Saque de ${s.usuarioNome} aprovado.` });
             await fila.recarregar();
         } catch (e) {
             setAviso({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível concluir." });
@@ -126,16 +128,18 @@ export const AdminSaques = () => {
                         )}
                     />
                     <Column header="Tipo" body={(s: SaqueNaFila) => <span className={`elev-pilula ${CLASSE_TIPO[s.tipo]}`}>{NOME_TIPO_SAQUE[s.tipo]}</span>} />
-                    <Column header="Valor" body={(s: SaqueNaFila) => <strong className="elev-forte">{reais(s.valorCentavos)}</strong>} />
                     <Column
-                        header="Destino"
+                        header="Valor"
                         body={(s: SaqueNaFila) => (
                             <span className="elev-nome-cpf">
-                                <span>{destinoPix(s.chavePixTipo)}</span>
-                                <span className="elev-muted">{s.chavePix}</span>
+                                <strong className="elev-forte">{reais(s.recebeCentavos)}</strong>
+                                <span className="elev-muted">
+                                    pedido {reais(s.valorCentavos)} − taxa {reais(s.taxaCentavos)}
+                                </span>
                             </span>
                         )}
                     />
+                    <Column header="Chave Pix" body={(s: SaqueNaFila) => <ChaveParaPagar s={s} />} />
                     <Column header="Pedido em" body={(s: SaqueNaFila) => dataBr(s.criadoEm)} />
                     <Column
                         header={<span className="p-hidden-accessible">Ações</span>}
@@ -200,7 +204,7 @@ const RecusarSaque = ({ saque, onFechar, onRecusado }: { saque: SaqueNaFila; onF
         <Dialog visible onHide={onFechar} header={`Recusar saque de ${saque.usuarioNome}`} className="elev-dialog" style={{ width: "min(480px, 94vw)" }}>
             <form onSubmit={enviar} noValidate>
                 <p className="elev-muted" style={{ marginTop: 0 }}>
-                    {reais(saque.valorCentavos)} · {destinoPix(saque.chavePixTipo)}. O valor volta ao disponível do investidor, que vê o motivo em Meus pedidos.
+                    {reais(saque.valorCentavos)} · {destinoPix(saque.chavePixTipo)} {saque.chavePix}. O valor volta ao disponível do investidor, que vê o motivo em Meus pedidos.
                 </p>
                 <div className="elev-field">
                     <label htmlFor="saque-motivo">Motivo da recusa</label>
@@ -226,5 +230,38 @@ const RecusarSaque = ({ saque, onFechar, onRecusado }: { saque: SaqueNaFila; onF
                 </div>
             </form>
         </Dialog>
+    );
+};
+
+/** A chave Pix completa do investidor, com botão para copiar e colar no banco na hora de pagar. */
+const ChaveParaPagar = ({ s }: { s: SaqueNaFila }) => {
+    const [copiou, setCopiou] = useState(false);
+    const copiar = async () => {
+        try {
+            await navigator.clipboard.writeText(s.chavePix);
+            setCopiou(true);
+            setTimeout(() => setCopiou(false), 2000);
+        } catch {
+            /* sem área de transferência: a chave continua visível para copiar à mão */
+        }
+    };
+    return (
+        <span className="elev-nome-cpf">
+            <span>{destinoPix(s.chavePixTipo)}</span>
+            <span className="elev-saque-chave">
+                <span className="elev-forte" style={{ wordBreak: "break-all" }}>
+                    {s.chavePix}
+                </span>
+                <Button
+                    type="button"
+                    icon={`pi ${copiou ? "pi-check" : "pi-copy"}`}
+                    text
+                    size="small"
+                    aria-label={copiou ? "Chave copiada" : `Copiar chave Pix de ${s.usuarioNome}`}
+                    title={copiou ? "Copiada" : "Copiar chave"}
+                    onClick={() => void copiar()}
+                />
+            </span>
+        </span>
     );
 };

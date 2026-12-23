@@ -4,6 +4,7 @@ import { hojeIso, somarMeses } from "../src/shared/tempo";
 import { ADMIN, criarAppTeste } from "./apoio";
 
 const SENHA = "senha-teste-123";
+const CPF_SARA = gerarCpf("482117300");
 let t: Awaited<ReturnType<typeof criarAppTeste>>;
 let adm: ClienteApi;
 let inv: ClienteApi;
@@ -33,37 +34,43 @@ beforeAll(async () => {
 afterAll(() => t.fechar());
 
 describe("Saque do investidor", () => {
-    it("disponível = rendimentos creditados + capital dos contratos vencidos; chaves Pix só da própria conta", async () => {
+    it("disponível = rendimentos creditados + capital dos contratos vencidos; taxa de R$ 5 e sem chave Pix até cadastrar", async () => {
         const r = await inv.get("/api/saques");
         expect(r.status).toBe(200);
         expect(r.corpo.rendimentosCentavos).toBe(900_00 + 360_00);
         expect(r.corpo.capitalLiberadoCentavos).toBe(1_000_00);
         expect(r.corpo.disponivelCentavos).toBe(2_260_00);
-        expect(r.corpo.taxaCentavos).toBe(0);
-        expect(r.corpo.chaves).toEqual([
-            { tipo: "cpf", mascara: expect.stringMatching(/^\*\*\*\.\d{3}\.\d{3}-\*\*$/) },
-            { tipo: "email", mascara: "sa***@teste.local" },
-        ]);
+        expect(r.corpo.taxaCentavos).toBe(5_00);
+        expect(r.corpo.chavePix).toBeNull();
         expect(r.corpo.pedidos).toEqual([]);
     });
 
-    it("não passa do disponível, respeita o mínimo de R$ 100 e não aceita chave de fora da conta", async () => {
-        const acima = await inv.post("/api/saques", { valorCentavos: 2_260_01, chavePix: "cpf" });
+    it("sem chave Pix cadastrada não pede saque; com a chave, o saque mostra ela mascarada", async () => {
+        const sem = await inv.post("/api/saques", { valorCentavos: 100_00 });
+        expect(sem.status).toBe(422);
+        expect(sem.corpo.erro.campos.chavePix).toMatch(/Cadastre uma chave Pix/);
+        const c = await inv.patch("/api/conta/pix", { tipo: "cpf", chave: CPF_SARA, senha: SENHA });
+        expect(c.status, JSON.stringify(c.corpo)).toBe(200);
+        expect((await inv.get("/api/saques")).corpo.chavePix).toEqual({ tipo: "cpf", mascara: expect.stringMatching(/^\*\*\*\.\d{3}\.\d{3}-\*\*$/) });
+    });
+
+    it("não passa do disponível e respeita o mínimo de R$ 30", async () => {
+        const acima = await inv.post("/api/saques", { valorCentavos: 2_260_01 });
         expect(acima.status).toBe(422);
         expect(acima.corpo.erro.campos.valorCentavos).toMatch(/disponível/);
-        const pouco = await inv.post("/api/saques", { valorCentavos: 99_99, chavePix: "cpf" });
+        const pouco = await inv.post("/api/saques", { valorCentavos: 29_99 });
         expect(pouco.status).toBe(422);
-        expect(pouco.corpo.erro.campos.valorCentavos).toMatch(/mínimo/);
-        expect((await inv.get("/api/saques")).corpo.minimoCentavos).toBe(100_00);
-        expect((await inv.post("/api/saques", { valorCentavos: 100_00, chavePix: "telefone" })).status).toBe(422);
-        expect((await inv.post("/api/saques", { valorCentavos: 0, chavePix: "cpf" })).status).toBe(422);
+        expect(pouco.corpo.erro.campos.valorCentavos).toBe("O saque mínimo é de R$ 30,00.");
+        expect((await inv.get("/api/saques")).corpo.minimoCentavos).toBe(30_00);
+        expect((await inv.post("/api/saques", { valorCentavos: 0 })).status).toBe(422);
     });
 
     it("o pedido sai do disponível na hora; com um pedido aberto, não dá para pedir outro", async () => {
-        const r1 = await inv.post("/api/saques", { valorCentavos: 1_260_00, chavePix: "cpf" });
+        const r1 = await inv.post("/api/saques", { valorCentavos: 1_260_00 });
         expect(r1.status, JSON.stringify(r1.corpo)).toBe(201);
-        expect(r1.corpo).toMatchObject({ tipo: "rendimento", status: "pendente", chavePixTipo: "cpf" });
-        const r2 = await inv.post("/api/saques", { valorCentavos: 500_00, chavePix: "email" });
+        // a taxa de R$ 5 sai do valor: sai R$ 1.260 do disponível, caem R$ 1.255 no Pix
+        expect(r1.corpo).toMatchObject({ tipo: "rendimento", status: "pendente", chavePixTipo: "cpf", valorCentavos: 1_260_00, taxaCentavos: 5_00, recebeCentavos: 1_255_00 });
+        const r2 = await inv.post("/api/saques", { valorCentavos: 500_00 });
         expect(r2.status).toBe(409);
         expect(r2.corpo.erro.codigo).toBe("saque_em_aberto");
         const agora = (await inv.get("/api/saques")).corpo;
@@ -72,10 +79,10 @@ describe("Saque do investidor", () => {
     });
 
     it("admin não pede saque; consultor sem comissão creditada não tem saldo; investidor não vê a fila", async () => {
-        const semSaldo = await consultor.post("/api/saques", { valorCentavos: 100_00, chavePix: "cpf" });
+        const semSaldo = await consultor.post("/api/saques", { valorCentavos: 100_00 });
         expect(semSaldo.status).toBe(422);
         expect(semSaldo.corpo.erro.campos.valorCentavos).toMatch(/ainda não tem saldo/);
-        expect((await adm.post("/api/saques", { valorCentavos: 100_00, chavePix: "cpf" })).status).toBe(403);
+        expect((await adm.post("/api/saques", { valorCentavos: 100_00 })).status).toBe(403);
         expect((await inv.get("/api/admin/saques")).status).toBe(403);
         expect((await t.anon.get("/api/saques")).status).toBe(401);
     });
@@ -86,7 +93,7 @@ describe("Fila de saques do admin", () => {
         const r = await adm.get("/api/admin/saques?status=pendente");
         expect(r.status).toBe(200);
         expect(r.corpo.itens).toHaveLength(1);
-        expect(r.corpo.itens[0]).toMatchObject({ usuarioNome: "Sara Saque", chavePix: expect.stringMatching(/^\d{3}\.\d{3}\.\d{3}-\d{2}$/) });
+        expect(r.corpo.itens[0]).toMatchObject({ usuarioNome: "Sara Saque", chavePixTipo: "cpf", chavePix: CPF_SARA.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4"), taxaCentavos: 5_00, recebeCentavos: 1_255_00 });
         expect(r.corpo.resumo).toMatchObject({ pendentes: 1, pendentesCentavos: 1_260_00, pagosMes: 0 });
     });
 
@@ -102,8 +109,8 @@ describe("Fila de saques do admin", () => {
 
     it("dois pedidos ao mesmo tempo: só um entra", async () => {
         const [a, b] = await Promise.all([
-            inv.post("/api/saques", { valorCentavos: 500_00, chavePix: "cpf" }),
-            inv.post("/api/saques", { valorCentavos: 500_00, chavePix: "cpf" }),
+            inv.post("/api/saques", { valorCentavos: 500_00 }),
+            inv.post("/api/saques", { valorCentavos: 500_00 }),
         ]);
         expect([a.status, b.status].sort()).toEqual([201, 409]);
         expect((await inv.get("/api/saques")).corpo.disponivelCentavos).toBe(1_760_00);
@@ -113,7 +120,7 @@ describe("Fila de saques do admin", () => {
         const [pedido] = (await adm.get("/api/admin/saques?status=pendente")).corpo.itens;
         expect((await adm.post(`/api/admin/saques/${pedido.id}/aprovar`)).corpo.status).toBe("aprovado");
         expect((await adm.get("/api/admin/saques?status=aprovado")).corpo.itens.map((s: { id: string }) => s.id)).toEqual([pedido.id]);
-        expect((await inv.post("/api/saques", { valorCentavos: 100_00, chavePix: "cpf" })).status).toBe(409);
+        expect((await inv.post("/api/saques", { valorCentavos: 100_00 })).status).toBe(409);
 
         expect((await adm.post(`/api/admin/saques/${pedido.id}/pagar`)).corpo.status).toBe("pago");
         expect((await adm.post(`/api/admin/saques/${pedido.id}/pagar`)).status).toBe(409);
@@ -121,10 +128,17 @@ describe("Fila de saques do admin", () => {
         expect(fila.itens).toHaveLength(1);
         expect(fila.resumo).toMatchObject({ pendentes: 0, pagosMes: 1, pagosMesCentavos: 500_00 });
 
+        // troca a chave para um celular: o próximo pedido vai para ele; o admin vê o número completo
+        expect((await inv.patch("/api/conta/pix", { tipo: "celular", chave: "(21) 98765-4321", senha: SENHA })).status).toBe(200);
         // rendimento livre agora: 1.260 - 500 = 760; pedir 1.000 usa capital vencido
-        const prox = await inv.post("/api/saques", { valorCentavos: 1_000_00, chavePix: "email" });
+        const prox = await inv.post("/api/saques", { valorCentavos: 1_000_00 });
         expect(prox.status, JSON.stringify(prox.corpo)).toBe(201);
-        expect(prox.corpo).toMatchObject({ tipo: "vencimento", chavePix: "sa***@teste.local" });
+        expect(prox.corpo).toMatchObject({ tipo: "vencimento", chavePixTipo: "celular", chavePix: "(21) *****-4321", recebeCentavos: 995_00 });
+        const [naFila] = (await adm.get("/api/admin/saques?status=pendente")).corpo.itens;
+        expect(naFila).toMatchObject({ chavePixTipo: "celular", chavePix: "(21) 98765-4321" });
+        // pedidos antigos guardam a chave da época
+        const pago = (await adm.get("/api/admin/saques?status=pago")).corpo.itens[0];
+        expect(pago.chavePixTipo).toBe("cpf");
         expect((await inv.get("/api/saques")).corpo.disponivelCentavos).toBe(760_00);
         expect((await adm.post("/api/admin/saques/nao-existe/pagar")).status).toBe(404);
     });

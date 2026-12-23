@@ -6,8 +6,9 @@ import { InputNumber } from "primereact/inputnumber";
 import { Message } from "primereact/message";
 import { Skeleton } from "primereact/skeleton";
 import { api, dataBr, ErroApi, reais } from "../api/cliente";
-import { CLASSE_STATUS_SAQUE, destinoPix, type MeuSaque, NOME_STATUS_SAQUE, type PedidoSaque } from "../api/tipos";
+import { CLASSE_STATUS_SAQUE, destinoPix, type MeuSaque, NOME_STATUS_SAQUE, NOME_TIPO_CHAVE, type PedidoSaque } from "../api/tipos";
 import { useApi } from "../api/useApi";
+import { CadastrarChavePix } from "./CadastrarChavePix";
 import { rolavel } from "./Tabelas";
 
 /** O que o admin vê: a mesma tela, zerada, sem chave Pix nem pedidos, e sem registrar nada. */
@@ -17,9 +18,9 @@ const PREVIA: MeuSaque = {
     sacadoCentavos: 0,
     disponivelCentavos: 0,
     prazoDiasUteis: 2,
-    taxaCentavos: 0,
-    minimoCentavos: 100_00,
-    chaves: [],
+    taxaCentavos: 5_00,
+    minimoCentavos: 30_00,
+    chavePix: null,
     pedidos: [],
 };
 
@@ -37,7 +38,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
     const real = useApi(() => (previa ? Promise.resolve(PREVIA) : api<MeuSaque>("GET", "/saques")), [previa]);
     const dados = real.dados;
     const [valor, setValor] = useState<number | null>(null);
-    const [chave, setChave] = useState(0);
+    const [cadastrando, setCadastrando] = useState(false);
     const [tentou, setTentou] = useState(false);
     const [enviando, setEnviando] = useState(false);
     const [erroServidor, setErroServidor] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
     if (!dados) return <Skeleton height="420px" />;
 
     const disponivel = dados.disponivelCentavos / 100;
-    const escolhida = dados.chaves.length ? dados.chaves[chave % dados.chaves.length] : undefined;
+    const escolhida = dados.chavePix;
     const minimo = (dados.minimoCentavos ?? 0) / 100;
     const aberto = !!dados.temPedidoAberto;
     const erro =
@@ -57,23 +58,25 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
               ? `O saque mínimo é de ${reais(dados.minimoCentavos ?? 0)}.`
               : valor > disponivel
                 ? "O valor passa do disponível para saque."
-                : "";
+                : !escolhida && !previa
+                  ? "Cadastre uma chave Pix para receber o saque."
+                  : "";
     const mostrarErro = tentou && !!erro;
-    const recebe = Math.max(0, (valor ?? 0) * 100 - dados.taxaCentavos);
+    const recebe = Math.max(0, Math.round((valor ?? 0) * 100) - dados.taxaCentavos);
 
     const pedir = async () => {
         setTentou(true);
         setFeito(null);
         setErroServidor(null);
-        if (erro || !valor) return document.getElementById("saque-valor")?.focus();
+        if (erro || !valor) return document.getElementById(valor && !escolhida && !previa && valor >= minimo && valor <= disponivel ? "saque-cadastrar-pix" : "saque-valor")?.focus();
         if (previa) {
-            setFeito(`Prévia: um saque de ${reais(Math.round(valor * 100))} entraria na fila do financeiro. Só investidores pedem saque.`);
+            setFeito(`Prévia: um saque de ${reais(Math.round(valor * 100))} entraria na fila do financeiro (cai ${reais(recebe)} no Pix). Só investidores pedem saque.`);
             return;
         }
         setEnviando(true);
         try {
-            await api("POST", "/saques", { valorCentavos: Math.round(valor * 100), chavePix: escolhida?.tipo });
-            setFeito(`Pedido de saque de ${reais(Math.round(valor * 100))} enviado. Acompanhe em Meus pedidos.`);
+            await api("POST", "/saques", { valorCentavos: Math.round(valor * 100) });
+            setFeito(`Pedido de saque de ${reais(Math.round(valor * 100))} enviado (você recebe ${reais(recebe)} no Pix). Acompanhe em Meus pedidos.`);
             setValor(null);
             setTentou(false);
             await real.recarregar();
@@ -133,23 +136,35 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                     <div className="elev-saque-destino" aria-labelledby="saque-destino-rotulo" role="group">
                         {escolhida ? (
                             <div>
-                                <strong>Pix — chave {escolhida.tipo === "cpf" ? "CPF" : "e-mail"}</strong>
-                                <span className="elev-muted">{escolhida.mascara} · em seu nome</span>
+                                <strong>Pix — chave {NOME_TIPO_CHAVE[escolhida.tipo]}</strong>
+                                <span className="elev-muted">{escolhida.mascara}</span>
                             </div>
                         ) : (
-                            <span className="elev-muted">Nenhuma chave Pix cadastrada.</span>
+                            <span className="elev-muted">{previa ? "O investidor cadastra a chave Pix aqui." : "Nenhuma chave Pix cadastrada. Cadastre uma para pedir o saque."}</span>
                         )}
-                        {escolhida && dados.chaves.length > 1 && (
+                        {!previa && (
                             <button
                                 type="button"
+                                id="saque-cadastrar-pix"
                                 className="elev-link-acao-ouro"
-                                aria-label={`Trocar chave Pix (agora: ${escolhida.tipo === "cpf" ? "CPF" : "e-mail"})`}
-                                onClick={() => setChave((c) => c + 1)}
+                                aria-label={escolhida ? `Trocar chave Pix (agora: ${NOME_TIPO_CHAVE[escolhida.tipo]})` : "Cadastrar chave Pix"}
+                                onClick={() => setCadastrando(true)}
                             >
-                                Trocar
+                                {escolhida ? "Trocar" : "Cadastrar chave Pix"}
                             </button>
                         )}
                     </div>
+                    {cadastrando && (
+                        <CadastrarChavePix
+                            atual={escolhida}
+                            onFechar={() => setCadastrando(false)}
+                            onCadastrou={async () => {
+                                setCadastrando(false);
+                                setErroServidor(null);
+                                await real.recarregar();
+                            }}
+                        />
+                    )}
                 </div>
                 <dl className="elev-saque-resumo">
                     <div>
@@ -161,7 +176,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                         <dd>{reais(dados.minimoCentavos ?? 0)}</dd>
                     </div>
                     <div>
-                        <dt>Taxa</dt>
+                        <dt>Taxa por saque</dt>
                         <dd>{reais(dados.taxaCentavos)}</dd>
                     </div>
                     <div>
@@ -178,7 +193,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                 <Button label="Pedir saque" loading={enviando} disabled={aberto && !previa} className="elev-btn-light elev-btn-largo" onClick={() => void pedir()} />
                 <p className="elev-muted elev-letra-miuda">
                     Você pode sacar os rendimentos já creditados e as comissões liberadas pela ELEV. O capital de cada contrato fica disponível no vencimento.{" "}
-                    O Pix é feito pela ELEV depois que o pedido é aprovado.
+                    O Pix é feito pela ELEV depois que o pedido é aprovado. A taxa de {reais(dados.taxaCentavos)} sai do valor pedido.
                 </p>
             </section>
 
@@ -215,6 +230,7 @@ const MeusPedidos = ({ pedidos }: { pedidos: PedidoSaque[] }) => (
         <DataTable value={pedidos} dataKey="id" size="small" className="elev-table" emptyMessage="Nenhum pedido de saque ainda." pt={rolavel("Tabela de pedidos de saque")}>
             <Column header="Pedido em" body={(p: PedidoSaque) => dataBr(p.criadoEm)} />
             <Column header="Valor" body={(p: PedidoSaque) => <span className="elev-forte">{reais(p.valorCentavos)}</span>} />
+            <Column header="Você recebe" body={(p: PedidoSaque) => reais(p.recebeCentavos ?? p.valorCentavos)} />
             <Column header="Destino" body={(p: PedidoSaque) => destinoPix(p.chavePixTipo)} />
             <Column
                 header="Status"

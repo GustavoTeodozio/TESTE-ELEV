@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { abrirPagina, alvosPequenos, elementosForaDaTela, irPara, textosCortados } from "./helpers";
-import { estadoDe } from "./personas";
+import { abrirPagina, alvosPequenos, cadastrarChavePix, elementosForaDaTela, irPara, textosCortados } from "./helpers";
+import { estadoDe, PERSONAS } from "./personas";
 
 /**
  * Saques: o investidor pede em "Saque agora" (tela 11) e o admin paga ou recusa na fila "Saques" (tela 17).
@@ -36,7 +36,9 @@ test.describe("Saque agora — admin vê a prévia", () => {
         page.on("request", (r) => r.method() === "POST" && r.url().includes("/api/saques") && posts.push(r.url()));
         await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 0,00");
         await expect(page.getByRole("button", { name: "Sacar tudo" })).toBeDisabled();
-        await expect(page.getByText("Nenhuma chave Pix cadastrada.")).toBeVisible();
+        await expect(page.getByText("O investidor cadastra a chave Pix aqui.")).toBeVisible();
+        await expect(page.locator(".elev-saque-resumo")).toContainText("R$ 30,00");
+        await expect(page.locator(".elev-saque-resumo")).toContainText("R$ 5,00");
         await page.getByRole("button", { name: "Pedir saque" }).click();
         await expect(page.getByRole("alert")).toContainText("Informe o valor do saque.");
         expect(posts).toEqual([]);
@@ -74,17 +76,35 @@ test.describe("Saque de verdade: Ivo pede, o admin paga um e recusa outro", () =
         await page.getByLabel("Valor do saque").blur();
         await pedir.click();
         await expect(page.getByText("O valor passa do disponível para saque.")).toBeVisible();
-        await page.getByLabel("Valor do saque").fill("50");
+        await page.getByLabel("Valor do saque").fill("20");
         await page.getByLabel("Valor do saque").blur();
         await pedir.click();
-        await expect(page.getByText("O saque mínimo é de R$ 100,00.")).toBeVisible();
+        await expect(page.getByText("O saque mínimo é de R$ 30,00.")).toBeVisible();
 
-        // pedido 1, na chave CPF; com ele aberto, não dá para pedir outro
+        // sem chave Pix não pede: cadastra uma (o formato é conferido e a senha é pedida)
         await page.getByLabel("Valor do saque").fill("123");
         await page.getByLabel("Valor do saque").blur();
-        await expect(page.locator(".elev-saque-resumo")).toContainText("R$ 123,00");
+        // R$ 123 pedidos, taxa de R$ 5: caem R$ 118
+        await expect(page.locator(".elev-saque-resumo")).toContainText("R$ 118,00");
+        await expect(page.getByText("Nenhuma chave Pix cadastrada. Cadastre uma para pedir o saque.")).toBeVisible();
+        await pedir.click();
+        await expect(page.getByText("Cadastre uma chave Pix para receber o saque.")).toBeVisible();
+        await page.getByRole("button", { name: "Cadastrar chave Pix" }).click();
+        const janela = page.getByRole("dialog", { name: "Cadastrar chave Pix" });
+        await janela.locator("#pix-chave").fill("111.111.111-11");
+        await janela.getByLabel("Sua senha").fill(PERSONAS.usuarioSaque.senha);
+        await janela.getByRole("button", { name: "Salvar chave" }).click();
+        await expect(janela.getByText("CPF inválido. Confira os números.")).toBeVisible();
+        await expect(janela.locator("#pix-chave")).toHaveAttribute("aria-invalid", "true");
+        await janela.getByRole("button", { name: "Voltar" }).click();
+        await cadastrarChavePix(page, "E-mail", "ivo@elev.demo", PERSONAS.usuarioSaque.senha);
+        await expect(page.locator(".elev-saque-destino")).toContainText("Pix — chave e-mail");
+        await expect(page.locator(".elev-saque-destino")).toContainText("iv***@elev.demo");
+
+        // pedido 1, na chave e-mail; com ele aberto, não dá para pedir outro
         await pedir.click();
         await expect(page.getByRole("status").filter({ hasText: "Pedido de saque" })).toContainText("R$ 123,00");
+        await expect(page.getByRole("status").filter({ hasText: "Pedido de saque" })).toContainText("você recebe R$ 118,00");
         await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 3.477,00");
         const pedidos = page.getByRole("region", { name: "Tabela de pedidos de saque" });
         await expect(pedidos).toContainText("R$ 123,00");
@@ -106,15 +126,21 @@ test.describe("Saque de verdade: Ivo pede, o admin paga um e recusa outro", () =
         await abrirPagina(adm, "Saques");
         const fila = adm.getByRole("region", { name: "Pedidos de saque" });
         await expect(fila).toContainText("Ivo Investidor");
+        // o admin vê a chave completa, a taxa e quanto pagar
+        const linha = fila.getByRole("row").filter({ hasText: "Ivo Investidor" });
+        await expect(linha).toContainText("ivo@elev.demo");
+        await expect(linha).toContainText("R$ 118,00");
+        await expect(linha).toContainText("taxa R$ 5,00");
+        await expect(linha.getByRole("button", { name: "Copiar chave Pix de Ivo Investidor" })).toBeVisible();
         await adm.getByRole("button", { name: "Aprovar e pagar: saque de Ivo Investidor, R$ 123,00" }).click();
-        await expect(adm.getByText("Saque de Ivo Investidor (R$ 123,00) marcado como pago.")).toBeVisible();
+        await expect(adm.getByText("Saque de Ivo Investidor (R$ 118,00 no Pix) marcado como pago.")).toBeVisible();
 
-        // pago: o investidor pode pedir de novo; pedido 2, trocando para a chave e-mail
+        // pago: o investidor pode pedir de novo; pedido 2, trocando para uma chave celular
         await abrirSaque(page);
         await expect(pedidos).toContainText("Pago");
         await expect(pedir).toBeEnabled();
-        await page.getByRole("button", { name: "Trocar chave Pix (agora: CPF)" }).click();
-        await expect(page.getByRole("button", { name: "Trocar chave Pix (agora: e-mail)" })).toBeVisible();
+        await cadastrarChavePix(page, "Celular", "(11) 91234-5678", PERSONAS.usuarioSaque.senha);
+        await expect(page.getByRole("button", { name: "Trocar chave Pix (agora: celular)" })).toBeVisible();
         await page.getByLabel("Valor do saque").fill("177");
         await page.getByLabel("Valor do saque").blur();
         await pedir.click();
@@ -122,6 +148,7 @@ test.describe("Saque de verdade: Ivo pede, o admin paga um e recusa outro", () =
 
         // admin recusa o de R$ 177
         await adm.reload();
+        await expect(fila.getByRole("row").filter({ hasText: "R$ 177,00" })).toContainText("(11) 91234-5678");
         await adm.getByRole("button", { name: "Recusar saque de Ivo Investidor, R$ 177,00" }).click();
         const dialogo = adm.getByRole("dialog", { name: "Recusar saque de Ivo Investidor" });
         await dialogo.getByRole("button", { name: "Confirmar recusa" }).click();
@@ -158,6 +185,7 @@ test.describe("Saque de comissão — Ana (comissão liberada)", () => {
         await expect(page.getByRole("status").filter({ hasText: "Prévia" })).toHaveCount(0);
 
         test.skip(info.project.name !== "desktop", "o pedido muda os dados da API; roda uma vez só");
+        await cadastrarChavePix(page, "Chave aleatória", "123e4567-e89b-12d3-a456-426614174000", PERSONAS.consultor.senha);
         await page.getByLabel("Valor do saque").fill("321");
         await page.getByLabel("Valor do saque").blur();
         await page.getByRole("button", { name: "Pedir saque" }).click();

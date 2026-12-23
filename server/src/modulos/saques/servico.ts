@@ -7,13 +7,15 @@ import { auditar } from "../../shared/auditoria";
 import { conflito, erroValidacao, naoEncontrado, proibido } from "../../shared/erros";
 import { novoId } from "../../shared/ids";
 import { agoraIso, hojeIso, somarMeses } from "../../shared/tempo";
+import { formatarChavePix, mascararChavePix, type TipoChavePix } from "../../shared/pix";
 import { validar } from "../../shared/validacao";
 
 /**
  * Regras do saque (decididas em 16/12): mínimo de R$ 100 por pedido, um pedido aberto por vez (pendente ou
  * aprovado), pedido em qualquer dia, pago em até 2 dias úteis, sem taxa por enquanto.
  */
-export const REGRAS_SAQUE = { prazoDiasUteis: 2, taxaCentavos: 0, minimoCentavos: 100_00 } as const;
+/** Regras do saque (23/12/2026): taxa de R$ 5,00 por saque, descontada do valor; mínimo de R$ 30,00 por pedido. */
+export const REGRAS_SAQUE = { prazoDiasUteis: 2, taxaCentavos: 5_00, minimoCentavos: 30_00 } as const;
 const ABERTOS: StatusSaque[] = ["pendente", "aprovado"];
 
 type AporteSaldo = { principal_centavos: number; data_aporte: string; vencimento: string; prazo_meses: number; taxa_investidor_mes_bps: number };
@@ -94,23 +96,21 @@ export const saldoParaSaque = async (db: Db, usuarioId: string, hoje = hojeIso()
 };
 
 /** Chave Pix mostrada com o meio escondido: ***.482.117-** ou ma***@email.com. */
-export const mascararChave = (tipo: "cpf" | "email", chave: string) =>
-    tipo === "cpf"
-        ? chave.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "***.$2.$3-**")
-        : chave.replace(/^(.{1,2})[^@]*(@.*)$/, "$1***$2");
+export const mascararChave = (tipo: string, chave: string) => mascararChavePix(tipo, chave);
 
-const chavesDaConta = (u: { cpf: string | null; email: string }) =>
-    [
-        u.cpf ? { tipo: "cpf" as const, chave: u.cpf } : null,
-        { tipo: "email" as const, chave: u.email },
-    ].filter((c): c is { tipo: "cpf" | "email"; chave: string } => !!c);
+const contaDe = async (db: Db, id: string) => db.selectFrom("usuarios").select(["id", "nome", "perfil", "status", "chave_pix_tipo", "chave_pix"]).where("id", "=", id).executeTakeFirstOrThrow();
 
-const contaDe = async (db: Db, id: string) => db.selectFrom("usuarios").select(["id", "nome", "cpf", "email", "perfil", "status", "chave_pix_preferida"]).where("id", "=", id).executeTakeFirstOrThrow();
+/** A chave Pix cadastrada pela pessoa, com o meio escondido; null se ainda não cadastrou. */
+export const chaveCadastrada = (u: { chave_pix_tipo: TipoChavePix | null; chave_pix: string | null }) =>
+    u.chave_pix_tipo && u.chave_pix ? { tipo: u.chave_pix_tipo, mascara: mascararChavePix(u.chave_pix_tipo, u.chave_pix) } : null;
 
 const paraInvestidor = (s: TabelaSaques) => ({
     id: s.id,
     tipo: s.tipo,
     valorCentavos: s.valor_centavos,
+    taxaCentavos: s.taxa_centavos,
+    /** o que cai no Pix: valor menos a taxa */
+    recebeCentavos: s.valor_centavos - s.taxa_centavos,
     chavePixTipo: s.chave_pix_tipo,
     chavePix: mascararChave(s.chave_pix_tipo, s.chave_pix),
     status: s.status,
@@ -119,7 +119,7 @@ const paraInvestidor = (s: TabelaSaques) => ({
     pagoEm: s.pago_em,
 });
 
-/** Tela "Saque agora": disponível, chaves Pix da conta, regras e os pedidos já feitos. */
+/** Tela "Saque agora": disponível, a chave Pix cadastrada, regras e os pedidos já feitos. */
 export const meuSaque = async (ctx: Contexto, eu: UsuarioSessao) => {
     const conta = await contaDe(ctx.db, eu.id);
     const saldo = await saldoParaSaque(ctx.db, eu.id);
@@ -127,10 +127,8 @@ export const meuSaque = async (ctx: Contexto, eu: UsuarioSessao) => {
     return {
         ...saldo,
         ...REGRAS_SAQUE,
-        // a chave preferida (Configurações › Recebimento) vem primeiro: é a que a tela já traz marcada
-        chaves: chavesDaConta(conta)
-            .sort((x, y) => Number(y.tipo === conta.chave_pix_preferida) - Number(x.tipo === conta.chave_pix_preferida))
-            .map((c) => ({ tipo: c.tipo, mascara: mascararChave(c.tipo, c.chave) })),
+        // sem chave cadastrada, a tela pede para cadastrar antes do primeiro saque
+        chavePix: chaveCadastrada(conta),
         pedidos: pedidos.map(paraInvestidor),
         // um pedido aberto por vez: enquanto houver um, a tela não deixa pedir outro
         temPedidoAberto: pedidos.some((p) => ABERTOS.includes(p.status)),
@@ -139,7 +137,6 @@ export const meuSaque = async (ctx: Contexto, eu: UsuarioSessao) => {
 
 const EsquemaPedido = z.object({
     valorCentavos: z.number({ error: "Informe o valor do saque." }).int("Valor em centavos inteiros.").min(1, "Informe o valor do saque."),
-    chavePix: z.enum(["cpf", "email"], { error: "Escolha onde receber." }),
 });
 
 /** Investidor pede um saque: o valor sai do disponível na hora e entra na fila do financeiro. */
@@ -147,8 +144,6 @@ export const pedirSaque = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknow
     if (eu.perfil !== "usuario") throw proibido("Só investidores pedem saque.");
     const pedido = validar(EsquemaPedido, corpo);
     const conta = await contaDe(ctx.db, eu.id);
-    const chave = chavesDaConta(conta).find((c) => c.tipo === pedido.chavePix);
-    if (!chave) throw erroValidacao({ chavePix: "Essa chave Pix não está disponível na sua conta." });
 
     const novo = await ctx.db.transaction().execute(async (trx) => {
         // conferido dentro da transação: dois pedidos ao mesmo tempo não passam do disponível
@@ -156,11 +151,14 @@ export const pedirSaque = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknow
         if (trx.getExecutor().adapter instanceof PostgresAdapter) await sql`select id from usuarios where id = ${eu.id} for update`.execute(trx);
         const aberto = await trx.selectFrom("saques").select("id").where("usuario_id", "=", eu.id).where("status", "in", ABERTOS).executeTakeFirst();
         if (aberto) throw conflito("saque_em_aberto", "Você já tem um pedido de saque em andamento. Espere ele ser pago para pedir outro.");
-        if (pedido.valorCentavos < REGRAS_SAQUE.minimoCentavos) throw erroValidacao({ valorCentavos: "O saque mínimo é de R$ 100,00." });
+        if (pedido.valorCentavos < REGRAS_SAQUE.minimoCentavos) throw erroValidacao({ valorCentavos: "O saque mínimo é de R$ 30,00." });
         const saldo = await saldoParaSaque(trx, eu.id);
         if (pedido.valorCentavos > saldo.disponivelCentavos) {
             throw erroValidacao({ valorCentavos: saldo.disponivelCentavos ? "O valor passa do disponível para saque." : "Você ainda não tem saldo disponível para saque." });
         }
+        // o Pix vai para a chave cadastrada pela pessoa (Configurações › Recebimento ou na própria tela do saque)
+        if (!conta.chave_pix_tipo || !conta.chave_pix) throw erroValidacao({ chavePix: "Cadastre uma chave Pix para receber o saque." });
+        const chave = { tipo: conta.chave_pix_tipo, chave: conta.chave_pix };
         const tipo: TipoSaque =
             pedido.valorCentavos <= saldo.rendimentoLivreCentavos ? "rendimento" : pedido.valorCentavos <= saldo.comissaoLivreCentavos ? "comissao" : "vencimento";
         const saque: TabelaSaques = {
@@ -170,6 +168,7 @@ export const pedirSaque = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknow
             valor_centavos: pedido.valorCentavos,
             chave_pix_tipo: chave.tipo,
             chave_pix: chave.chave,
+            taxa_centavos: REGRAS_SAQUE.taxaCentavos,
             status: "pendente",
             motivo_recusa: null,
             criado_em: agoraIso(),
@@ -180,7 +179,7 @@ export const pedirSaque = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknow
         await trx.insertInto("saques").values(saque).execute();
         return saque;
     });
-    await auditar(ctx.db, { atorId: eu.id, acao: "saque.pedido", alvoTipo: "saque", alvoId: novo.id, detalhes: { valorCentavos: novo.valor_centavos, tipo: novo.tipo } });
+    await auditar(ctx.db, { atorId: eu.id, acao: "saque.pedido", alvoTipo: "saque", alvoId: novo.id, detalhes: { valorCentavos: novo.valor_centavos, taxaCentavos: novo.taxa_centavos, tipo: novo.tipo, chavePixTipo: novo.chave_pix_tipo } });
     return paraInvestidor(novo);
 };
 
@@ -232,7 +231,8 @@ export const filaDeSaques = async (ctx: Contexto, status: StatusSaque | "todos")
     return {
         itens: itens.map((s) => ({
             ...paraInvestidor(s),
-            chavePix: s.chave_pix_tipo === "cpf" ? s.chave_pix.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : s.chave_pix,
+            // completa, do jeito que se digita no banco para pagar
+            chavePix: formatarChavePix(s.chave_pix_tipo, s.chave_pix),
             usuarioId: s.usuario_id,
             usuarioNome: s.usuario_nome,
             analisadoEm: s.analisado_em,

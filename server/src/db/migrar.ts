@@ -17,6 +17,7 @@ import * as m0014 from "./migracoes/0014_trocar_senha";
 import * as m0015 from "./migracoes/0015_cadastros_barrados";
 import * as m0016 from "./migracoes/0016_quem_indicou";
 import * as m0017 from "./migracoes/0017_bonus_niveis";
+import * as m0018 from "./migracoes/0018_chave_pix_e_taxa_saque";
 
 /**
  * Lista explícita das migrações, em ordem. Para criar uma nova: adicione o arquivo
@@ -41,6 +42,7 @@ const migracoes: Record<string, Migration> = {
     "0015_cadastros_barrados": m0015,
     "0016_quem_indicou": m0016,
     "0017_bonus_niveis": m0017,
+    "0018_chave_pix_e_taxa_saque": m0018,
 };
 
 export const migrarParaUltima = async (db: Db): Promise<string[]> => {
@@ -48,4 +50,11 @@ export const migrarParaUltima = async (db: Db): Promise<string[]> => {
     const { error, results } = await migrator.migrateToLatest();
     if (error) throw error;
     return (results ?? []).filter((r) => r.status === "Success").map((r) => r.migrationName);
+};
+
+/** Só para testes de migração: leva o banco até a migração `nome` (inclusive). */
+export const migrarAte = async (db: Db, nome: string): Promise<void> => {
+    const migrator = new Migrator({ db, provider: { getMigrations: async () => migracoes } });
+    const { error } = await migrator.migrateTo(nome);
+    if (error) throw error;
 };

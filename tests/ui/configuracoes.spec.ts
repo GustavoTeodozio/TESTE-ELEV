@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, request, test, type Page } from "@playwright/test";
-import { alvosPequenos, elementosForaDaTela, menu, textosCortados } from "./helpers";
+import { alvosPequenos, cadastrarChavePix, elementosForaDaTela, menu, textosCortados } from "./helpers";
 import { estadoDe, PERSONAS } from "./personas";
 
 /**
@@ -119,26 +119,34 @@ test.describe("Configurações — investidor (Igor)", () => {
         await novidades.click();
         await expect(n.getByRole("status")).toHaveText("Preferências salvas.");
 
-        // Pix: troca para o e-mail com a senha e volta para o CPF
+        // Pix: sem chave até cadastrar; senha errada e CNPJ inválido são barrados; depois troca para celular
         const r = secao(page, "Recebimento");
-        await expect(r).toContainText("Pix · chave CPF");
-        await r.getByRole("button", { name: "Trocar chave Pix" }).click();
-        let dialogo = page.getByRole("dialog", { name: "Trocar chave Pix" });
+        await expect(r).toContainText("Nenhuma chave Pix cadastrada");
+        await r.getByRole("button", { name: "Cadastrar chave Pix" }).click();
+        const dialogo = page.getByRole("dialog", { name: "Cadastrar chave Pix" });
+        await dialogo.locator(".p-dropdown", { has: page.locator("#pix-tipo") }).click();
+        await page.getByRole("option", { name: "CNPJ", exact: true }).click();
+        await dialogo.locator("#pix-chave").fill("11.222.333/0001-81");
         await dialogo.getByLabel("Sua senha").fill("errada-123");
-        await dialogo.getByRole("button", { name: "Trocar chave" }).click();
+        await dialogo.getByRole("button", { name: "Salvar chave" }).click();
         await expect(dialogo).toContainText("Senha atual incorreta.");
+        await dialogo.locator("#pix-chave").fill("11.222.333/0001-00");
         await dialogo.getByLabel("Sua senha").fill(PERSONAS.usuario.senha);
-        await dialogo.getByRole("button", { name: "Trocar chave" }).click();
-        await expect(r).toContainText("Pix · chave e-mail");
-        await r.getByRole("button", { name: "Trocar chave Pix" }).click();
-        dialogo = page.getByRole("dialog", { name: "Trocar chave Pix" });
-        await dialogo.getByLabel("Sua senha").fill(PERSONAS.usuario.senha);
-        await dialogo.getByRole("button", { name: "Trocar chave" }).click();
-        await expect(r).toContainText("Pix · chave CPF");
+        await dialogo.getByRole("button", { name: "Salvar chave" }).click();
+        await expect(dialogo).toContainText("CNPJ inválido. Confira os números.");
+        await dialogo.locator("#pix-chave").fill("11.222.333/0001-81");
+        await dialogo.getByRole("button", { name: "Salvar chave" }).click();
+        await expect(dialogo).toBeHidden();
+        await expect(r).toContainText("Pix · chave CNPJ");
+        await expect(r.getByRole("status")).toContainText("os próximos saques vão para a chave CNPJ");
+        await cadastrarChavePix(page, "Celular", "(11) 98765-4321", PERSONAS.usuario.senha);
+        await expect(r).toContainText("Pix · chave celular");
+        await expect(r).toContainText("(11) *****-4321");
 
         await page.reload();
         await expect(secao(page, "Perfil").getByLabel("Celular (WhatsApp)")).toHaveValue("(11) 98765-4321");
         await expect(secao(page, "Notificações").getByRole("switch", { name: "Novidades da ELEV" })).toHaveAttribute("aria-checked", "true");
+        await expect(secao(page, "Recebimento")).toContainText("Pix · chave celular");
 
         // um login de outro aparelho aparece na lista e sai com "Desconectar"
         const outro = await request.newContext({ baseURL: "http://localhost:5180", userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0" });
@@ -162,8 +170,8 @@ test.describe("Configurações — administrador", () => {
         await expect(p.getByRole("button", { name: "Baixar meus dados" })).toBeVisible();
         await expect(p.getByRole("button", { name: "Pedir encerramento" })).toHaveCount(0);
         await expect(p.getByRole("button", { name: "Revogar consentimento" })).toHaveCount(0);
-        // o administrador inicial não tem CPF: só a chave e-mail, sem "Trocar"
-        await expect(secao(page, "Recebimento")).toContainText("Pix · chave e-mail");
-        await expect(secao(page, "Recebimento").getByRole("button", { name: "Trocar chave Pix" })).toHaveCount(0);
+        // ninguém começa com chave Pix: cada um cadastra a sua
+        await expect(secao(page, "Recebimento")).toContainText("Nenhuma chave Pix cadastrada");
+        await expect(secao(page, "Recebimento").getByRole("button", { name: "Cadastrar chave Pix" })).toBeVisible();
     });
 });

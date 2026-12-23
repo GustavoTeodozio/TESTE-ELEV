@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /** Páginas do investidor (persona padrão dos testes: Ana): todas as do menu padrão, inclusive Minha equipe. */
 export const PAGINAS = [
@@ -93,3 +93,18 @@ export const alvosPequenos = (page: Page, minimo = 44) =>
         }
         return Array.from(new Set(out));
     }, minimo);
+
+/**
+ * Cadastra (ou troca) a chave Pix pela janela "Cadastrar/Trocar chave Pix", aberta pelo botão da tela (Saque agora ou Configurações).
+ * `tipo` é o rótulo da lista (CPF, CNPJ, E-mail, Celular, Chave aleatória).
+ */
+export const cadastrarChavePix = async (page: Page, tipo: string, chave: string, senha: string) => {
+    await page.getByRole("button", { name: /^(Cadastrar chave Pix|Trocar chave Pix)/ }).first().click();
+    const dialogo = page.getByRole("dialog", { name: /chave Pix/ });
+    await dialogo.locator(".p-dropdown", { has: page.locator("#pix-tipo") }).click();
+    await page.getByRole("option", { name: tipo, exact: true }).click();
+    await dialogo.locator("#pix-chave").fill(chave);
+    await dialogo.getByLabel("Sua senha").fill(senha);
+    await dialogo.getByRole("button", { name: "Salvar chave" }).click();
+    await expect(dialogo).toBeHidden();
+};

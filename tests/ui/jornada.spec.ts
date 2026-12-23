@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { emailPara, senhaDoEmail } from "./emails";
-import { abrirPagina, irPara } from "./helpers";
+import { abrirPagina, cadastrarChavePix, irPara } from "./helpers";
 import { estadoDe, SEM_SESSAO } from "./personas";
 
 /**
@@ -130,6 +130,7 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
             await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 500,00");
         });
         await test.step("Júlia pede o saque de R$ 500 e o pedido entra como Comissão", async () => {
+            await cadastrarChavePix(page, "CPF", JULIA.cpf, SENHA);
             await page.getByLabel("Valor do saque").fill("500");
             await page.getByLabel("Valor do saque").blur();
             await page.getByRole("button", { name: "Pedir saque" }).click();
@@ -144,7 +145,7 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
             const pedido = admin.getByRole("region", { name: "Pedidos de saque" }).getByRole("row").filter({ hasText: JULIA.nome });
             await expect(pedido).toContainText("Comissões");
             await admin.getByRole("button", { name: `Aprovar e pagar: saque de ${JULIA.nome}, R$ 500,00` }).click();
-            await expect(admin.getByText(`Saque de ${JULIA.nome} (R$ 500,00) marcado como pago.`)).toBeVisible();
+            await expect(admin.getByText(`Saque de ${JULIA.nome} (R$ 495,00 no Pix) marcado como pago.`)).toBeVisible();
             await abrirSaque(page);
             await expect(page.getByRole("region", { name: "Tabela de pedidos de saque" })).toContainText("Pago");
         });
