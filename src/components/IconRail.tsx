@@ -65,11 +65,18 @@ export const IconRail = ({ page, onChange, usuario, onSair }: { page: PageId; on
             ))}
             <div className="elev-rail-grupo elev-rail-grupo-embreve">
                 {usuario.perfil !== "admin" && (
-                    <div className="elev-rail-embreve" aria-disabled="true" title="Premiações: em breve">
-                        <i className="pi pi-gift" aria-hidden="true" />
-                        <span className="elev-rail-embreve-rotulo">Premiações</span>
-                        <span className="elev-rail-embreve-chip">Em breve</span>
-                    </div>
+                    <>
+                        <div className="elev-rail-embreve" aria-disabled="true" title="Premiações: em breve">
+                            <i className="pi pi-gift" aria-hidden="true" />
+                            <span className="elev-rail-embreve-rotulo">Premiações</span>
+                            <span className="elev-rail-embreve-chip">Em breve</span>
+                        </div>
+                        <div className="elev-rail-embreve" aria-disabled="true" title="Carta fiança: em breve">
+                            <i className="pi pi-file-check" aria-hidden="true" />
+                            <span className="elev-rail-embreve-rotulo">Carta fiança</span>
+                            <span className="elev-rail-embreve-chip">Em breve</span>
+                        </div>
+                    </>
                 )}
                 {grupos
                     .flatMap((g) => g.itens)

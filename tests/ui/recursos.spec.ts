@@ -24,7 +24,7 @@ test.describe("Assistente IA (em breve)", () => {
         const item = nav.getByRole("button", { name: "Assistente IA", exact: true });
         await expect(item).toBeVisible();
         await expect(item).toContainText("Em breve");
-        await expect(nav.locator(".elev-rail-grupo-embreve")).toContainText(/Premiações.*Assistente IA/);
+        await expect(nav.locator(".elev-rail-grupo-embreve")).toContainText(/Premiações.*Carta fiança.*Assistente IA/);
         await expect(page.getByRole("button", { name: "Me explica" })).toHaveCount(0);
     });
 });

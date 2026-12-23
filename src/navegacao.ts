@@ -49,7 +49,7 @@ export const MENU: ItemMenu[] = [
     { id: "saque", caminho: "/saque", icon: "pi pi-arrow-down", label: "Saque agora", curto: "Saque", perfis: AREA_INVESTIDOR, foraDoMenu: true },
     // aberto pelo botão "Configurações" do rodapé do menu e pelo sino
     { id: "configuracoes", caminho: "/configuracoes", icon: "pi pi-cog", label: "Configurações", curto: "Configurações", perfis: AREA_INVESTIDOR, foraDoMenu: true },
-    // bloqueados com selo "em breve", no fim da lista (depois de Premiações, que nem abre)
+    // bloqueados com selo "em breve", no fim da lista (depois de Premiações e Carta fiança, que nem abrem)
     { id: "assistente", caminho: "/assistente", icon: "pi pi-sparkles", label: "Assistente IA", curto: "Assistente", perfis: AREA_INVESTIDOR, emBreve: true },
 ];
 
