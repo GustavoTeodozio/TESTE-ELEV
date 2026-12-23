@@ -26,6 +26,11 @@ test("sem aporte confirmado: a tela explica o prazo e como pedir", async ({ page
     const cartao = page.getByRole("region", { name: "Cartas fiança dos seus aportes" });
     await expect(cartao).toContainText(AVISO);
     await expect(cartao).toContainText("Faça um aporte para solicitar a carta fiança.");
+    // o botão do topo aparece sempre, apagado e explicado quando não há aporte confirmado
+    const botao = cartao.getByRole("button", { name: "Solicitar carta fiança", exact: true });
+    await expect(botao).toBeVisible();
+    await expect(botao).toBeDisabled();
+    await expect(botao).toHaveAccessibleDescription(/Faça um aporte para solicitar/);
     await conferirLayout(page, "carta-fianca-vazia", info.project.name);
 });
 
@@ -51,9 +56,19 @@ test.describe("Igor pede, o admin libera e ele baixa", () => {
         await abrirPagina(page, "Carta fiança");
         const cartao = page.getByRole("region", { name: "Cartas fiança dos seus aportes" });
         await expect(cartao).toContainText(AVISO);
-        const pedir = cartao.getByRole("button", { name: /^Solicitar a carta fiança do aporte/ }).first();
-        const rotulo = (await pedir.getAttribute("aria-label"))!.replace("Solicitar a carta fiança do ", "");
-        await pedir.click();
+        // botão do topo: abre a janela com os aportes que ainda podem pedir, o primeiro já marcado
+        const linhaAporte = cartao.getByRole("button", { name: /^Solicitar a carta fiança do aporte/ }).first();
+        const rotulo = (await linhaAporte.getAttribute("aria-label"))!.replace("Solicitar a carta fiança do ", "");
+        await cartao.getByRole("button", { name: "Solicitar carta fiança", exact: true }).click();
+        const janela = page.getByRole("dialog", { name: "Solicitar carta fiança" });
+        const opcoes = janela.getByRole("radio");
+        await expect(opcoes.first()).toBeChecked();
+        await page.screenshot({ path: `test-results/telas/${info.project.name}/carta-fianca-escolher.png` });
+        // rotulo = "aporte de 01/12/2026, R$ 100.000,00": marca a opção desse mesmo aporte (pela data)
+        const data = rotulo.replace("aporte de ", "").split(",")[0]!;
+        await janela.getByRole("radio", { name: new RegExp(data.replace(/\//g, "\\/")) }).first().check();
+        await janela.getByRole("button", { name: "Solicitar", exact: true }).click();
+        await expect(janela).toBeHidden();
         await expect(page.getByRole("status")).toContainText("Carta fiança solicitada.");
         const linha = cartao.getByRole("listitem").filter({ has: page.getByText("aguardando a seguradora") }).first();
         await expect(linha).toContainText("Solicitada");
