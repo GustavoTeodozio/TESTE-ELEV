@@ -278,6 +278,21 @@ export interface TabelaSaques {
     pago_em: string | null;
 }
 
+/** Carta fiança de um aporte: pedida pelo investidor, liberada pelo admin com o PDF da seguradora. */
+export type StatusCartaFianca = "pendente" | "disponivel" | "recusada";
+export interface TabelaCartasFianca {
+    id: string;
+    aporte_id: string;
+    usuario_id: string;
+    status: StatusCartaFianca;
+    solicitada_em: string;
+    /** PDF emitido pela seguradora (tabela documentos), anexado pelo administrador */
+    documento_id: string | null;
+    motivo_recusa: string | null;
+    analisada_por: string | null;
+    analisada_em: string | null;
+}
+
 /** Formulário de convite barrado (CPF ou e-mail já com conta ou cadastro em análise). */
 export type MotivoBarrado = "conta_existente" | "cadastro_em_analise" | "cpf_e_email_de_contas_diferentes";
 export interface TabelaCadastrosBarrados {
@@ -311,4 +326,5 @@ export interface BancoDeDados {
     pagamentos: TabelaPagamentos;
     notificacoes: TabelaNotificacoes;
     cadastros_barrados: TabelaCadastrosBarrados;
+    cartas_fianca: TabelaCartasFianca;
 }

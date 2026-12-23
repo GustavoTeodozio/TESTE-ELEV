@@ -23,6 +23,8 @@ import { FundoVivo } from "./components/FundoVivo";
 import { type AcaoCadastros, AdminCadastros } from "./paginas/AdminCadastros";
 import { AdminRede, BotaoExportarRede } from "./paginas/AdminRede";
 import { AdminSaques, BotaoExportarFila } from "./paginas/AdminSaques";
+import { AdminCartas } from "./paginas/AdminCartas";
+import { CartaFianca } from "./components/CartaFianca";
 import { Configuracoes } from "./paginas/Configuracoes";
 import { AdminLotes } from "./paginas/AdminLotes";
 import { AdminComissoes, BotaoExportarPagamentos } from "./paginas/AdminComissoes";
@@ -33,7 +35,8 @@ const titulos: Record<PageId, { title: string; description: string }> = {
     investimentos: { title: "Meus investimentos", description: "Seus aportes, contratos e o que cada um já rendeu." },
     rentabilidade: { title: "Rentabilidade", description: "Fechamento de cada mês e o que explica o seu resultado." },
     assistente: { title: "Assistente IA", description: "Tire dúvidas sobre sua carteira em linguagem simples." },
-    carta: { title: "Carta fiança", description: "O documento emitido pela seguradora, para baixar aqui." },
+    carta: { title: "Carta fiança", description: "Peça a carta fiança de cada aporte e baixe quando ela for emitida." },
+    cartas: { title: "Carta fiança", description: "Pedidos dos investidores: anexe o PDF da seguradora para liberar." },
     equipe: { title: "Minha equipe", description: "Seu link, sua rede e o que você recebe por ela." },
     cadastros: { title: "Cadastros", description: "Analise quem chegou pelos links, aprove e vincule ao executivo." },
     comissoes: { title: "Comissões", description: "Quanto cada aporte gera para a rede, mês a mês." },
@@ -177,7 +180,9 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "assistente" && <AssistenteEmBreve />}
 
-                    {page === "carta" && <CartaFiancaEmBreve />}
+                    {page === "carta" && <CartaFianca />}
+
+                    {page === "cartas" && <AdminCartas />}
 
                     {page === "equipe" && (usuario.perfil === "admin" ? <AdminRede /> : <MinhaEquipe usuario={usuario} />)}
 
@@ -221,20 +226,6 @@ const AssistenteEmBreve = () => (
             <span className="elev-selo-ouro">Em breve</span>
             <h2 id="titulo-em-breve">Assistente com IA</h2>
             <p className="elev-muted">Em breve você vai poder tirar dúvidas sobre sua carteira, seus contratos e seu rendimento em linguagem simples.</p>
-        </section>
-    </div>
-);
-
-/** Carta fiança bloqueada: só o aviso de quando ela fica disponível. */
-const CartaFiancaEmBreve = () => (
-    <div className="elev-em-breve elev-em-breve-simples">
-        <section className="elev-em-breve-cartao" aria-labelledby="titulo-carta-fianca">
-            <span className="elev-em-breve-icone" aria-hidden="true">
-                <i className="pi pi-file-check" />
-            </span>
-            <span className="elev-selo-ouro">Em breve</span>
-            <h2 id="titulo-carta-fianca">Carta fiança</h2>
-            <p className="elev-muted">A carta-fiança será disponibilizada em até 7 dias para download nesta área assim que emitida pela seguradora.</p>
         </section>
     </div>
 );

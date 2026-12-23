@@ -16,6 +16,7 @@ import { rotasNotificacoes } from "./modulos/notificacoes/rotas";
 import { rotasPagamentos } from "./modulos/pagamentos/rotas";
 import { rotasEquipe } from "./modulos/rede/rotas";
 import { rotasSaques } from "./modulos/saques/rotas";
+import { rotasCartas } from "./modulos/cartas/rotas";
 import { TAMANHO_MAX_DOCUMENTO } from "./shared/arquivo";
 import { ErroApp } from "./shared/erros";
 
@@ -108,6 +109,7 @@ export const construirApp = async (ctx: Contexto, opcoes: { log?: boolean } = {}
     rotasAportes(app, ctx);
     rotasAdmin(app, ctx);
     rotasSaques(app, ctx);
+    rotasCartas(app, ctx);
     rotasConta(app, ctx);
     rotasLotes(app, ctx);
     rotasPagamentos(app, ctx);

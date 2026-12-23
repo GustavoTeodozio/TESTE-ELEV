@@ -6,6 +6,7 @@ export type PageId =
     | "rentabilidade"
     | "assistente"
     | "carta"
+    | "cartas"
     | "equipe"
     | "simulador"
     | "extratos"
@@ -39,6 +40,7 @@ export const MENU: ItemMenu[] = [
     { id: "equipe", caminho: "/equipe", icon: "pi pi-sitemap", label: "Rede completa", curto: "Rede", perfis: ["admin"] },
     { id: "comissoes", caminho: "/admin/comissoes", icon: "pi pi-percentage", label: "Comissões", curto: "Comissões", perfis: ["admin"] },
     { id: "saques", caminho: "/admin/saques", icon: "pi pi-download", label: "Saques", curto: "Saques", perfis: ["admin"] },
+    { id: "cartas", caminho: "/admin/cartas-fianca", icon: "pi pi-file-check", label: "Carta fiança", curto: "Cartas", perfis: ["admin"] },
     { id: "lotes", caminho: "/admin/lotes", icon: "pi pi-box", label: "Lotes da carteira", curto: "Lotes", perfis: ["admin"] },
     // área do investidor
     { id: "overview", caminho: "/", icon: "pi pi-home", label: "Visão geral", curto: "Visão geral", perfis: AREA_INVESTIDOR },
@@ -47,11 +49,11 @@ export const MENU: ItemMenu[] = [
     { id: "equipe", caminho: "/equipe", icon: "pi pi-users", label: "Minha equipe", curto: "Equipe", perfis: ["usuario"] },
     { id: "simulador", caminho: "/simulador", icon: "pi pi-calculator", label: "Simulador", curto: "Simulador", perfis: AREA_INVESTIDOR },
     { id: "extratos", caminho: "/extratos", icon: "pi pi-list", label: "Extratos", curto: "Extratos", perfis: AREA_INVESTIDOR },
+    { id: "carta", caminho: "/carta-fianca", icon: "pi pi-file-check", label: "Carta fiança", curto: "Carta fiança", perfis: ["usuario"] },
     { id: "saque", caminho: "/saque", icon: "pi pi-arrow-down", label: "Saque agora", curto: "Saque", perfis: AREA_INVESTIDOR, foraDoMenu: true },
     // aberto pelo botão "Configurações" do rodapé do menu e pelo sino
     { id: "configuracoes", caminho: "/configuracoes", icon: "pi pi-cog", label: "Configurações", curto: "Configurações", perfis: AREA_INVESTIDOR, foraDoMenu: true },
     // bloqueados com selo "em breve", no fim da lista (depois de Premiações, que nem abre)
-    { id: "carta", caminho: "/carta-fianca", icon: "pi pi-file-check", label: "Carta fiança", curto: "Carta fiança", perfis: ["usuario"], emBreve: true },
     { id: "assistente", caminho: "/assistente", icon: "pi pi-sparkles", label: "Assistente IA", curto: "Assistente", perfis: AREA_INVESTIDOR, emBreve: true },
 ];
 

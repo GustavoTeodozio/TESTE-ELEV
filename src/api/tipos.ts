@@ -231,3 +231,12 @@ export type MinhaConta = {
     aparelhos: { id: string; aparelho: string; entrouEm: string; ultimoUsoEm: string; atual: boolean }[];
     pedidosPendentes: { id: string; tipo: "encerramento" | "revogacao"; criadoEm: string }[];
 };
+
+/** Carta fiança (uma por aporte confirmado). */
+export type StatusCarta = "pendente" | "disponivel" | "recusada";
+export type CartaFianca = { id: string; aporteId: string; status: StatusCarta; solicitadaEm: string; liberadaEm: string | null; motivoRecusa: string | null };
+export type MinhasCartas = { prazoDias: number; itens: { aporteId: string; valorCentavos: number; dataAporte: string; vencimento: string; carta: CartaFianca | null }[] };
+export type CartaNaFila = CartaFianca & { usuarioId: string; usuarioNome: string; usuarioEmail: string; valorCentavos: number; dataAporte: string; analisadaEm: string | null };
+export type FilaCartas = { prazoDias: number; pendentes: number; itens: CartaNaFila[] };
+export const NOME_STATUS_CARTA: Record<StatusCarta, string> = { pendente: "Solicitada", disponivel: "Disponível", recusada: "Recusada" };
+export const CLASSE_STATUS_CARTA: Record<StatusCarta, string> = { pendente: "is-ouro", disponivel: "is-ativo", recusada: "is-erro" };

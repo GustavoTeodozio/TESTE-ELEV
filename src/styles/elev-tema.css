@@ -1205,9 +1205,42 @@ button.elev-rail-embreve-link:focus-visible {
     border-radius: 20px;
     overflow: hidden;
 }
-/* sem fundo desfocado (Carta fiança): só o cartão */
-.elev-em-breve-simples {
-    min-height: 360px;
+/* Carta fiança do investidor: um aporte por linha, com o estado do pedido e o botão */
+.elev-carta-aviso {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    margin: 0 0 12px;
+    line-height: 1.5;
+}
+.elev-cartas {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.elev-carta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--elev-border, rgba(255, 255, 255, 0.08));
+}
+.elev-carta-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.elev-carta-estado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
 }
 .elev-em-breve-fundo {
     filter: blur(7px);
