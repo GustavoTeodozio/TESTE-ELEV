@@ -49,17 +49,17 @@ test.describe("Investidor que só investia (Igor): perfil único", () => {
     expect(await axe(page)).toEqual([]);
   });
 
-  test("menu mostra Minha equipe", async ({ page }) => {
+  test("menu mostra Meus licenciados", async ({ page }) => {
     const nomes = await itensDoMenu(page);
     expect(nomes).toContain("Meus investimentos");
-    expect(nomes).toContain("Minha equipe");
+    expect(nomes).toContain("Meus licenciados");
   });
 
-  test("Minha equipe abre sem indicados, com o link e o aviso de comissão guardada; a área admin segue fechada", async ({
+  test("Meus licenciados abre sem indicados, com o link e o aviso de comissão guardada; a área admin segue fechada", async ({
     page,
   }, info) => {
     await page.goto("/equipe");
-    await expect(page.getByRole("heading", { level: 1, name: "Minha equipe" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Meus licenciados" })).toBeVisible();
     await expect(page.getByText("Você ainda não tem indicados.")).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Link de indicação" })).toHaveValue(/\/convite\/[\w-]+$/);
     await expect(page.getByText("Suas comissões ficam guardadas até a ELEV liberar a sua conta.")).toBeVisible();
@@ -197,19 +197,19 @@ test.describe("Ana (A) e Bruno (B), que já indicam", () => {
   }, info) => {
     await page.goto("/equipe");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Minha equipe" }),
+      page.getByRole("heading", { level: 1, name: "Meus licenciados" }),
     ).toBeVisible();
     const arvore = page.getByRole("tree", { name: "Sua rede" });
     const bruno = arvore
       .getByRole("treeitem")
       .filter({ hasText: "Bruno Barreto" })
       .first();
-    await expect(bruno).toContainText("Nível 1");
+    await expect(bruno).toContainText("1ª geração");
     const carla = arvore
       .getByRole("treeitem")
       .filter({ hasText: "Carla Campos" })
       .first();
-    await expect(carla).toContainText("Nível 2");
+    await expect(carla).toContainText("2ª geração");
     // fecha e abre a subárvore de Bruno
     await page
       .getByRole("button", { name: "Fechar indicados de Bruno Barreto" })
@@ -257,7 +257,7 @@ test.describe("Ana (A) e Bruno (B), que já indicam", () => {
       const arvore = page.getByRole("tree", { name: "Sua rede" });
       await expect(
         arvore.getByRole("treeitem").filter({ hasText: "Carla Campos" }),
-      ).toContainText("Nível 1");
+      ).toContainText("1ª geração");
       await expect(arvore).not.toContainText("Ana Albuquerque");
     });
 
@@ -489,7 +489,7 @@ test.describe("Administrador", () => {
         "Extratos",
       ]),
     );
-    expect(nomes).not.toContain("Minha equipe");
+    expect(nomes).not.toContain("Meus licenciados");
   });
 
   test("novo administrador: só nome, e-mail e senha; ele já entra", async ({

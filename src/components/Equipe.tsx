@@ -15,7 +15,7 @@ import { KpiCard } from "./KpiCard";
 import { Premiacoes } from "./Premiacoes";
 import { rolavel } from "./Tabelas";
 
-/** Tela "Minha equipe" do investidor (perfil único: toda conta indica), com dados da API (o administrador usa a Rede completa, em paginas/AdminRede). */
+/** Tela "Meus licenciados" do investidor (perfil único: toda conta indica), com dados da API (o administrador usa a Rede completa, em paginas/AdminRede). */
 export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
     const rede = useApi(() => api<Rede>("GET", "/equipe"));
     const comissoes = useApi(() => api<{ itens: ComissaoConsultor[]; totalCicloCentavos: number; liberada: boolean }>("GET", "/equipe/comissoes"));
@@ -25,7 +25,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
 
     return (
         <>
-            <section aria-label="Indicadores da equipe" className="elev-row elev-kpis elev-kpis-visao elev-kpis-equipe">
+            <section aria-label="Indicadores dos licenciados" className="elev-row elev-kpis elev-kpis-visao elev-kpis-equipe">
                 <KpiCard
                             label="Comissão do mês"
                             value={comissoes.dados ? reais(comissaoDoMes(comissoes.dados.itens)) : "…"}
@@ -40,7 +40,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                             contexto="aportes por você, direto"
                         />
                 <KpiCard label="Pessoas na rede" value={e ? String(e.totalContas) : "…"} icon="pi pi-users" contexto="abaixo de você" />
-                <KpiCard label="Profundidade" value={e ? `${e.profundidade} ${e.profundidade === 1 ? "nível" : "níveis"}` : "…"} icon="pi pi-sitemap" contexto="da sua rede" />
+                <KpiCard label="Geração de licenciados" value={rede.dados ? porGeracao(rede.dados.arvore).join(" · ") : "…"} icon="pi pi-sitemap" contexto="na 1ª, 2ª e 3ª geração" />
             </section>
 
             <section className="elev-card" aria-labelledby="titulo-rede">
@@ -74,7 +74,7 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                 )}
                 </PalcoArvore>
                 <LegendaRede>
-                    <span className="elev-muted">Você recebe sobre o rendimento de quem está até 2 níveis abaixo.</span>
+                    <span className="elev-muted">Você recebe sobre o rendimento da 1ª, 2ª e 3ª geração de licenciados.</span>
                 </LegendaRede>
             </section>
 
@@ -92,6 +92,17 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
             {comissoes.dados && <ComissoesDoConsultor itens={comissoes.dados.itens} />}
         </>
     );
+};
+
+/** Quantos licenciados há na 1ª, 2ª e 3ª geração (as três que geram comissão); cadastro em análise não conta. */
+const porGeracao = (arvore: NoRede[]) => {
+    const total = [0, 0, 0];
+    const contar = (no: NoRede) => {
+        if (no.nivel <= total.length && no.status !== "em_analise") total[no.nivel - 1]++;
+        no.filhos.forEach(contar);
+    };
+    arvore.forEach(contar);
+    return total;
 };
 
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
@@ -151,7 +162,7 @@ export const NoArvore = ({ no, controle }: { no: NoRede; controle?: ControleArvo
                     <span className="elev-no-nome">{no.nome}</span>
                 )}
                 <span className="elev-no-meta">
-                    <Tag value={no.perfil === "admin" ? "Admin" : `Nível ${no.nivel}`} severity="secondary" />
+                    <Tag value={no.perfil === "admin" ? "Admin" : controle ? `Nível ${no.nivel}` : `${no.nivel}ª geração`} severity="secondary" />
                     <Tag value={st.rotulo} severity={st.tag} />
                 </span>
                 {linha && <span className="elev-muted elev-no-qtd">{linha}</span>}
@@ -346,7 +357,7 @@ const LinksDeConvite = () => {
                     Compartilhe e ganhe
                 </h2>
                 <p className="elev-muted">
-                    Quem se cadastrar por ele já entra na sua rede e pode investir e indicar também. Envie sempre este link, não o que você recebeu.
+                    Quem se cadastrar por ele já entra para os seus microfranqueados ELEV e pode investir e indicar também. Envie sempre este link, não o que você recebeu.
                 </p>
                 {links.dados && <p className="elev-muted elev-link-validade">Válido até {dataBr(links.dados.validadeLink)}</p>}
                 {links.erro && <Message severity="error" text={links.erro} />}

@@ -101,7 +101,7 @@ export const BotaoExportarRede = () => {
     return <Button label="Exportar rede" icon="pi pi-download" outlined className="elev-btn-ouro elev-btn-acao" loading={gerando} onClick={() => void exportar()} />;
 };
 
-/** Rede completa (administrador): o mesmo organograma da Minha equipe, com a ELEV no topo e todas as contas. */
+/** Rede completa (administrador): o mesmo organograma da Meus licenciados, com a ELEV no topo e todas as contas. */
 export const AdminRede = () => {
     const { rede, contas, numeros, capital, arvore } = useDadosDaRede();
     const [busca, setBusca] = useState("");
@@ -112,7 +112,7 @@ export const AdminRede = () => {
     const visiveis = termo ? filtrar(arvore, termo) : arvore;
     const todas = useMemo(() => achatar(arvore), [arvore]);
     const tudoAberto = abertos === "todos";
-    // por padrão, o primeiro nível vem aberto (como na Minha equipe); na busca, o caminho até quem bate fica aberto
+    // por padrão, o primeiro nível vem aberto (como na Meus licenciados); na busca, o caminho até quem bate fica aberto
     const controle: ControleArvore = {
         aberto: (no) => (termo ? !bate(no.nome, termo) : abertos === "todos" || (abertos === null ? no.nivel === 1 : abertos.has(no.id))),
         alternar: (no) =>

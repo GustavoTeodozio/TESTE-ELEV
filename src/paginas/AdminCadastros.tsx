@@ -277,7 +277,7 @@ export const AdminCadastros = ({ usuario, acao, onAcao }: { usuario: Usuario; ac
         if (!window.confirm(`Revogar os links de convite de ${c.nome}? Quem tiver os links atuais não conseguirá mais se cadastrar por eles.`)) return;
         try {
             await api("POST", `/admin/contas/${c.id}/convites/revogar`);
-            setAvisoContas({ sev: "success", texto: `Links de ${c.nome} revogados. Um link novo aparece para a pessoa quando ela abrir a Minha equipe.` });
+            setAvisoContas({ sev: "success", texto: `Links de ${c.nome} revogados. Um link novo aparece para a pessoa quando ela abrir Meus licenciados.` });
         } catch (e) {
             setAvisoContas({ sev: "error", texto: e instanceof ErroApi ? e.message : "Não foi possível revogar." });
         }

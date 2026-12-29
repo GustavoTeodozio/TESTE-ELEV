@@ -175,7 +175,7 @@ test.describe("Saque de comissão — Ana (comissão liberada)", () => {
     test.use({ storageState: estadoDe("consultor") });
 
     test("“Sacar comissões” abre o saque com as comissões creditadas; o pedido entra como Comissão", async ({ page }, info) => {
-        await abrirPagina(page, "Minha equipe");
+        await abrirPagina(page, "Meus licenciados");
         await page.getByRole("button", { name: "Sacar comissões" }).click();
         await expect(page.getByRole("heading", { level: 1, name: "Saque agora" })).toBeVisible();
         await expect(page.getByText("Você pode sacar os rendimentos já creditados e as comissões liberadas pela ELEV.")).toBeVisible();

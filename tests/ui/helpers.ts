@@ -1,11 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 
-/** Páginas do investidor (persona padrão dos testes: Ana): todas as do menu padrão, inclusive Minha equipe. */
+/** Páginas do investidor (persona padrão dos testes: Ana): todas as do menu padrão, inclusive Meus licenciados. */
 export const PAGINAS = [
     { id: "overview", menu: "Visão geral" },
     { id: "investimentos", menu: "Meus investimentos" },
     { id: "rentabilidade", menu: "Rentabilidade" },
-    { id: "equipe", menu: "Minha equipe" },
+    { id: "equipe", menu: "Meus licenciados" },
     { id: "simulador", menu: "Simulador" },
     { id: "extratos", menu: "Extratos" },
     { id: "assistente", menu: "Assistente IA" },

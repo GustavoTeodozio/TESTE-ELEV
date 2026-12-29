@@ -3,14 +3,14 @@ import { expect, test } from "@playwright/test";
 import { abrirPagina, alvosPequenos, elementosForaDaTela, textosCortados } from "./helpers";
 import { estadoDe } from "./personas";
 
-/** Rede completa (admin): o mesmo organograma da Minha equipe, com a ELEV no topo (Ana → Bruno → Carla e os investidores). */
+/** Rede completa (admin): o mesmo organograma da Meus licenciados, com a ELEV no topo (Ana → Bruno → Carla e os investidores). */
 test.describe("Rede completa (admin)", () => {
     test.use({ storageState: estadoDe("admin") });
 
     test("árvore como a do usuário: ELEV no topo, cada um embaixo de quem o indicou; nome abre os números; busca acha investidor", async ({ page }, info) => {
         await abrirPagina(page, "Rede completa");
         const arvore = page.getByRole("tree", { name: "Rede completa" });
-        // o mesmo organograma da Minha equipe, com a ELEV como raiz
+        // o mesmo organograma da Meus licenciados, com a ELEV como raiz
         await expect(page.locator(".elev-org.tem-raiz .elev-rede-raiz")).toContainText("ELEV");
         await page.getByRole("button", { name: "Expandir tudo" }).click();
 

@@ -16,7 +16,7 @@ export const BottomNav = ({ page, onChange, usuario, onSair }: { page: PageId; o
     const itens = menuDoPerfil(usuario.perfil);
     const grupos = gruposDoMenu(usuario.perfil);
     // admin: as abas são as telas de administração e a área do investidor fica em "Mais", num bloco próprio.
-    // demais perfis: as 4 primeiras páginas (o investidor não tem "Minha equipe": a 4ª aba é a próxima do menu)
+    // demais perfis: as 4 primeiras páginas (o investidor não tem "Meus licenciados": a 4ª aba é a próxima do menu)
     const abas = grupos.length > 1 ? grupos[0].itens.slice(0, 4) : itens.slice(0, 4);
     const extras = itens.filter((i) => !abas.includes(i));
     // os itens "em breve" (ex.: Assistente IA) vão para um bloco próprio no fim, como no menu lateral

@@ -46,7 +46,7 @@ export const MENU: ItemMenu[] = [
     { id: "overview", caminho: "/", icon: "pi pi-home", label: "Visão geral", curto: "Visão geral", perfis: AREA_INVESTIDOR },
     { id: "investimentos", caminho: "/investimentos", icon: "pi pi-wallet", label: "Meus investimentos", curto: "Investimentos", perfis: AREA_INVESTIDOR },
     { id: "rentabilidade", caminho: "/rentabilidade", icon: "pi pi-chart-line", label: "Rentabilidade", curto: "Rentabilidade", perfis: AREA_INVESTIDOR },
-    { id: "equipe", caminho: "/equipe", icon: "pi pi-users", label: "Minha equipe", curto: "Equipe", perfis: ["usuario"] },
+    { id: "equipe", caminho: "/equipe", icon: "pi pi-users", label: "Meus licenciados", curto: "Licenciados", perfis: ["usuario"] },
     { id: "simulador", caminho: "/simulador", icon: "pi pi-calculator", label: "Simulador", curto: "Simulador", perfis: AREA_INVESTIDOR },
     { id: "extratos", caminho: "/extratos", icon: "pi pi-list", label: "Extratos", curto: "Extratos", perfis: AREA_INVESTIDOR },
     { id: "carta", caminho: "/carta-fianca", icon: "pi pi-file-check", label: "Carta fiança", curto: "Carta fiança", perfis: ["usuario"] },

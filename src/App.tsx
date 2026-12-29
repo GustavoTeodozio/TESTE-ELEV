@@ -38,7 +38,7 @@ const titulos: Record<PageId, { title: string; description: string }> = {
     assistente: { title: "Assistente IA", description: "Tire dúvidas sobre sua carteira em linguagem simples." },
     carta: { title: "Carta fiança", description: "Peça a carta fiança de cada aporte e baixe quando ela for emitida." },
     cartas: { title: "Carta fiança", description: "Pedidos dos investidores: anexe o PDF da seguradora para liberar." },
-    equipe: { title: "Minha equipe", description: "Seu link, sua rede e o que você recebe por ela." },
+    equipe: { title: "Meus licenciados", description: "Seu link, sua rede e o que você recebe por ela." },
     cadastros: { title: "Cadastros", description: "Analise quem chegou pelos links, aprove e vincule ao executivo." },
     comissoes: { title: "Comissões", description: "Quanto cada aporte gera para a rede, mês a mês." },
     simulador: { title: "Simulador", description: "Veja quanto um aporte rende em 12 meses." },

@@ -12,7 +12,7 @@ import { estadoDe, SEM_SESSAO } from "./personas";
  *  4. O admin confirma o pagamento; o contrato de Júlia fica Ativo.
  *  5. Ana vê Júlia na rede dela.
  *  6. Júlia indica Kaio pelo próprio link; o admin aprova; Kaio recebe o e-mail, cria a senha e aporta R$ 10.000; o admin confirma.
- *  7. A comissão de Júlia (5% de R$ 10.000 = R$ 500) fica guardada: aviso na Minha equipe e nada para sacar.
+ *  7. A comissão de Júlia (5% de R$ 10.000 = R$ 500) fica guardada: aviso na Meus licenciados e nada para sacar.
  *  8. O admin marca "Comissão liberada" na conta de Júlia; os R$ 500 entram no saque.
  *  9. Júlia pede o saque da comissão e o admin paga; Júlia vê "Pago".
  *
@@ -61,14 +61,14 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
 
         // ---------- 5. Ana vê Júlia na rede ----------
         await test.step("Ana vê Júlia no nível 1 da rede", async () => {
-            await abrirPagina(ana, "Minha equipe");
+            await abrirPagina(ana, "Meus licenciados");
             const julia = ana.getByRole("tree", { name: "Sua rede" }).getByRole("treeitem").filter({ hasText: JULIA.nome }).first();
-            await expect(julia).toContainText("Nível 1");
+            await expect(julia).toContainText("1ª geração");
         });
 
         // ---------- 6. Júlia indica Kaio ----------
         const linkJulia = await test.step("Júlia vê o próprio link e a comissão guardada", async () => {
-            await abrirPagina(page, "Minha equipe");
+            await abrirPagina(page, "Meus licenciados");
             await expect(page.getByText("Suas comissões ficam guardadas")).toBeVisible();
             return page.getByRole("textbox", { name: "Link de indicação" }).inputValue();
         });
@@ -81,9 +81,9 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
         });
         await test.step("Kaio aparece em análise na rede de Júlia", async () => {
             await page.reload();
-            await irPara(page, "Minha equipe");
+            await irPara(page, "Meus licenciados");
             const no = page.getByRole("tree", { name: "Sua rede" }).getByRole("treeitem").filter({ hasText: KAIO.nome }).first();
-            await expect(no).toContainText("Nível 1");
+            await expect(no).toContainText("1ª geração");
             await expect(no).toContainText("Em análise");
         });
         await test.step("admin aprova Kaio, ligado a Júlia", () => aprovar(admin, KAIO, JULIA.nome));
@@ -94,9 +94,9 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
         });
         await test.step("Ana vê Kaio no nível 2, abaixo de Júlia", async () => {
             await ana.reload();
-            await irPara(ana, "Minha equipe");
+            await irPara(ana, "Meus licenciados");
             const no = ana.getByRole("tree", { name: "Sua rede" }).getByRole("treeitem").filter({ hasText: KAIO.nome }).first();
-            await expect(no).toContainText("Nível 2");
+            await expect(no).toContainText("2ª geração");
         });
 
         // ---------- 7. Comissão guardada: nada para sacar ----------
@@ -124,7 +124,7 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
 
         // ---------- 9. Júlia saca a comissão; admin paga ----------
         await test.step("os R$ 500 de comissão (5% de R$ 10.000) entram no saque e o aviso some", async () => {
-            await abrirPagina(page, "Minha equipe");
+            await abrirPagina(page, "Meus licenciados");
             await expect(page.getByText("Suas comissões ficam guardadas")).toHaveCount(0);
             await abrirSaque(page);
             await expect(page.locator(".elev-saque-disponivel")).toContainText("R$ 500,00");
@@ -166,7 +166,7 @@ async function abrirComo(browser: Browser, persona: "admin" | "consultor") {
 }
 
 async function linkDeIndicacao(page: Page) {
-    await abrirPagina(page, "Minha equipe");
+    await abrirPagina(page, "Meus licenciados");
     return page.getByRole("textbox", { name: "Link de indicação" }).inputValue();
 }
 
