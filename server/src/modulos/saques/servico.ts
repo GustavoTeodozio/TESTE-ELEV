@@ -12,10 +12,10 @@ import { validar } from "../../shared/validacao";
 
 /**
  * Regras do saque (decididas em 16/12): mínimo de R$ 100 por pedido, um pedido aberto por vez (pendente ou
- * aprovado), pedido em qualquer dia, pago em até 2 dias úteis, sem taxa por enquanto.
+ * aprovado), pedido em qualquer dia, pago em até 24 horas, sem taxa por enquanto.
  */
 /** Regras do saque (23/12/2026): taxa de R$ 5,00 por saque, descontada do valor; mínimo de R$ 30,00 por pedido. */
-export const REGRAS_SAQUE = { prazoDiasUteis: 2, taxaCentavos: 5_00, minimoCentavos: 30_00 } as const;
+export const REGRAS_SAQUE = { prazoHoras: 24, taxaCentavos: 5_00, minimoCentavos: 30_00 } as const;
 const ABERTOS: StatusSaque[] = ["pendente", "aprovado"];
 
 type AporteSaldo = { principal_centavos: number; data_aporte: string; vencimento: string; prazo_meses: number; taxa_investidor_mes_bps: number };

@@ -17,7 +17,7 @@ const PREVIA: MeuSaque = {
     capitalLiberadoCentavos: 0,
     sacadoCentavos: 0,
     disponivelCentavos: 0,
-    prazoDiasUteis: 2,
+    prazoHoras: 24,
     taxaCentavos: 5_00,
     minimoCentavos: 30_00,
     chavePix: null,
@@ -27,7 +27,7 @@ const PREVIA: MeuSaque = {
 const PASSOS = [
     { titulo: "Você pede o saque", texto: "O valor sai do disponível na hora." },
     { titulo: "O financeiro confere", texto: "O operador financeiro aprova o pagamento." },
-    { titulo: "O dinheiro cai na sua conta", texto: "Você recebe o comprovante no extrato." },
+    { titulo: "O dinheiro cai na sua conta", texto: "Em até 24 horas, por Pix, na chave cadastrada." },
 ];
 
 /**
@@ -169,7 +169,7 @@ export const SaqueAgora = ({ previa }: { previa: boolean }) => {
                 <dl className="elev-saque-resumo">
                     <div>
                         <dt>Prazo para cair</dt>
-                        <dd>até {dados.prazoDiasUteis} dias úteis</dd>
+                        <dd>até {dados.prazoHoras} horas</dd>
                     </div>
                     <div>
                         <dt>Saque mínimo</dt>

@@ -166,7 +166,7 @@ export type MeuSaque = {
     capitalLiberadoCentavos: number;
     sacadoCentavos: number;
     disponivelCentavos: number;
-    prazoDiasUteis: number;
+    prazoHoras: number;
     taxaCentavos: number;
     /** saque mínimo por pedido (R$ 30) */
     minimoCentavos?: number;
