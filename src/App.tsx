@@ -188,7 +188,7 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
 
                     {page === "cartas" && <AdminCartas />}
 
-                    {page === "equipe" && (usuario.perfil === "admin" ? <AdminRede /> : <MinhaEquipe usuario={usuario} />)}
+                    {page === "equipe" && (usuario.perfil === "admin" ? <AdminRede /> : <MinhaEquipe />)}
 
                     {page === "cadastros" && <AdminCadastros usuario={usuario} acao={acaoCadastros} onAcao={setAcaoCadastros} />}
 

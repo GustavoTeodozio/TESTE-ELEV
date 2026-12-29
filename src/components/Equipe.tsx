@@ -8,7 +8,7 @@ import { Message } from "primereact/message";
 import { Skeleton } from "primereact/skeleton";
 import { Tag } from "primereact/tag";
 import { api, dataBr, ErroApi, reais } from "../api/cliente";
-import { type ComissaoConsultor, type LinksConvite, NOME_POSICAO, type NoRede, pctCurto, type Rede, type Usuario } from "../api/tipos";
+import { type ComissaoConsultor, type LinksConvite, NOME_POSICAO, type NoRede, pctCurto, type Rede } from "../api/tipos";
 import { useApi } from "../api/useApi";
 import { iniciais } from "./IconRail";
 import { KpiCard } from "./KpiCard";
@@ -16,7 +16,7 @@ import { Premiacoes } from "./Premiacoes";
 import { rolavel } from "./Tabelas";
 
 /** Tela "Meus licenciados" do investidor (perfil único: toda conta indica), com dados da API (o administrador usa a Rede completa, em paginas/AdminRede). */
-export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
+export const MinhaEquipe = () => {
     const rede = useApi(() => api<Rede>("GET", "/equipe"));
     const comissoes = useApi(() => api<{ itens: ComissaoConsultor[]; totalCicloCentavos: number; liberada: boolean }>("GET", "/equipe/comissoes"));
 
@@ -48,34 +48,17 @@ export const MinhaEquipe = ({ usuario }: { usuario: Usuario }) => {
                     <h2 className="elev-card-title" id="titulo-rede">
                         Minha rede
                     </h2>
-                    <span className="elev-muted elev-card-sub">Quem você indicou e quem eles indicaram</span>
+                    <span className="elev-muted elev-card-sub">Abra cada geração para ver as pessoas</span>
                 </div>
-                <PalcoArvore rotulo="Sua rede">
-                    <div className="elev-rede-raiz">
-                        <Avatar label={iniciais(usuario.nome)} shape="circle" className="elev-avatar-ouro" aria-hidden="true" />
-                        <div>
-                            <div style={{ fontWeight: 600 }}>Você</div>
-                            <div className="elev-muted" style={{ fontSize: 13 }}>
-                                {e ? resumoDaRede(e) : usuario.nome}
-                            </div>
-                        </div>
-                        <span className="elev-ponto-status is-ativo" aria-hidden="true" />
-                    </div>
+                <p className="elev-muted elev-pastas-resumo">{e ? resumoDaRede(e) : ""}</p>
                 {rede.carregando && !rede.dados ? (
                     <Skeleton height="120px" />
                 ) : rede.dados && rede.dados.arvore.length > 0 ? (
-                    <ul className="elev-arvore" role="tree" aria-label="Sua rede">
-                        {rede.dados.arvore.map((no) => (
-                            <NoArvore key={no.id} no={no} />
-                        ))}
-                    </ul>
+                    <PastasDeGeracao arvore={rede.dados.arvore} />
                 ) : (
                     <p className="elev-vazio">Você ainda não tem indicados. Compartilhe seu link de indicação abaixo.</p>
                 )}
-                </PalcoArvore>
-                <LegendaRede>
-                    <span className="elev-muted">Você recebe sobre o rendimento da 1ª, 2ª e 3ª geração de licenciados.</span>
-                </LegendaRede>
+                <p className="elev-muted elev-pastas-nota">Você recebe sobre o rendimento da 1ª, 2ª e 3ª geração de licenciados.</p>
             </section>
 
             <LinksDeConvite />
@@ -105,6 +88,72 @@ const porGeracao = (arvore: NoRede[]) => {
     return total;
 };
 
+type Licenciado = { no: NoRede; indicadoPor: string | null };
+
+/** As pessoas da rede separadas por geração (1ª = quem a pessoa indicou). Sempre mostra ao menos as três que geram comissão. */
+const separarPorGeracao = (arvore: NoRede[]) => {
+    const geracoes: Licenciado[][] = [[], [], []];
+    const juntar = (no: NoRede, indicadoPor: string | null) => {
+        (geracoes[no.nivel - 1] ??= []).push({ no, indicadoPor });
+        no.filhos.forEach((f) => juntar(f, no.nome));
+    };
+    arvore.forEach((no) => juntar(no, null));
+    return geracoes;
+};
+
+/** A rede como pastas: cada geração abre e mostra as pessoas dela, com quem indicou cada uma. */
+const PastasDeGeracao = ({ arvore }: { arvore: NoRede[] }) => {
+    const [abertas, setAbertas] = useState<ReadonlySet<number>>(new Set());
+    const alternar = (g: number) =>
+        setAbertas((atual) => {
+            const novo = new Set(atual);
+            if (!novo.delete(g)) novo.add(g);
+            return novo;
+        });
+    return (
+        <ul className="elev-pastas" aria-label="Seus licenciados por geração">
+            {separarPorGeracao(arvore).map((pessoas, i) => {
+                const g = i + 1;
+                const aberta = abertas.has(g);
+                const emAnalise = pessoas.filter((p) => p.no.status === "em_analise").length;
+                const contagem = [plural(pessoas.length - emAnalise, "pessoa", "pessoas"), emAnalise ? `${emAnalise} em análise` : null].filter(Boolean).join(" · ");
+                return (
+                    <li key={g} className={`elev-pasta${aberta ? " is-aberta" : ""}`}>
+                        <button type="button" className="elev-pasta-botao" aria-expanded={aberta} aria-controls={aberta ? `geracao-${g}` : undefined} onClick={() => alternar(g)}>
+                            <i className={`pi ${aberta ? "pi-folder-open" : "pi-folder"} elev-pasta-icone`} aria-hidden="true" />
+                            <span className="elev-pasta-nome">{g}ª geração</span>
+                            <span className="elev-muted elev-pasta-qtd">{contagem}</span>
+                            <i className={`pi ${aberta ? "pi-chevron-down" : "pi-chevron-right"}`} aria-hidden="true" />
+                        </button>
+                        {aberta && (
+                            <div id={`geracao-${g}`} className="elev-pasta-dentro">
+                                {pessoas.length ? (
+                                    <ul aria-label={`Pessoas da ${g}ª geração`}>
+                                        {pessoas.map(({ no, indicadoPor }) => (
+                                            <li key={no.id} className="elev-pasta-pessoa">
+                                                <Avatar label={iniciais(no.nome)} shape="circle" className="elev-no-avatar" aria-hidden="true" />
+                                                <span className="elev-pasta-pessoa-texto">
+                                                    <strong>{no.nome}</strong>
+                                                    <span className="elev-muted">
+                                                        {[`indicado por ${indicadoPor ?? "você"}`, no.indicacoesDiretas ? plural(no.indicacoesDiretas, "indicado", "indicados") : null].filter(Boolean).join(" · ")}
+                                                    </span>
+                                                </span>
+                                                <Tag value={STATUS_NO[no.status].rotulo} severity={STATUS_NO[no.status].tag} />
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="elev-muted elev-pasta-vazia">Ninguém nesta geração ainda.</p>
+                                )}
+                            </div>
+                        )}
+                    </li>
+                );
+            })}
+        </ul>
+    );
+};
+
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
 
 /** "5 pessoas · 1 em análise" (só o que existe). */
@@ -124,7 +173,7 @@ const STATUS_NO: Record<NoRede["status"], { rotulo: string; tag: "success" | "wa
 
 /**
  * Controle da árvore pelo administrador (Rede completa): quem está aberto (busca, "Expandir tudo"),
- * quem está escolhido (painel de detalhes) e uma linha extra por pessoa. Sem ele, cada nó abre e fecha sozinho.
+ * quem está escolhido (painel de detalhes) e uma linha extra por pessoa.
  */
 export type ControleArvore = {
     aberto: (no: NoRede) => boolean;
@@ -134,15 +183,14 @@ export type ControleArvore = {
     extra?: (no: NoRede) => string | null;
 };
 
-/** Pessoa da rede no organograma (o mesmo para o investidor e para o administrador). */
-export const NoArvore = ({ no, controle }: { no: NoRede; controle?: ControleArvore }) => {
-    const [abertoLocal, setAbertoLocal] = useState(no.nivel === 1);
+/** Pessoa da rede no organograma da Rede completa (administrador). */
+export const NoArvore = ({ no, controle }: { no: NoRede; controle: ControleArvore }) => {
     const temFilhos = no.filhos.length > 0;
-    const aberto = controle ? controle.aberto(no) : abertoLocal;
-    const alternar = () => (controle ? controle.alternar(no) : setAbertoLocal((v) => !v));
+    const aberto = controle.aberto(no);
+    const alternar = () => controle.alternar(no);
     const st = STATUS_NO[no.status];
-    const escolhido = controle?.selecionado === no.id;
-    const linha = [temFilhos ? plural(no.indicacoesDiretas, "indicado", "indicados") : null, controle?.extra?.(no) ?? null].filter(Boolean).join(" · ");
+    const escolhido = controle.selecionado === no.id;
+    const linha = [temFilhos ? plural(no.indicacoesDiretas, "indicado", "indicados") : null, controle.extra?.(no) ?? null].filter(Boolean).join(" · ");
     return (
         <li role="treeitem" aria-expanded={temFilhos ? aberto : undefined} aria-level={no.nivel} aria-selected={escolhido}>
             <div className={`elev-no ${st.classe}${escolhido ? " is-selecionado" : ""}`}>
@@ -154,15 +202,11 @@ export const NoArvore = ({ no, controle }: { no: NoRede; controle?: ControleArvo
                     <span className="elev-no-folha" aria-hidden="true" />
                 )}
                 <Avatar label={iniciais(no.nome)} shape="circle" className="elev-no-avatar" aria-hidden="true" />
-                {controle ? (
-                    <button type="button" className="elev-no-nome elev-no-escolher" aria-pressed={escolhido} onClick={() => controle.selecionar(no.id)}>
-                        {no.nome}
-                    </button>
-                ) : (
-                    <span className="elev-no-nome">{no.nome}</span>
-                )}
+                <button type="button" className="elev-no-nome elev-no-escolher" aria-pressed={escolhido} onClick={() => controle.selecionar(no.id)}>
+                    {no.nome}
+                </button>
                 <span className="elev-no-meta">
-                    <Tag value={no.perfil === "admin" ? "Admin" : controle ? `Nível ${no.nivel}` : `${no.nivel}ª geração`} severity="secondary" />
+                    <Tag value={no.perfil === "admin" ? "Admin" : `Nível ${no.nivel}`} severity="secondary" />
                     <Tag value={st.rotulo} severity={st.tag} />
                 </span>
                 {linha && <span className="elev-muted elev-no-qtd">{linha}</span>}
@@ -186,7 +230,7 @@ const ZOOM_MAX = 1.5;
 /**
  * Área do organograma: a árvore se abre para os dois lados embaixo de cada pessoa e pode ficar mais larga que a tela.
  * Ela rola de lado dentro desta área (arrastando com o mouse, com o dedo ou com as setas do teclado), com zoom e
- * "ajustar à tela". Ao abrir, a ELEV (ou "Você") fica centralizada.
+ * "ajustar à tela". Ao abrir, a ELEV fica centralizada.
  */
 export const PalcoArvore = ({ children, rotulo }: { children: ReactNode; rotulo: string }) => {
     const palco = useRef<HTMLDivElement>(null);
@@ -194,7 +238,7 @@ export const PalcoArvore = ({ children, rotulo }: { children: ReactNode; rotulo:
     const [zoom, setZoom] = useState(1);
     const arraste = useRef<{ x: number; y: number; esq: number; topo: number; moveu: boolean } | null>(null);
 
-    // enquanto a pessoa não mexe na árvore, a raiz (ELEV ou "Você") fica no meio da área, mesmo quando a árvore
+    // enquanto a pessoa não mexe na árvore, a raiz (ELEV) fica no meio da área, mesmo quando a árvore
     // muda de largura (dados chegando, "Expandir tudo", busca). Depois que ela arrasta ou usa o zoom, a vista é dela.
     const mexeu = useRef(false);
     const centrarNaRaiz = () => {

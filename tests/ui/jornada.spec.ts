@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { emailPara, senhaDoEmail } from "./emails";
-import { abrirPagina, cadastrarChavePix, irPara } from "./helpers";
+import { abrirGeracao, abrirPagina, cadastrarChavePix, irPara } from "./helpers";
 import { estadoDe, SEM_SESSAO } from "./personas";
 
 /**
@@ -62,8 +62,8 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
         // ---------- 5. Ana vê Júlia na rede ----------
         await test.step("Ana vê Júlia no nível 1 da rede", async () => {
             await abrirPagina(ana, "Meus licenciados");
-            const julia = ana.getByRole("tree", { name: "Sua rede" }).getByRole("treeitem").filter({ hasText: JULIA.nome }).first();
-            await expect(julia).toContainText("1ª geração");
+            const julia = (await abrirGeracao(ana, 1)).getByRole("listitem").filter({ hasText: JULIA.nome });
+            await expect(julia).toBeVisible();
         });
 
         // ---------- 6. Júlia indica Kaio ----------
@@ -82,8 +82,8 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
         await test.step("Kaio aparece em análise na rede de Júlia", async () => {
             await page.reload();
             await irPara(page, "Meus licenciados");
-            const no = page.getByRole("tree", { name: "Sua rede" }).getByRole("treeitem").filter({ hasText: KAIO.nome }).first();
-            await expect(no).toContainText("1ª geração");
+            const no = (await abrirGeracao(page, 1)).getByRole("listitem").filter({ hasText: KAIO.nome });
+            await expect(no).toBeVisible();
             await expect(no).toContainText("Em análise");
         });
         await test.step("admin aprova Kaio, ligado a Júlia", () => aprovar(admin, KAIO, JULIA.nome));
@@ -95,8 +95,8 @@ test.describe("Jornada completa: cadastro, aporte, indicação, comissão e saqu
         await test.step("Ana vê Kaio no nível 2, abaixo de Júlia", async () => {
             await ana.reload();
             await irPara(ana, "Meus licenciados");
-            const no = ana.getByRole("tree", { name: "Sua rede" }).getByRole("treeitem").filter({ hasText: KAIO.nome }).first();
-            await expect(no).toContainText("2ª geração");
+            const no = (await abrirGeracao(ana, 2)).getByRole("listitem").filter({ hasText: KAIO.nome });
+            await expect(no).toBeVisible();
         });
 
         // ---------- 7. Comissão guardada: nada para sacar ----------

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { alvosPequenos, elementosForaDaTela, menu } from "./helpers";
+import { abrirGeracao, alvosPequenos, elementosForaDaTela, menu } from "./helpers";
 import { estadoDe, SEM_SESSAO } from "./personas";
 import { emailPara, senhaDoEmail } from "./emails";
 
@@ -199,26 +199,19 @@ test.describe("Ana (A) e Bruno (B), que já indicam", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Meus licenciados" }),
     ).toBeVisible();
-    const arvore = page.getByRole("tree", { name: "Sua rede" });
-    const bruno = arvore
-      .getByRole("treeitem")
-      .filter({ hasText: "Bruno Barreto" })
-      .first();
-    await expect(bruno).toContainText("1ª geração");
-    const carla = arvore
-      .getByRole("treeitem")
-      .filter({ hasText: "Carla Campos" })
-      .first();
-    await expect(carla).toContainText("2ª geração");
-    // fecha e abre a subárvore de Bruno
-    await page
-      .getByRole("button", { name: "Fechar indicados de Bruno Barreto" })
-      .click();
-    await expect(arvore).not.toContainText("Carla Campos");
-    await page
-      .getByRole("button", { name: "Abrir indicados de Bruno Barreto" })
-      .click();
-    await expect(arvore).toContainText("Carla Campos");
+    // as pastas começam fechadas; cada uma mostra as pessoas da geração e quem as indicou
+    await expect(page.getByText("Bruno Barreto")).toHaveCount(0);
+    const primeira = await abrirGeracao(page, 1);
+    await expect(primeira.getByRole("listitem").filter({ hasText: "Bruno Barreto" })).toContainText("indicado por você");
+    await expect(primeira).not.toContainText("Carla Campos");
+    const segunda = await abrirGeracao(page, 2);
+    await expect(segunda.getByRole("listitem").filter({ hasText: "Carla Campos" })).toContainText("indicado por Bruno Barreto");
+    const terceira = await abrirGeracao(page, 3);
+    await expect(terceira.getByRole("listitem").filter({ hasText: "Igor" })).toContainText("indicado por Carla Campos");
+    await page.getByRole("button", { name: /^2ª geração/ }).click();
+    await expect(segunda).toHaveCount(0);
+    await abrirGeracao(page, 2);
+    const rede = page.getByRole("list", { name: "Seus licenciados por geração" });
 
     // um link só, e a comissão de Ana já está liberada (ela era consultora)
     await expect(
@@ -242,7 +235,7 @@ test.describe("Ana (A) e Bruno (B), que já indicam", () => {
       );
     }
     // rede mostra só nome, nível e status: nada de CPF ou e-mail
-    await expect(arvore).not.toContainText("@");
+    await expect(rede).not.toContainText("@");
     expect(await axe(page)).toEqual([]);
     await page.screenshot({
       path: `test-results/telas/${info.project.name}/minha-equipe.png`,
@@ -254,11 +247,8 @@ test.describe("Ana (A) e Bruno (B), que já indicam", () => {
     test.use({ storageState: estadoDe("consultorB") });
     test("para B, C é nível 1 e A não aparece", async ({ page }) => {
       await page.goto("/equipe");
-      const arvore = page.getByRole("tree", { name: "Sua rede" });
-      await expect(
-        arvore.getByRole("treeitem").filter({ hasText: "Carla Campos" }),
-      ).toContainText("1ª geração");
-      await expect(arvore).not.toContainText("Ana Albuquerque");
+      await expect((await abrirGeracao(page, 1)).getByRole("listitem").filter({ hasText: "Carla Campos" })).toBeVisible();
+      await expect(page.getByRole("list", { name: "Seus licenciados por geração" })).not.toContainText("Ana Albuquerque");
     });
 
     test("links mostram a validade; gerar novo link invalida o anterior", async ({

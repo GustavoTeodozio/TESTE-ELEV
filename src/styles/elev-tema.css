@@ -3169,7 +3169,7 @@ a.p-button.elev-envio-link {
 
 
 /* ======================================================================
-   Árvore da rede (Minha equipe e Rede completa) como organograma (pedido de 19/12/2026):
+   Árvore da rede (Rede completa do admin) como organograma (pedido de 19/12/2026):
    a ELEV (ou "Você") no topo e, embaixo de cada pessoa, quem ela indicou, abrindo para os dois lados,
    tudo ligado por linhas douradas. A árvore pode ficar mais larga que a tela: ela rola de lado dentro
    da área .elev-org-palco (arrastar, setas, zoom e "ajustar à tela", em PalcoArvore no Equipe.tsx).
@@ -3593,5 +3593,113 @@ a.p-button.elev-envio-link {
     .elev-sonho-cheio,
     .elev-sonho-pct {
         transition: none;
+    }
+}
+
+/* Meus licenciados: uma pasta por geração */
+.elev-pastas-resumo {
+    margin: 0 0 14px;
+}
+.elev-pastas-nota {
+    margin: 16px 0 0;
+    font-size: 13px;
+}
+.elev-pastas,
+.elev-pasta-dentro ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.elev-pasta {
+    border: 1px solid var(--elev-border);
+    border-radius: 14px;
+    background: var(--elev-card-2);
+    overflow: hidden;
+}
+.elev-pasta.is-aberta {
+    border-color: rgba(250, 210, 106, 0.45);
+}
+.elev-pasta-botao {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 60px;
+    padding: 10px 16px;
+    border: 0;
+    background: none;
+    color: var(--elev-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.elev-pasta-botao:hover {
+    background: rgba(250, 210, 106, 0.06);
+}
+.elev-pasta-botao:focus-visible {
+    outline: 2px solid var(--elev-green);
+    outline-offset: -3px;
+    border-radius: 14px;
+}
+.elev-pasta-icone {
+    color: var(--elev-gold);
+    font-size: 22px;
+}
+.elev-pasta-nome {
+    white-space: nowrap;
+    font-weight: 600;
+}
+.elev-pasta-qtd {
+    margin-left: auto;
+    font-size: 13px;
+    text-align: right;
+}
+.elev-pasta-dentro {
+    padding: 4px 16px 14px 28px;
+}
+.elev-pasta-dentro ul {
+    gap: 0;
+    padding-left: 18px;
+    border-left: 2px solid rgba(250, 210, 106, 0.35);
+}
+.elev-pasta-pessoa {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+}
+.elev-pasta-pessoa + .elev-pasta-pessoa {
+    border-top: 1px solid var(--elev-border-soft);
+}
+.elev-pasta-pessoa .p-avatar {
+    flex: none;
+    border: 1px solid rgba(250, 210, 106, 0.4);
+    background: var(--elev-gold-bg);
+    color: var(--elev-gold);
+    font-weight: 700;
+}
+.elev-pasta-pessoa .p-tag {
+    flex: none;
+}
+.elev-pasta-pessoa-texto {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.elev-pasta-pessoa-texto .elev-muted {
+    font-size: 13px;
+}
+.elev-pasta-vazia {
+    margin: 6px 0;
+}
+@media (max-width: 760px) {
+    .elev-pasta-dentro {
+        padding: 4px 12px 12px;
+    }
+    .elev-pasta-dentro ul {
+        padding-left: 12px;
     }
 }

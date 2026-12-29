@@ -108,3 +108,10 @@ export const cadastrarChavePix = async (page: Page, tipo: string, chave: string,
     await dialogo.getByRole("button", { name: "Salvar chave" }).click();
     await expect(dialogo).toBeHidden();
 };
+
+/** Meus licenciados: abre a pasta de uma geração (se estiver fechada) e devolve a lista de pessoas dela. */
+export const abrirGeracao = async (page: Page, g: number) => {
+    const pasta = page.getByRole("button", { name: new RegExp(`^${g}ª geração`) });
+    if ((await pasta.getAttribute("aria-expanded")) === "false") await pasta.click();
+    return page.getByRole("list", { name: `Pessoas da ${g}ª geração` });
+};
