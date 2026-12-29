@@ -7,8 +7,9 @@ import { Sino } from "./Sino";
 /**
  * Cabeçalho da página. Com `saudacao` (Visão geral), o nome da página vira a linha dourada de cima
  * e a saudação aparece grande, como no design; o título da página continua sendo o h1.
+ * `progresso` (a barra do sonho) entra logo abaixo da saudação.
  */
-export const PageHeader = ({ eyebrow, title, description, saudacao, acoes }: { eyebrow: string; title: string; description: string; saudacao?: string; acoes?: ReactNode }) => (
+export const PageHeader = ({ eyebrow, title, description, saudacao, progresso, acoes }: { eyebrow: string; title: string; description: string; saudacao?: string; progresso?: ReactNode; acoes?: ReactNode }) => (
     <header className="elev-header">
         {/* celular: barra de topo fixa, como em app nativo (logo à esquerda, notificações à direita) */}
         <div className="elev-appbar">
@@ -20,6 +21,7 @@ export const PageHeader = ({ eyebrow, title, description, saudacao, acoes }: { e
                 <>
                     <h1 className="elev-h1-eyebrow">{title}</h1>
                     <p className="elev-titulo elev-saudacao">{saudacao}</p>
+                    {progresso}
                 </>
             ) : (
                 <>

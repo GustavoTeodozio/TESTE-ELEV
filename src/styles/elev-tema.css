@@ -3475,3 +3475,123 @@ a.p-button.elev-envio-link {
     align-items: center;
     gap: 0.25rem;
 }
+
+/* Visão geral: barra "Seu sonho está chegando" (cresce com as indicações) */
+.elev-sonho {
+    width: min(100%, 440px);
+    min-height: 66px;
+    margin: 8px 0 4px;
+}
+.elev-sonho-trilho {
+    position: relative;
+    height: 30px;
+    border: 2px solid var(--elev-neon);
+    border-radius: 999px;
+    background: rgba(var(--elev-green-rgb), 0.05);
+    box-shadow: 0 0 14px rgba(var(--elev-green-rgb), 0.28);
+}
+/* fios de luz em cima e embaixo da barra */
+.elev-sonho-trilho::before,
+.elev-sonho-trilho::after {
+    content: "";
+    position: absolute;
+    left: 18%;
+    right: 18%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--elev-neon), transparent);
+}
+.elev-sonho-trilho::before {
+    top: -8px;
+}
+.elev-sonho-trilho::after {
+    bottom: -8px;
+}
+.elev-sonho-cheio {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 999px 0 0 999px;
+    background: linear-gradient(90deg, rgba(var(--elev-green-rgb), 0.12), var(--elev-neon));
+    transition: width 1.2s ease-out;
+}
+.elev-sonho-cheio[style*="100%"] {
+    border-radius: 999px;
+}
+.elev-sonho-pct {
+    position: absolute;
+    top: 50%;
+    padding-left: 10px;
+    transform: translateY(-50%);
+    color: var(--elev-neon);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    transition: left 1.2s ease-out;
+}
+.elev-sonho-pct.is-dentro {
+    right: 20%;
+    color: var(--elev-on-neon);
+}
+.elev-sonho-rodape {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 16px;
+    margin-top: 10px;
+    font-size: 13px;
+}
+.elev-sonho-rodape p {
+    margin: 0;
+}
+.elev-sonho-rodape button {
+    min-height: 44px;
+}
+.elev-sonho.is-pergunta {
+    width: min(100%, 720px);
+}
+.elev-sonho-pergunta {
+    margin: 0 0 10px;
+    font-weight: 600;
+}
+.elev-sonho-opcoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.elev-sonho-opcao {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid rgba(var(--elev-green-rgb), 0.5);
+    border-radius: 999px;
+    background: rgba(var(--elev-green-rgb), 0.05);
+    color: var(--elev-text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.elev-sonho-opcao .pi {
+    color: var(--elev-neon);
+}
+.elev-sonho-opcao:hover,
+.elev-sonho-opcao[aria-pressed="true"] {
+    border-color: var(--elev-neon);
+    background: rgba(var(--elev-green-rgb), 0.14);
+}
+.elev-sonho-opcao:focus-visible {
+    outline: 2px solid var(--elev-green);
+    outline-offset: 2px;
+}
+.elev-sonho-opcao:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+    .elev-sonho-cheio,
+    .elev-sonho-pct {
+        transition: none;
+    }
+}

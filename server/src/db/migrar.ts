@@ -20,6 +20,7 @@ import * as m0017 from "./migracoes/0017_bonus_niveis";
 import * as m0018 from "./migracoes/0018_chave_pix_e_taxa_saque";
 import * as m0019 from "./migracoes/0019_cartas_fianca";
 import * as m0020 from "./migracoes/0020_pedido_documento";
+import * as m0021 from "./migracoes/0021_sonho";
 
 /**
  * Lista explícita das migrações, em ordem. Para criar uma nova: adicione o arquivo
@@ -47,6 +48,7 @@ const migracoes: Record<string, Migration> = {
     "0018_chave_pix_e_taxa_saque": m0018,
     "0019_cartas_fianca": m0019,
     "0020_pedido_documento": m0020,
+    "0021_sonho": m0021,
 };
 
 export const migrarParaUltima = async (db: Db): Promise<string[]> => {

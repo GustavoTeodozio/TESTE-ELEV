@@ -13,6 +13,7 @@ import { PageHeader } from "./components/PageHeader";
 import { PatrimonioChart } from "./components/PatrimonioChart";
 import { Simulador } from "./components/Simulador";
 import { BotaoBaixarExtrato, Extrato } from "./components/Extrato";
+import { BarraSonho } from "./components/BarraSonho";
 import { SaqueAgora } from "./components/SaqueAgora";
 import { PeriodToolbar } from "./components/Toolbar";
 import { mesesDisponiveis, Rentabilidade, SeletorMes } from "./components/RentabilidadeMes";
@@ -127,7 +128,8 @@ export default function App({ usuario, onSair }: { usuario: Usuario; onSair: () 
                         }
                         {...titulos[page]}
                         {...(page === "equipe" && usuario.perfil === "admin" ? { title: "Rede completa", description: "Todas as contas e quem indicou quem." } : {})}
-                        saudacao={page === "overview" ? `Olá, ${usuario.nome.split(/\s+/)[0]}. Seu patrimônio está crescendo.` : undefined}
+                        saudacao={page === "overview" ? `Olá, ${usuario.nome.split(/\s+/)[0]}. Seu sonho está chegando.` : undefined}
+                        progresso={page === "overview" ? <BarraSonho /> : undefined}
                     />
                     {usuario.perfil === "usuario" && <AvisoDocumento />}
                     {usuario.perfil === "admin" && PAGINAS_INVESTIDOR.includes(page) && (

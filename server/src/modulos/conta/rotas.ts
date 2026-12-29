@@ -4,6 +4,7 @@ import { lerFormulario } from "../../shared/multipart";
 import { exigir, usuarioDe } from "../auth/guardas";
 import { meuPedidoDocumento, reenviarDocumento } from "../documentos/reenvio";
 import { desconectarAparelho, meusDados, minhaConta, pedirAoTitular, salvarNotificacoes, salvarPerfil, trocarChavePix, trocarSenha } from "./servico";
+import { escolherSonho, meuSonho } from "./sonho";
 
 /** Configurações da própria conta: qualquer pessoa logada, sobre os próprios dados. */
 export const rotasConta = (app: FastifyInstance, ctx: Contexto) => {
@@ -19,6 +20,9 @@ export const rotasConta = (app: FastifyInstance, ctx: Contexto) => {
         const { arquivo } = await lerFormulario(req);
         return reenviarDocumento(ctx, usuarioDe(req), arquivo);
     });
+    // "Seu sonho está chegando" (Visão geral): a pergunta e a barra
+    app.get("/api/conta/sonho", logado, async (req) => meuSonho(ctx, usuarioDe(req)));
+    app.patch("/api/conta/sonho", logado, async (req) => escolherSonho(ctx, usuarioDe(req), req.body));
     app.patch("/api/conta/pix", logado, async (req) => trocarChavePix(ctx, usuarioDe(req), req.body));
     app.patch("/api/conta/notificacoes", logado, async (req) => salvarNotificacoes(ctx, usuarioDe(req), req.body));
     app.get("/api/conta/dados", logado, async (req, res) => {

@@ -11,6 +11,8 @@ import type { TipoChavePix } from "../shared/pix";
 
 /** "usuario": toda conta que não é administrador (investe e indica; na tela, "Investidor"). "consultor" só existiu até a migração 0012. */
 export type Perfil = "admin" | "usuario";
+/** O que a pessoa quer conquistar (pergunta da Visão geral). */
+export type Sonho = "carro" | "moto" | "imovel" | "patrimonio";
 export type StatusConta = "ativo" | "inativo";
 export type TipoConvite = "consultor" | "investidor";
 export type StatusSolicitacao = "pendente" | "aprovada" | "recusada";
@@ -50,6 +52,8 @@ export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimen
     documento_id: string | null;
     /** o admin pediu para a pessoa anexar o documento de novo (null: nada pedido) */
     documento_pedido_em: string | null;
+    /** o sonho escolhido na Visão geral (migração 0021); null = ainda não respondeu */
+    sonho: Sonho | null;
     origem: "manual" | "convite" | "inicial";
     criado_em: string;
     atualizado_em: string;
