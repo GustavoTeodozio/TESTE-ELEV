@@ -3,7 +3,7 @@
  * Mudou o texto? Atualize AVISO_PRIVACIDADE_VERSAO aqui e em server/src/modulos/cadastros/dados-pessoais.ts:
  * cada consentimento guarda a versão aceita.
  */
-export const AVISO_PRIVACIDADE_VERSAO = "2026-12-09";
+export const AVISO_PRIVACIDADE_VERSAO = "2026-12-30";
 
 /** Canal do encarregado de dados (DPO). Preencha antes de publicar. */
 const CANAL_ENCARREGADO: string | null = null;
@@ -24,6 +24,7 @@ export const PaginaPrivacidade = () => (
                 <li>Nome completo, CPF, e-mail e data de nascimento;</li>
                 <li>Endereço completo, com cidade, UF e CEP;</li>
                 <li>Uma foto ou PDF do seu documento de identificação com foto;</li>
+                <li>O seu sonho e o valor dele, se você quiser informar;</li>
                 <li>Data, hora, endereço IP e navegador no momento do aceite deste aviso (para comprovar o consentimento).</li>
             </ul>
 
@@ -31,6 +32,7 @@ export const PaginaPrivacidade = () => (
             <ul>
                 <li>Confirmar a sua identidade e analisar o seu cadastro, inclusive para prevenir fraudes;</li>
                 <li>Criar e administrar a sua conta e registrar quem indicou você;</li>
+                <li>Mostrar na sua conta quanto falta para o seu sonho, se você informou um;</li>
                 <li>Cumprir obrigações legais e regulatórias aplicáveis.</li>
             </ul>
             <p>Não vendemos seus dados e não os usamos para publicidade.</p>

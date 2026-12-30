@@ -10,6 +10,7 @@ import { consumirLimite, DIA, HORA } from "../../shared/limites";
 import { novoId } from "../../shared/ids";
 import { agoraIso } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
+import { EsquemaSonho } from "../conta/sonho";
 import { contaExistente, enviarAcessoPorEmail, gerarLinkSenha } from "../contas/servico";
 import { garantirConvites, validarConvite } from "../convites/servico";
 import { guardarDocumento } from "../documentos/servico";
@@ -35,6 +36,16 @@ const EsquemaQuemIndicou = z.object({
         .transform((v) => (v ? v : null)),
 });
 
+/** "Qual é o seu sonho?" é opcional no cadastro; quem escolhe um sonho informa também o valor (os campos chegam como texto). */
+const SONHO_INFORMADO = {
+    sonho: EsquemaSonho.shape.sonho,
+    sonhoValorCentavos: z.string({ error: "Informe o valor do seu sonho." }).trim().min(1, "Informe o valor do seu sonho.").transform(Number).pipe(EsquemaSonho.shape.valorCentavos),
+};
+const SEM_SONHO = {
+    sonho: z.unknown().optional().transform(() => null),
+    sonhoValorCentavos: z.unknown().optional().transform(() => null),
+};
+
 const LIMITE_EXCEDIDO = "Recebemos muitos cadastros deste endereço ou deste link hoje. Tente de novo amanhã ou fale com quem te convidou.";
 
 /** Limite de envios do formulário (com ou sem erro), checado antes de ler o arquivo. */
@@ -58,7 +69,10 @@ export const enviarCadastroPorConvite = async (
 ) => {
     const convite = await validarConvite(ctx.db, codigo);
     const { dados, documento } = validarFormularioComDocumento(
-        () => validar(EsquemaDadosPessoais.extend(EsquemaConsentimentoTitular.shape).extend(EsquemaQuemIndicou.shape), campos),
+        () => {
+            const esquema = EsquemaDadosPessoais.extend(EsquemaConsentimentoTitular.shape).extend(EsquemaQuemIndicou.shape);
+            return campos.sonho ? validar(esquema.extend(SONHO_INFORMADO), campos) : validar(esquema.extend(SEM_SONHO), campos);
+        },
         arquivo,
     );
     // no link de uma pessoa o indicador já vem do convite: o campo nem aparece e é ignorado
@@ -117,6 +131,8 @@ export const enviarCadastroPorConvite = async (
                     convite_geral_id: convite.origem === "geral" ? convite.id : null,
                     indicador_id: convite.indicador_id, // quem convidou vem do convite, nunca do formulário (link geral: o admin dono do link)
                     quem_indicou: quemIndicou,
+                    sonho: dados.sonho,
+                    sonho_valor_centavos: dados.sonhoValorCentavos,
                     perfil_solicitado: "usuario", // perfil único: o cadastro não pergunta mais "investir ou ser consultor"
                     ...paraColunas(dados),
                     cpf: dados.cpf,
@@ -271,6 +287,8 @@ export const aprovarSolicitacao = async (ctx: Contexto, ator: UsuarioSessao, sol
                     indicador_id: indicadorId,
                     senha_hash: null,
                     documento_id: sol.documento_id,
+                    sonho: sol.sonho,
+                    sonho_valor_centavos: sol.sonho_valor_centavos,
                     origem: "convite",
                     criado_em: agora,
                     atualizado_em: agora,

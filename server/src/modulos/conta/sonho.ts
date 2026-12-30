@@ -1,26 +1,34 @@
 import { z } from "zod";
 import type { Contexto, UsuarioSessao } from "../../contexto";
-import type { Sonho } from "../../db/tipos";
 import { agoraIso } from "../../shared/tempo";
 import { validar } from "../../shared/validacao";
 
-/** Quantas pessoas indicadas direto, com a conta ativa, enchem a barra de cada sonho (valores provisórios, 29/12/2026). */
-export const META_DO_SONHO: Record<Sonho, number> = { moto: 10, carro: 20, patrimonio: 20, imovel: 50 };
+/** Valor do sonho: o teto cabe no inteiro do Postgres (em centavos). */
+const MINIMO_CENTAVOS = 1_000_00;
+const MAXIMO_CENTAVOS = 20_000_000_00;
 
-const EsquemaSonho = z.object({ sonho: z.enum(["carro", "moto", "imovel", "patrimonio"], { error: "Escolha um dos sonhos." }) });
+export const EsquemaSonho = z.object({
+    sonho: z.enum(["carro", "moto", "imovel", "patrimonio"], { error: "Escolha um dos sonhos." }),
+    valorCentavos: z
+        .number({ error: "Informe o valor do seu sonho." })
+        .int("Valor inválido.")
+        .min(MINIMO_CENTAVOS, "O valor mínimo é de R$ 1.000,00.")
+        .max(MAXIMO_CENTAVOS, "O valor máximo é de R$ 20 milhões."),
+});
 
-/** O sonho da pessoa e quanto falta para ele. O admin não tem link de indicação: fica sempre em zero. */
+/** O sonho da pessoa e quanto do valor dele ela já aportou (só aportes com pagamento confirmado, como em "Capital investido"). */
 export const meuSonho = async (ctx: Contexto, eu: UsuarioSessao) => {
-    const { sonho } = await ctx.db.selectFrom("usuarios").select("sonho").where("id", "=", eu.id).executeTakeFirstOrThrow();
-    if (!sonho) return { sonho: null, indicados: 0, meta: 0, pct: 0 };
-    const contas = eu.perfil === "admin" ? [] : await ctx.db.selectFrom("usuarios").select("id").where("indicador_id", "=", eu.id).where("perfil", "=", "usuario").where("status", "=", "ativo").execute();
-    const meta = META_DO_SONHO[sonho];
-    // para baixo: 100% só com a meta completa
-    return { sonho, indicados: contas.length, meta, pct: Math.min(100, Math.floor((contas.length / meta) * 100)) };
+    const u = await ctx.db.selectFrom("usuarios").select(["sonho", "sonho_valor_centavos"]).where("id", "=", eu.id).executeTakeFirstOrThrow();
+    const aportes = await ctx.db.selectFrom("aportes_simulados").select("principal_centavos").where("investidor_id", "=", eu.id).where("status", "=", "ativo").execute();
+    const aportadoCentavos = aportes.reduce((s, a) => s + a.principal_centavos, 0);
+    const valorCentavos = u.sonho_valor_centavos;
+    // uma casa decimal, para baixo: 100% só com o valor completo
+    const pct = valorCentavos ? Math.min(100, Math.floor((aportadoCentavos * 1000) / valorCentavos) / 10) : 0;
+    return { sonho: u.sonho, valorCentavos, aportadoCentavos, pct };
 };
 
 export const escolherSonho = async (ctx: Contexto, eu: UsuarioSessao, corpo: unknown) => {
-    const { sonho } = validar(EsquemaSonho, corpo);
-    await ctx.db.updateTable("usuarios").set({ sonho, atualizado_em: agoraIso() }).where("id", "=", eu.id).execute();
+    const { sonho, valorCentavos } = validar(EsquemaSonho, corpo);
+    await ctx.db.updateTable("usuarios").set({ sonho, sonho_valor_centavos: valorCentavos, atualizado_em: agoraIso() }).where("id", "=", eu.id).execute();
     return meuSonho(ctx, eu);
 };

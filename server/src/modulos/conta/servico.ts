@@ -251,6 +251,7 @@ export const meusDados = async (ctx: Contexto, eu: UsuarioSessao) => {
             endereco: { cep: u.cep, logradouro: u.logradouro, numero: u.numero, complemento: u.complemento, bairro: u.bairro, cidade: u.cidade, uf: u.uf },
             perfil: u.perfil,
             sonho: u.sonho,
+            sonhoValorCentavos: u.sonho_valor_centavos,
             criadoEm: u.criado_em,
         },
         consentimento: { versao: u.consentimento_versao, em: u.consentimento_em, origem: u.consentimento_origem },

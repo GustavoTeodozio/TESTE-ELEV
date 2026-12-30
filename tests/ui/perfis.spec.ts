@@ -392,6 +392,19 @@ test.describe("Convite público", () => {
         "hex",
       ),
     });
+    // sonho (opcional): escolheu, então precisa do valor; clicar de novo desmarca
+    const carro = page.getByRole("group", { name: "Qual é o seu sonho? (opcional)" }).getByRole("button", { name: "Um carro" });
+    await carro.click();
+    await expect(page.getByLabel("Quanto custa o carro?")).toBeFocused();
+    await carro.click();
+    await expect(page.getByLabel("Quanto custa o carro?")).toHaveCount(0);
+    await carro.click();
+    await page.getByRole("button", { name: "Enviar cadastro" }).click();
+    await expect(page.locator("#convite-sonho-valor-erro")).toHaveText("Informe o valor do seu sonho.");
+    expect(await axe(page)).toEqual([]);
+    expect(await elementosForaDaTela(page), "elementos saindo da tela").toEqual([]);
+    await page.getByLabel("Quanto custa o carro?").pressSequentially("100000");
+    await page.screenshot({ path: `test-results/telas/${info.project.name}/convite-sonho.png`, fullPage: true });
     // sem o aceite do aviso de privacidade o servidor recusa
     await page.getByRole("button", { name: "Enviar cadastro" }).click();
     await expect(page.locator("#convite-aceite-erro")).toHaveText(

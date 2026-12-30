@@ -4,7 +4,9 @@ import { Checkbox } from "primereact/checkbox";
 import { InputText } from "primereact/inputtext";
 import { Message } from "primereact/message";
 import { api, ErroApi } from "../api/cliente";
+import type { Sonho } from "../api/tipos";
 import { useApi } from "../api/useApi";
+import { CamposSonho } from "../components/CamposSonho";
 import { DADOS_VAZIOS, FormDadosPessoais, montarFormulario } from "../components/FormDadosPessoais";
 import { MolduraAcesso } from "../components/PainelAcesso";
 
@@ -17,6 +19,8 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
     const [documento, setDocumento] = useState<File | null>(null);
     const [aceite, setAceite] = useState(false);
     const [quemIndicou, setQuemIndicou] = useState("");
+    const [sonho, setSonho] = useState<Sonho | null>(null);
+    const [valorSonho, setValorSonho] = useState<number | null>(null);
     const [erros, setErros] = useState<Record<string, string>>({});
     const [erroGeral, setErroGeral] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
@@ -31,7 +35,11 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
             const r = await api<{ protocolo: string }>(
                 "POST",
                 `/convites/${encodeURIComponent(codigo)}/cadastro`,
-                montarFormulario(dados, documento, { aceitePrivacidade: aceite ? "true" : "", ...(convite.dados?.linkGeral ? { quemIndicou } : {}) }),
+                montarFormulario(dados, documento, {
+                    aceitePrivacidade: aceite ? "true" : "",
+                    ...(convite.dados?.linkGeral ? { quemIndicou } : {}),
+                    ...(sonho ? { sonho, sonhoValorCentavos: valorSonho ? String(Math.round(valorSonho * 100)) : "" } : {}),
+                }),
             );
             setProtocolo(r.protocolo);
             window.scrollTo({ top: 0 });
@@ -107,6 +115,17 @@ export const PaginaConvite = ({ codigo }: { codigo: string }) => {
                                 )}
                             </div>
                         )}
+                        <div className="elev-sonho-cadastro">
+                            <CamposSonho
+                                opcional
+                                prefixo="convite-sonho"
+                                sonho={sonho}
+                                valor={valorSonho}
+                                onSonho={setSonho}
+                                onValor={setValorSonho}
+                                erro={erros.sonhoValorCentavos ?? erros.sonho}
+                            />
+                        </div>
                         <div className="elev-aceite">
                             <Checkbox
                                 inputId="convite-aceite"

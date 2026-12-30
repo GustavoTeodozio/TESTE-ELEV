@@ -59,7 +59,7 @@ export const paraColunas = (d: DadosPessoais): ColunasDadosPessoais => ({
  * Versão do aviso de privacidade (texto em src/paginas/Privacidade.tsx no frontend).
  * Mudou o texto? Mude a versão: cada consentimento guarda a versão que a pessoa aceitou.
  */
-export const AVISO_PRIVACIDADE_VERSAO = "2026-12-09";
+export const AVISO_PRIVACIDADE_VERSAO = "2026-12-30";
 
 const marcado = (msg: string) => z.literal("true", { error: msg });
 

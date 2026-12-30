@@ -54,6 +54,8 @@ export interface TabelaUsuarios extends ColunasDadosPessoais, ColunasConsentimen
     documento_pedido_em: string | null;
     /** o sonho escolhido na Visão geral (migração 0021); null = ainda não respondeu */
     sonho: Sonho | null;
+    /** quanto custa o sonho (migração 0022); null = ainda não informou */
+    sonho_valor_centavos: number | null;
     origem: "manual" | "convite" | "inicial";
     criado_em: string;
     atualizado_em: string;
@@ -176,6 +178,9 @@ export interface TabelaSolicitacoes extends ColunasDadosPessoais, ColunasConsent
     indicador_id: string | null; // nulo no link geral até o admin escolher na aprovação
     /** link geral: quem a pessoa disse que passou o link (texto livre, só para orientar o admin) */
     quem_indicou: string | null;
+    /** o sonho e o valor informados no cadastro (migração 0023), copiados para a conta na aprovação; null = não respondeu */
+    sonho: Sonho | null;
+    sonho_valor_centavos: number | null;
     /** sempre "usuario" desde o perfil único (a coluna fica para os cadastros antigos) */
     perfil_solicitado: "usuario";
     documento_id: string;

@@ -3476,7 +3476,7 @@ a.p-button.elev-envio-link {
     gap: 0.25rem;
 }
 
-/* Visão geral: barra "Seu sonho está chegando" (cresce com as indicações) */
+/* Visão geral: barra "Seu sonho está chegando" (quanto do valor do sonho já foi aportado) */
 .elev-sonho {
     width: min(100%, 440px);
     min-height: 66px;
@@ -3549,6 +3549,10 @@ a.p-button.elev-envio-link {
 .elev-sonho.is-pergunta {
     width: min(100%, 720px);
 }
+/* a mesma pergunta no formulário de cadastro */
+.elev-sonho-cadastro {
+    margin: 20px 0;
+}
 .elev-sonho-pergunta {
     margin: 0 0 10px;
     font-weight: 600;
@@ -3585,9 +3589,29 @@ a.p-button.elev-envio-link {
     outline: 2px solid var(--elev-green);
     outline-offset: 2px;
 }
-.elev-sonho-opcao:disabled {
-    opacity: 0.6;
-    cursor: default;
+.elev-sonho-valor {
+    margin-top: 14px;
+}
+.elev-sonho-valor label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+}
+.elev-sonho-valor-linha {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.elev-sonho-valor-linha .p-inputnumber {
+    flex: 1 1 180px;
+    max-width: 260px;
+}
+.elev-sonho-valor-linha .p-inputtext {
+    width: 100%;
+    min-height: 44px;
+}
+.elev-sonho-valor-linha .p-button {
+    min-height: 44px;
 }
 @media (prefers-reduced-motion: reduce) {
     .elev-sonho-cheio,

@@ -21,9 +21,9 @@ export type Rede = {
     estatisticas: { indicacoesDiretas: number; totalContas: number; emAnalise: number; profundidade: number };
     arvore: NoRede[];
 };
-/** GET /api/conta/sonho: o sonho escolhido (null: ainda não respondeu) e quanto a barra já encheu. */
+/** GET /api/conta/sonho: o sonho, quanto ele custa (null: ainda não respondeu) e quanto a pessoa já aportou. */
 export type Sonho = "carro" | "moto" | "imovel" | "patrimonio";
-export type MeuSonho = { sonho: Sonho | null; indicados: number; meta: number; pct: number };
+export type MeuSonho = { sonho: Sonho | null; valorCentavos: number | null; aportadoCentavos: number; pct: number };
 /** O link de indicação da conta: quem abre se cadastra já ligado a ela. */
 export type LinksConvite = { link: string; validadeLink: string };
 

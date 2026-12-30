@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { abrirPagina } from "./helpers";
 import { estadoDe } from "./personas";
 
-/** "Seu sonho está chegando": a pergunta do sonho e a barra, que cresce com as indicações. */
+/** "Seu sonho está chegando": qual é o sonho, quanto custa, e a barra com quanto já foi aportado. */
 const foto = async (page: Page, nome: string) => {
     if (!process.env.FOTOS) return;
     await page.waitForTimeout(1500);
@@ -11,52 +11,67 @@ const foto = async (page: Page, nome: string) => {
 };
 const axe = async (page: Page) => (await new AxeBuilder({ page }).include(".elev-sonho").analyze()).violations.map((v) => v.id);
 const barra = (page: Page) => page.getByRole("progressbar", { name: "Progresso do seu sonho" });
+const responder = async (page: Page, sonho: string, valor: string) => {
+    await page.getByRole("button", { name: sonho }).click();
+    const campo = page.locator("#sonho-valor");
+    await expect(campo).toBeFocused();
+    await campo.press("Control+a");
+    await campo.pressSequentially(valor);
+    await page.getByRole("button", { name: "Salvar" }).click();
+};
 
 test.describe("Sonho", () => {
-    test("pergunta, escolhe, a barra aparece e dá para trocar", async ({ page }) => {
-        const metas: Record<string, number> = { carro: 20, moto: 10 };
+    test("diz o sonho e o valor, a barra mostra o aportado e dá para mudar", async ({ page }) => {
+        const aportadoCentavos = 5_000_00;
         await page.route("**/api/conta/sonho", (r) => {
-            if (r.request().method() === "GET") return r.fulfill({ json: { sonho: null, indicados: 0, meta: 0, pct: 0 } });
-            const { sonho } = r.request().postDataJSON();
-            return r.fulfill({ json: { sonho, indicados: 3, meta: metas[sonho], pct: (3 / metas[sonho]!) * 100 } });
+            if (r.request().method() === "GET") return r.fulfill({ json: { sonho: null, valorCentavos: null, aportadoCentavos, pct: 0 } });
+            const { sonho, valorCentavos } = r.request().postDataJSON();
+            return r.fulfill({ json: { sonho, valorCentavos, aportadoCentavos, pct: (aportadoCentavos / valorCentavos) * 100 } });
         });
         await abrirPagina(page, "Visão geral");
         await expect(page.getByText("Seu sonho está chegando.")).toBeVisible();
         const opcoes = page.getByRole("group", { name: "Qual é o seu sonho?" }).getByRole("button");
         await expect(opcoes).toHaveText(["Um carro", "Uma moto", "Um imóvel", "Aumentar o patrimônio"]);
         await expect(barra(page)).toHaveCount(0);
+        await opcoes.filter({ hasText: "Um carro" }).click();
+        await page.getByRole("button", { name: "Salvar" }).click();
+        await expect(page.getByRole("alert")).toHaveText("Informe o valor do seu sonho.");
         expect(await axe(page)).toEqual([]);
         await foto(page, "pergunta");
-        await opcoes.filter({ hasText: "Um carro" }).click();
-        await expect(barra(page)).toHaveAttribute("aria-valuenow", "15");
-        await expect(page.getByText("3 de 20 pessoas indicadas.")).toBeVisible();
-        await page.getByRole("button", { name: "Trocar sonho" }).click();
-        await page.getByRole("button", { name: "Uma moto" }).click();
-        await expect(barra(page)).toHaveAttribute("aria-valuenow", "30");
+        await responder(page, "Um carro", "100000");
+        await expect(barra(page)).toHaveAttribute("aria-valuenow", "5");
+        await expect(page.locator(".elev-sonho")).toContainText(/Um carro · R\$\s5\.000,00 aportados de R\$\s100\.000,00/);
         await page.waitForTimeout(1300); // a barra termina de encher
         expect(await axe(page)).toEqual([]);
-        await foto(page, "30");
+        await foto(page, "5");
+        await page.getByRole("button", { name: "Mudar sonho" }).click();
+        await page.getByRole("button", { name: "Cancelar" }).click();
+        await expect(page.getByRole("button", { name: "Mudar sonho" })).toBeFocused();
+        await page.getByRole("button", { name: "Mudar sonho" }).click();
+        await responder(page, "Uma moto", "25000");
+        await expect(barra(page)).toHaveAttribute("aria-valuenow", "20");
     });
 
-    for (const [pct, indicados] of [[90, 9], [100, 12]] as const)
+    for (const pct of [0.2, 90, 100])
         test(`barra em ${pct}%`, async ({ page }) => {
-            await page.route("**/api/conta/sonho", (r) => r.fulfill({ json: { sonho: "moto", indicados, meta: 10, pct } }));
+            await page.route("**/api/conta/sonho", (r) => r.fulfill({ json: { sonho: "imovel", valorCentavos: 500_000_00, aportadoCentavos: pct * 5_000_00, pct } }));
             await abrirPagina(page, "Visão geral");
-            await expect(barra(page)).toContainText(`${pct}%`);
-            await expect(page.getByText(pct === 100 ? "Meta alcançada: 12 pessoas indicadas." : "9 de 10 pessoas indicadas.")).toBeVisible();
+            await expect(barra(page)).toContainText(`${String(pct).replace(".", ",")}%`);
             await foto(page, String(pct));
         });
 
-    test.describe("resposta de verdade", () => {
-        test.use({ storageState: estadoDe("usuario") });
-        test("fica guardada na conta depois de recarregar", async ({ page }, info) => {
+    test.describe("de verdade", () => {
+        test.use({ storageState: estadoDe("usuarioSaque") });
+        test("fica guardado na conta e usa os aportes dela", async ({ page }, info) => {
             test.skip(info.project.name !== "desktop", "muda a conta compartilhada: roda uma vez");
+            const { itens } = (await (await page.request.get("/api/aportes")).json()) as { itens: { status: string; principalCentavos: number }[] };
+            const total = itens.filter((a) => a.status === "ativo").reduce((s, a) => s + a.principalCentavos, 0);
+            expect(total).toBeGreaterThan(0);
             await abrirPagina(page, "Visão geral");
-            await page.getByRole("button", { name: "Um imóvel" }).click();
-            await expect(barra(page)).toBeVisible();
+            await responder(page, "Um imóvel", String((total / 100) * 4));
+            await expect(barra(page)).toHaveAttribute("aria-valuenow", "25");
             await page.reload();
-            await expect(barra(page)).toHaveAttribute("aria-valuenow", "0");
-            await expect(page.locator(".elev-sonho")).toContainText("Um imóvel");
+            await expect(barra(page)).toHaveAttribute("aria-valuenow", "25");
         });
     });
 });
