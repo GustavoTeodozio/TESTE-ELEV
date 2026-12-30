@@ -68,7 +68,7 @@ const LinkNaVisaoDoInvestidor = () => {
             <h2 className="elev-card-title" id="link-visao-titulo">
                 Envie este link, que é só seu
             </h2>
-            <p className="elev-muted">Quem se cadastrar por ele entra para os seus microfranqueados ELEV. Não repasse o link que você recebeu: ele leva as pessoas para quem te convidou.</p>
+            <p className="elev-muted">Quem se cadastrar por ele entra para os seus licenciados ELEV. Não repasse o link que você recebeu: ele leva as pessoas para quem te convidou.</p>
             <p className="elev-link-visao-link">{link ? linkCurto(link) : links.erro ? "Link indisponível agora." : "Carregando…"}</p>
             <div className="elev-botoes">
                 <Button label={copiado ? "Copiado" : "Copiar link"} icon={copiado ? "pi pi-check" : "pi pi-copy"} className="elev-btn-light" disabled={!link} onClick={() => void copiar()} />

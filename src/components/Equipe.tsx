@@ -401,7 +401,7 @@ const LinksDeConvite = () => {
                     Compartilhe e ganhe
                 </h2>
                 <p className="elev-muted">
-                    Quem se cadastrar por ele já entra para os seus microfranqueados ELEV e pode investir e indicar também. Envie sempre este link, não o que você recebeu.
+                    Quem se cadastrar por ele já entra para os seus licenciados ELEV e pode investir e indicar também. Envie sempre este link, não o que você recebeu.
                 </p>
                 {links.dados && <p className="elev-muted elev-link-validade">Válido até {dataBr(links.dados.validadeLink)}</p>}
                 {links.erro && <Message severity="error" text={links.erro} />}
